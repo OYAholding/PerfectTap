@@ -1,6 +1,31 @@
 import XCTest
+import StoreKitTest
 
 final class IAPReviewScreenshotTests: XCTestCase {
+    /// `xcodebuild test` does not apply the scheme's StoreKit configuration to
+    /// the app under a UI test (StoreKit then asks the real App Store: "No
+    /// active account", no products, every price stays "Loading..."). The
+    /// session below installs the checked-in configuration explicitly, so the
+    /// screenshots show the local test prices from both Xcode and the CLI.
+    private var storeKitSession: SKTestSession?
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let config = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("StoreKit/PerfectTap.storekit")
+        let session = try SKTestSession(contentsOf: config)
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.clearTransactions()
+        storeKitSession = session
+    }
+
+    override func tearDown() {
+        storeKitSession = nil
+        super.tearDown()
+    }
+
     func test_openCompleteIAPCatalogForReviewScreenshot() {
         let app = XCUIApplication()
         app.launchArguments += ["-PTIAPPreview", "-PTUITestOfflineBackend", "-PTUITestNoAds"]
