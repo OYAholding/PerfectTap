@@ -1,5 +1,198 @@
 # Cosmetic Studio — Independent QA, Security & Performance Report (Agent E)
 
+## Final regression (e3b7b15)
+
+| | |
+|---|---|
+| Reviewed | `feature/modular-cosmetic-studio` @ **`e3b7b15`** (base `f0e2091`, older `release/1.2.0`; not merged, PR #15 not retargeted, as the owner decided) |
+| QA branch | `qa/cosmetic-final` (from `e3b7b15`; QA artefacts only, not pushed) |
+| Date | 2026-11-28, 20:18–21:50 |
+| Environment | Same Mac (10-core, 16 GB), Xcode 26.2 SDK, **simulators only**: iPhone 17 Pro `818F031C…` (iOS 26.2), iPad Pro 13" M5 `7A03BDA1…`, iPhone 16e `7D23BDC5…`. Every xcodebuild / simulator / perf / docker step ran under `/tmp/pt-heavy.sh`, one at a time. |
+| Backend | Every UI test used `-PTUITestOfflineBackend`. `ModeRuntimeQATests` ran with `TEST_RUNNER_PT_QA_OFFLINE=1`; the simulator unified log for its window (20:27–20:33, 299 198 lines from `PerfectTap`) has **no** `supabase` host (the only resolver entries are 2 × `www.google.com`, an SDK reachability probe, not app code). SQL only in throwaway `supabase/postgres:17.11.0.018` containers on `127.0.0.1:54419` (removed). `supabase_db_perfecttap` and the cloud project were not touched. |
+
+### Verdict
+
+**Mergeable dark (flag OFF) for 1.2.1. Not yet ready to turn `PT_COSMETIC_STUDIO_ENABLED` on.**
+
+- Everything the engineering agents claimed and that can be checked on a simulator **reproduced**:
+  257 unit tests green, the CI fix holds, QA-01 is fixed by release/1.2.0's hardening
+  (10/10), proposal pgTAP 51/51 on the release/1.2.0 migration set, and the 15 perf runs all pass the gate. Release and Release-IAP builds
+  have `PT_COSMETIC_STUDIO_ENABLED = NO`, and both release/1.2.0 guard scripts pass.
+- No High finding is open. New findings are Medium/Low/Info (QA-21 to QA-26 below). The only Medium is
+  **QA-22**: this branch's CI guards do not check the Studio flag. The guards from release/1.2.0 do,
+  and they arrive with the planned merge of `main`.
+- Flag-ON blockers (unchanged in kind): a **physical-device** Instruments pass for QA-02 (all
+  numbers here are simulator), the proposal's review and migration by the economy session plus owner approval of prices, and owner
+  decisions QA-12 / QA-06 (done) / prices.
+
+### Test matrix (exact counts)
+
+| # | Suite | Result | Notes |
+|---|---|---|---|
+| 1 | `PerfectTapTests` (branch as delivered, `e3b7b15`) | **257 executed: 255 passed, 2 skipped, 0 failed** | skips are opt-in renderers: `CosmeticEffectsTests.testRenderEffectFilmstrips`, `CosmeticGameplayIntegrationTests.testRenderTapButtonSheet`. Cosmetic suites: Audio 13, EconomyHardening 15, Effects 19 (1 skip), GameplayIntegration 15 (1 skip), Loadout 24, QA 8, Shop 35 |
+| 2 | `PerfectTapStoreKitTests` | **26 / 26 passed** | local `.storekit`, offline |
+| 3 | `ModeRuntimeQATests` (`TEST_RUNNER_PT_QA_OFFLINE=1`) | **1 test passed; 15/15 modes `QA_RESULT … PASS`** | Chaos, Classic, Combo Frenzy, Endless, Focus, Hardcore Combo, Invisible Zone, Mirror, Practice, Precision, Rush, Sudden Death, Timed, Tiny Window, Zen |
+| 4 | `CosmeticStudioQAUITests` (all, iPhone 17 Pro) | **8 / 8 passed** | + `test_gameplay_boom_mode` on iPad Pro 13" **1/1**, `test_hud_rush_five_themed_lives_layout` on iPhone 16e **1/1** |
+| 5 | `TrackingConsentUITests` | **3 / 3 passed** | |
+| 6 | `IAPReviewScreenshotTests` | head: **1 pass, 1 fail** (2 runs); base `f0e2091`: **0 pass, 2 fail** (2 runs) | Same failure both sides: "StoreKit prices did not load". Schemes, test file and `.storekit` are identical between base and head (`git diff` empty), so it is **pre-existing and intermittent**, not a regression (QA-26) |
+| 8 | Security suites + new QA tests: `CosmeticEconomyHardeningTests`, `CosmeticQATests`, `CosmeticShopTests` | **61 executed, 0 failures** (15 + 11 + 35) | `CosmeticQATests` now 11 (+3 adversarial). One of them records **QA-21 as an expected failure** (2 assertions inside `XCTExpectFailure`). It fails loudly once QA-21 is fixed |
+| 7a | DB suites, **release/1.2.0 migration set** (13 migrations, `eb37310`) before the proposal | economy_hardening **31/31**, economy_ledger **20/20**, economy_sources **122/122**, perfecttap **70/70**, purchase_ledger **42/42**, sales_gate **30/30**, season_calendar **35/35**, support_operations **27/27** | run as `postgres` (CLI style); `auth.uid()`/`auth.role()` replaced with the claims-reading form |
+| 7b | QA-01 regression `docs/cosmetics/qa/sql/purchase_item_duplicate_event_key.test.sql` (release set) | **10/10** before and after the proposal | QA-01 fixed by `20261127110000_economy_hardening.sql` (confirmed) |
+| 7c | Proposal applied + `supabase/proposals/2026112800_cosmetic_studio_catalog.test.sql` (release set) | applies cleanly; **51/51** | every suite in 7a **identical counts again** with the proposal applied |
+| 7d | New two-session concurrency checks `docs/cosmetics/qa/sql/bundle_concurrency.sh` (release set + proposal) | **11/11 ok** | same bundle × 2 keys concurrently ⇒ one debit, second `already_owned`; item + bundle concurrently ⇒ no deadlock, bundle pro-rated 3068, balance exact; disabled component ⇒ `item_unavailable`, no debit |
+| 7e | Comparison: **this branch's own migration set** (`f0e2091`, 11 migrations) | economy_ledger 20/20, economy_sources 122/122, perfecttap 70/70, purchase_ledger 42/42, sales_gate 30/30, season_calendar 35/35 (before and after proposal); **QA-01 test 7/10** (not ok 4, 6, 7: the bug still exists there, as expected); **proposal applies but pgTAP 46/51** (not ok 30, 41, 47, 49, 51) | Expected: the proposal depends on the hardening migration (M3 containment filter, C1 replay check). Test 41 is QA-01 reached through a bundle key. **The proposal must only land after `20261127110000`**, as `RELEASE_INTEGRATION_NOTES.md` §5 says |
+| 7f | `supabase/tests/integration/run.sh` | **not run** | It needs the Supabase CLI stack (`supabase start`, PostgREST/GoTrue on the project's ports). The only CLI stack on this Mac is the shared `supabase_db_perfecttap`, and the CLI cannot run a second stack of the same project ref there without stopping or reusing it. Running it would mean touching the shared stack, so it was not run |
+| 9 | Release / Release-IAP builds (generic iOS Simulator, `CODE_SIGNING_ALLOWED=NO`) | **both BUILD SUCCEEDED** | see flag table |
+| 10 | gitleaks 8.30.1 `--config .gitleaks.toml` | **`f0e2091..e3b7b15`: 26 commits, no leaks; working tree (5.9 MB): no leaks** | manual grep of the diff for JWT / `sb_secret` / `sk_live` / `AIza` / PEM / password literals: none. Diff touches no `supabase/migrations`, `supabase/functions` or `.storekit` |
+| 14 | Owner review page `design/cosmetics/review/index.html` | **92 / 92 referenced files exist, 0 external URLs**; `scripts/audio/generate_sound_packs.py --check`: **"byte-identical", 33 files, 876 048 B** | |
+
+QA artefacts added on `qa/cosmetic-final`: 3 tests in `ios/PerfectTap/PerfectTapTests/CosmeticQATests.swift`,
+`docs/cosmetics/qa/sql/bundle_concurrency.sh`, `docs/cosmetics/qa/perf/final-*.json` (15) +
+`final-host-load.txt`, `docs/cosmetics/qa/screenshots/final-*.png` (20). No product code changed. No `.xcodeproj` change
+(`xcodegen generate` reproduces the committed pbxproj; schemes restored from `e3b7b15` afterwards).
+
+### Built flags (PlistBuddy on the built `Info.plist`)
+
+| Build | `PT_COSMETIC_STUDIO_ENABLED` | branch `scripts/qa/assert-built-flags.sh` | release/1.2.0 `scripts/qa/assert-built-flags.sh` | release/1.2.0 `check-monetization-flags.sh` (`--root` this checkout) |
+|---|---|---|---|---|
+| Debug (`Debug-iphonesimulator`) | **YES** | — | — | — |
+| Release | **NO** | PASS (does not check the Studio flag) | **PASS** (`release` mode, incl. `PT_COSMETIC_STUDIO_ENABLED = NO`, `PT_EMAIL_OTP_ENABLED = NO`) | **PASS** (1 project.yml, 1 pbxproj, 2 xcconfig, 2 plist); `--self-test` PASS |
+| Release-IAP | **NO** | **FAIL by design**: that version has no `--release-iap` mode and requires `PT_IAP_* = NO` | **PASS** (`--release-iap`: IAP ceilings YES, economy NO, Studio NO) | (same run) |
+
+Also: `strings` on the Release and Release-IAP binaries finds 0 occurrences of `PTForceCosmeticCollection` and of
+`PTUITestOfflineBackend` (both DEBUG-only); `audio_manifest.json` is in neither the Debug nor the Release bundle (QA-14);
+the 33 CAF files are.
+
+### Performance — **simulator only** (iPhone 17 Pro, iOS 26.2, `scripts/perf-run.sh`, `GameplayPerformanceTests` workload, offline)
+
+15 runs, sequential, interleaved per round (base → default → Quack → Boom → Purrfect, ×3), each under the heavy lock.
+Baseline = `f0e2091` built in a temporary detached worktree (removed afterwards). Themed runs use
+`TEST_RUNNER_PT_PERF_COSMETIC=<collection>` (`-PTForceCosmeticCollection`); a themed run is confirmed by its
+`audio.packPreload.offMain` span, which the default runs do not have.
+**Host was not idle:** load averages at run start 5–21 (1-min), and Docker's Virtualization VM (another session's
+containers, not mine) used **80–212 % CPU** throughout (`docs/cosmetics/qa/perf/final-host-load.txt`). Compare columns,
+not absolute values.
+
+| metric | base `f0e2091` (n=3) | integrated default (n=3) | Quack (n=3) | Boom (n=3) | Purrfect (n=3) |
+|---|---|---|---|---|---|
+| hitch ratio % (frames ≥25 ms) | 0.40 (0.33–0.46) | 0.25 (0.18–0.31) | 0.34 (0.30–0.38) | 0.38 (0.36–0.40) | 0.48 (0.38–0.54) |
+| p99 frame ms | 16.67 (all runs) | 16.67 | 16.67 | 16.67 | 16.67 |
+| frames ≥25 ms | 22.7 (20–25) | 14.3 (10–17) | 19.3 (17–22) | 21.3 (20–22) | 26.7 (21–30) |
+| frames ≥100 ms / stalls ≥250 ms | 1.7 / 0 | 1.3 / 0 | 1.0 / 0 | 1.0 / 0 | 1.3 / 0 |
+| worst frame ms | 146 (129–157) | 183 (157–203) | 181 (163–216) | 179 (172–188) | 187 (174–195) |
+| tap handler (`game.tap`) avg / max ms | 0.10 / 0.65 | 0.12 / 0.48 | 0.11 / 0.52 | 0.12 / 1.24 | 0.13 / 0.75 |
+| `audio.tapOutcome.main` avg / max ms | n/a | 0.02 / 0.08 | 0.02 / 0.04 | 0.02 / 0.13 | 0.02 / 0.07 |
+| `game.viewBootstrap` max ms | 4.32 (3.83–5.19) | 9.85 (5.70–12.62) | 6.85 (5.98–8.51) | 7.12 (6.42–8.07) | 7.60 (7.06–8.33) |
+| round end → Game Over avg / max ms | 87.2 / 177.4 | 70.0 / 143.1 | 53.4 / 129.1 | 73.0 / 151.3 | 69.9 / 150.9 |
+| resident memory MB | 98.3 | 99.1 (+0.8) | 102.1 (+3.9) | 102.1 (+3.8) | 102.4 (+4.1) |
+| taps measured | 179 | 181 | 181 | 178 | 177 |
+| **`perf-gate.py` (all limits)** | **3/3 PASS** | **3/3 PASS** | **3/3 PASS** | **3/3 PASS** | **3/3 PASS** |
+| hitch ≤ 0.6 % and p99 ≤ 25 ms | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+
+Per-run hitch %: base 0.46 / 0.40 / 0.33; default 0.18 / 0.31 / 0.27; Quack 0.30 / 0.34 / 0.38; Boom 0.36 / 0.38 / 0.40;
+Purrfect **0.54 / 0.54** / 0.38. Purrfect is the heaviest collection and has the least headroom (two runs within 0.06 pp of the
+gate) on this loaded host. Watch it on device.
+
+Reading: QA-02's simulator gate is met by every themed run (before the CA renderer: 0/6). The themed loadouts sit within the
+base build's own range. **Simulator numbers do not prove device behaviour:** the Core Animation renderer moves work to the
+render server / GPU, which the simulator models poorly. **Physical-device validation is mandatory** before the flag goes on
+(`docs/perf/DEVICE_PROFILING_PROTOCOL.he.md`: Instruments Core Animation + Time Profiler + Hitches, oldest supported iPhone,
+each collection, including a Purrfect-heavy session).
+
+### App size (Release, generic iOS Simulator, unsigned, universal x86_64 + arm64)
+
+| | base `f0e2091` | head `e3b7b15` | delta |
+|---|---|---|---|
+| `.app` on disk (`du -sk`) | 80 968 KB | 86 132 KB | **+5 164 KB** |
+| `Assets.car` | 2 139 688 B | 2 681 752 B | **+542 064 B** (cosmetic art) |
+| Sounds (33 CAF at bundle root) | 0 | 876 048 B | **+876 048 B** |
+| `audio_manifest.json` | — | not bundled | 0 (QA-14 fixed; was +33 553 B) |
+| executable (both slices) | 80 009 032 B | 83 816 168 B | +3 807 136 B (unstripped, simulator) |
+| executable arm64 slice | 39 606 088 B | 41 479 912 B | **+1 873 824 B** (`__TEXT` +638 976 B, `__DATA` +32 768 B) |
+
+Compared with the previous round (`3137a8c`: +4 588 KB app, +3.18 MB executable), code grew another ≈ 0.6 MB (CA renderer,
+sprite rasteriser, layout). Expect roughly +1.4 MB resources and +0.6–0.7 MB code on an App Store device download (one slice, stripped,
+thinned). Not measured on an archive.
+
+### QA-02 … QA-20 on the head
+
+| ID | Status | Evidence on `e3b7b15` |
+|---|---|---|
+| QA-02 | **Fixed on simulator; device pending** | 9/9 themed perf runs PASS (hitch 0.30–0.54 %, p99 16.7 ms); CA renderer, no per-frame main-thread work (`PERF_QA02.md`, code reviewed). Device Instruments still mandatory |
+| QA-03 | Fixed (code + unit test) | `CosmeticPreviewStudioView.swift:53` → `HapticsEngine.previewTapOutcome`; `testPreviewTapButtonFiresGoodEffectSoundAndHaptic` passes. Haptics cannot be felt on a simulator |
+| QA-04 | Fixed (new residual, QA-24) | `final-gameplay-boom_mode-lifelost-ipadpro13.png`: burst centred on the lives HUD (top-right), no longer 150 pt to the left |
+| QA-05 | Fixed in the committed scheme; process caveat open | `PerfectTapUITests.xcscheme` has the StoreKit reference. `xcodegen generate` (2.46.0) **still drops it** (re-verified: 3 schemes change on regenerate), so restoring schemes stays a manual step after each regenerate |
+| QA-06 | Fixed (code) | `GameViewModel.swift:339,355` `endedByQuit` skips the sting; not UI-verified this round |
+| QA-07 | Fixed (code) | `SoundEngine.playGameOverCosmetic` → `enqueuePackEvent(…, fallback: .miss)` |
+| QA-08 | Fixed | preview `.tap` maps to a GOOD outcome (`CosmeticPreviewStudioView.swift:121`); `testPreviewTapPlaysWhatAGoodTapPlaysForEveryPack` passes |
+| QA-09 | Fixed (layout); art still provisional | emblem drawn inside the capsule, cut line on the bottom rim, no visible flat edge (`final-gameplay-{boom_mode,purrfect_tap}-*-iphone17pro.png`) |
+| QA-10 | Fixed | Studio chips and grid: emblem and "TAP" never overlap (`final-preview-studio-boom-loadout-…`, `final-shop-studio-item-actionbar-…`) |
+| QA-11 | Fixed | tap/miss/perfect bursts start above the TAP label (origin y 0.79): `final-gameplay-quack_attack-lifelost-…`, `final-effect-perfect-quack_attack-…` |
+| QA-12 | **Open — owner decision** | `CosmeticGameplayViews.swift:285-287` still exposes "Lives, N of M lives" with the flag OFF (improvement, not identical) |
+| QA-13 | Fixed for items; **gap for bundles → QA-21** | `EconomyManager.canonicalCosmetic` / `isCosmeticOwned(id:)`; hardening tests pass |
+| QA-14 | Fixed | manifest absent from Debug and Release bundles |
+| QA-15 | **Open** (Low, test infra) | `ModeRuntimeQATests.swift:47-52`: still cloud by default; offline only with `TEST_RUNNER_PT_QA_OFFLINE=1` |
+| QA-16 | Improved, accepted | themed bootstrap max 6.9–7.6 ms (was 11–13), default 9.9 ms, base 4.3 ms; all far under the 50 ms gate |
+| QA-17 | Fixed | indexed `ShopItem.itemsByID`, per-render state (`testIndexedLookupMatchesLinearScanForEveryItem`, `testRenderStateLooksUpEachItemOnceAndMatchesEconomy`) |
+| QA-18 | Fixed (documented) | no-op flag removed, rationale in `purchaseCosmetics` doc comment; double-confirm tests charge once |
+| QA-19 | Fixed (Studio) | gold "$" coin glyph in Studio prices, grouped "1,100" (`final-shop-studio-collections-…`); `testStudioSourcesUseTheShopCoinGlyphNotTheEmoji`. The 🪙 emoji is still used on other, pre-existing screens (Quests, Season Pass, Game Over…), out of scope |
+| QA-20 | Fixed (Studio); minor residual | XXXL: DEBUG note capped, preview card stacked (wand no longer over text), buttons full width (`final-shop-studio-a11y-xxxl*-…`). Residual: the shop header's coin icon scales to ~60 pt while "229 coins" and the legacy tab row stay small (pre-existing header) |
+
+### New findings
+
+| ID | Sev | Area | Evidence | Repro | Expected / actual | Suggested fix |
+|---|---|---|---|---|---|---|
+| QA-21 | Low | Client economy API | `EconomyManager.buyCosmeticBundle` / `canPurchaseCosmeticBundle` (`EconomyManager.swift:208-216, 302-309`) + `ShopItem.cosmeticBundlePrice` (`ShopItem.swift:222-224`, fallback `bundle.proposedPrice`) | `CosmeticQATests.testForgedBundleCannotSetItsOwnPriceOrContents` | Expected: a caller-built `CosmeticBundle` is replaced by the catalog's or refused (as items are since QA-13). Actual: `CosmeticBundle(id: "bundle.quack_attack", …, proposedPrice: 1)` ⇒ **9 items for 1 coin**; `CosmeticBundle(id: "bundle.forged", itemIDs: all 27)` ⇒ **27 items for 1 coin**. Not reachable from the UI: `CosmeticPurchaseFlow.confirm` re-reads `CosmeticCatalog.bundles`. Legacy economy is local only; the server bundle RPC prices from `private.economy_bundles` and is unaffected | Resolve `CosmeticCatalog.bundles.first { $0.id == bundle.id }` at the top of `canPurchaseCosmeticBundle` / `buyCosmeticBundle` and use only that value; refuse unknown ids. Then drop the `XCTExpectFailure` wrapper |
+| QA-22 | **Medium** (release safety, this branch only) | CI guards | `.github/workflows/ci.yml:29,32,177` run **this branch's** `scripts/security/check-monetization-flags.sh` and `scripts/qa/assert-built-flags.sh`; `grep -c COSMETIC` = 0 in both | Set `PT_COSMETIC_STUDIO_ENABLED: "YES"` under `Release` in `project.yml`, regenerate: the branch's guards would still pass (the key is in neither script; not executed) | Expected: CI on PR #15 fails if the Studio flag is on outside Debug. Actual: only release/1.2.0's versions check it (verified PASS here). `RELEASE_INTEGRATION_NOTES.md` §1 says "the release session's guards already cover the key", true only after `main` is merged | Keep the owner's no-merge rule and port only the two guard scripts from release/1.2.0 (or add the key to `FLAGS` / `OFF_IF_PRESENT`) in a small commit. Or accept until step 4 of the 1.2.1 plan, and treat a manual check of the built Info.plist as the gate |
+| QA-23 | Info | Docs / comments | `SoundEngine.swift:28` and `:360`, `docs/cosmetics/AUDIO_POLICY.md:65` still say packs decode on `synthQueue`; since `76849d2` they decode on `packDecodeQueue` (`SoundEngine.swift:563`) | read | Stale after the CI fix | Update the three lines |
+| QA-24 | Low | Visual (iPad) | `final-gameplay-boom_mode-lifelost-ipadpro13.png` | Boom on iPad Pro 13", lose a life | Now correctly anchored on the lives (QA-04), but the ~200 pt burst ring is cut by the top and right screen edges and covers the status-bar clock for its lifetime | Clamp the burst origin inside the safe area by half the burst radius, or scale the life-lost burst to the HUD size |
+| QA-25 | Info | Visual (Preview Studio) | `final-preview-studio-boom-loadout-iphone17pro.png` | Preview Studio → Boom → tap the preview button | In the compact preview, spark streaks from the tap burst reach the GREAT / PERFECT zone labels. Gameplay is clean (QA-11) | Use the gameplay origin rule relative to the preview card, or clip effects to the button area in the preview |
+| QA-26 | Info (pre-existing, intermittent) | Test infra | `IAPReviewScreenshotTests`: head 1 pass / 1 fail, base 0 / 2; same message; no relevant diff | run it twice on each | Flaky StoreKit price load in the UI-test scheme on both base and head, not a regression | Release session: wait for `Product.products` with a retry, or run it in the `PerfectTap-StoreKit` scheme |
+
+Visual check (every `final-*` image looked at): no clipping of HUD or button text, emblem never over "TAP!", coin glyph
+consistent inside the Studio, lives depleted state clear on all three collections, Rush HUD on iPhone 16e (390 pt) fits five
+lives + timer with no overlap (asserted; the screenshot is captured during the countdown dim, so it is dark). Contrast note:
+white "TAP!" on the yellow Quack body is ≈ 1.6:1 for the fill alone (estimated from the rendered colours) and is legible only because of the dark
+stroke/shadow. Acceptable for a large display label, but don't remove the stroke. Other finds: QA-24, QA-25, and the QA-20 residual.
+
+### Security summary
+
+- **Client:** ownership, price and availability come from the catalog for single items (QA-13 fixed). The gap is **bundles
+  passed to `EconomyManager`** (QA-21; not reachable from the UI). New adversarial tests pass. **Tampered stored loadout JSON**
+  (unowned ids, cross-slot ids, path-like strings, unknown slots, wrong JSON shapes, non-JSON) never renders an unowned or wrong-slot item, and flag OFF
+  always gives defaults. **A confirmation prepared on the legacy economy and confirmed after a switch to authoritative**
+  charges nothing, sends nothing to the server and grants nothing; the legacy `buyItem` is refused. Preview isolation and the
+  authoritative preview-only mode: existing tests pass (`testPreviewModelNeverWritesLoadoutProfileOrCoins`,
+  `testAuthoritativeModeOffersNoCosmeticPurchase`).
+- **Proposal SQL (review):** RLS on `private.economy_bundles`, no policies, no client table grants. Core functions revoked from
+  `public/anon/authenticated`; only the invoker wrapper and the `_for_caller` (uses `require_uid()`) reach `authenticated`,
+  not `anon`; no client-callable SECURITY DEFINER in `public` (pgTAP). All functions `set search_path = ''`. Replay: same key +
+  same bundle ⇒ `duplicate`, any other reuse ⇒ `invalid_payload`, checked before `already_owned` (F3). Grants happen only on `applied`.
+  Lock order is `economy` → `profile_data` (F2), proven **by two live sessions** (7d), not only by source inspection: no deadlock against
+  `purchase_economy_item`, a second concurrent bundle purchase is serialised and charged nothing. Observations, no defect:
+  (a) `strip_unpaid_cosmetic_items` counts any `shop_purchase` event, without checking reversal (there is no coin-purchase reversal today);
+  (b) the guard trigger checks `cosmetic_studio` only when a shop row is written, so later setting a config's `cosmetic_studio` to false
+  leaves its rows enabled (ops procedure); (c) the proposal **must not** be applied without `20261127110000` (7e shows QA-01 via bundle keys).
+- **Flags:** Release / Release-IAP `PT_COSMETIC_STUDIO_ENABLED = NO`, Debug YES; DEBUG-only overrides compiled out of
+  Release binaries. This branch's own CI guards do not cover the Studio flag (QA-22).
+- **Secrets:** gitleaks clean (26 commits + working tree), manual grep clean. **StoreKit:** product ids and `.storekit` unchanged.
+
+### Remaining physical-device blockers (before `PT_COSMETIC_STUDIO_ENABLED` = YES in any shipping config)
+
+1. **QA-02 device pass:** Instruments (Core Animation, Time Profiler, Hitches) on the oldest supported iPhone, all three
+   collections plus default, 60 Hz and ProMotion. Purrfect has the least simulator headroom. Gate: hitch ≤ 0.6 %, p99 ≤ 25 ms.
+2. **Audio on device:** themed packs through the speaker and Bluetooth (latency of the tap → sound path; pack decode time
+   `audio.packPreload.offMain` on a slow device; interruption/route change); haptic styles felt on device (QA-03 can't be felt here).
+3. **Memory / thermals:** +4 MB resident with a themed pack on the simulator; confirm on a 4 GB device over a long Endless session.
+4. **Visual:** real-device screenshots (notch/Dynamic Island, iPad with Stage Manager) incl. QA-24.
+5. Non-device but still blocking flag-ON: proposal → migration after `20261127120000` with economy-session review, owner price
+   approval, QA-12 decision, and the QA-22 guard coverage.
+
+---
+
+## Earlier rounds (`3137a8c` review and lead follow-up)
+
+
 | | |
 |---|---|
 | Reviewed | `feature/modular-cosmetic-studio` @ `3137a8c` vs base `f0e2091` (`origin/release/1.2.0`) |
