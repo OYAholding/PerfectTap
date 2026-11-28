@@ -198,29 +198,28 @@ final class CosmeticQATests: XCTestCase {
 
     // MARK: Final regression (e3b7b15) — adversarial
 
-    /// QA-21: `buyCosmeticBundle` trusts a caller-built `CosmeticBundle` (its id,
-    /// item list and `proposedPrice` fallback). The UI path is safe — the flow
-    /// re-reads the catalog bundle — but the EconomyManager API is not canonical
-    /// the way single items are since QA-13. Recorded as an expected failure so
-    /// the suite stays green; when fixed, XCTExpectFailure fails and this wrapper
-    /// must be removed.
+    /// QA-21 (fixed): `buyCosmeticBundle` uses the catalog's copy of the bundle,
+    /// so a caller-built value can set neither its price nor its contents.
     func testForgedBundleCannotSetItsOwnPriceOrContents() {
         let quack = CosmeticCatalog.bundle(collectionID: "quack_attack")!
         let canonicalPrice = ShopItem.cosmeticBundlePrice(quack)
-        XCTExpectFailure("QA-21: forged CosmeticBundle values are honoured by EconomyManager.buyCosmeticBundle") {
-            let cheap = CosmeticBundle(id: quack.id, collectionID: quack.collectionID,
-                                       itemIDs: quack.itemIDs, proposedPrice: 1)
-            let r1 = economy.buyCosmeticBundle(cheap)
-            XCTAssertTrue(r1 == .unavailable || r1 == .purchased(granted: quack.itemIDs, charged: canonicalPrice),
-                          "a forged proposedPrice must not set the bundle price (got \(r1))")
+        let cheap = CosmeticBundle(id: quack.id, collectionID: quack.collectionID,
+                                   itemIDs: quack.itemIDs, proposedPrice: 1)
+        let r1 = economy.buyCosmeticBundle(cheap)
+        XCTAssertTrue(r1 == .unavailable || r1 == .purchased(granted: quack.itemIDs, charged: canonicalPrice),
+                      "a forged proposedPrice must not set the bundle price (got \(r1))")
 
-            economy.updateProfile(syncCloud: false) { $0.ownedItems = []; $0.coins = 5_000 }
-            let everything = CosmeticCatalog.bundles.flatMap(\.itemIDs)
-            let invented = CosmeticBundle(id: "bundle.forged", collectionID: quack.collectionID,
-                                          itemIDs: everything, proposedPrice: 1)
-            XCTAssertEqual(economy.buyCosmeticBundle(invented), .unavailable,
-                           "a bundle id the catalog does not know must be refused")
-        }
+        economy.updateProfile(syncCloud: false) { $0.ownedItems = []; $0.coins = 5_000 }
+        let everything = CosmeticCatalog.bundles.flatMap(\.itemIDs)
+        let invented = CosmeticBundle(id: "bundle.forged", collectionID: quack.collectionID,
+                                      itemIDs: everything, proposedPrice: 1)
+        XCTAssertEqual(economy.buyCosmeticBundle(invented), .unavailable,
+                       "a bundle id the catalog does not know must be refused")
+        let stuffed = CosmeticBundle(id: quack.id, collectionID: quack.collectionID,
+                                     itemIDs: everything, proposedPrice: 1)
+        XCTAssertEqual(economy.buyCosmeticBundle(stuffed), .unavailable,
+                       "a known bundle id with other contents must be refused")
+        XCTAssertEqual(economy.currentProfile().coins, 5_000)
     }
 
     /// Hand-edited loadout JSON (jailbreak / backup edit) never renders an

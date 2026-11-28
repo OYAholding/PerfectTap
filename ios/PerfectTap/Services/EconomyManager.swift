@@ -205,8 +205,17 @@ final class EconomyManager {
             && ShopItem.cosmeticPrice(canonical.id) > 0
     }
 
+    /// The catalog's copy of `bundle` (QA-21), like `canonicalCosmetic` for items:
+    /// contents and price come from the catalog, never from a caller-built value.
+    /// nil when the id is unknown or the value claims other contents.
+    nonisolated static func canonicalCosmeticBundle(_ bundle: CosmeticBundle) -> CosmeticBundle? {
+        guard let canonical = CosmeticCatalog.bundles.first(where: { $0.id == bundle.id }),
+              canonical.collectionID == bundle.collectionID, canonical.itemIDs == bundle.itemIDs else { return nil }
+        return canonical
+    }
+
     func canPurchaseCosmeticBundle(_ bundle: CosmeticBundle) -> Bool {
-        guard cosmeticPurchasesAvailable else { return false }
+        guard cosmeticPurchasesAvailable, let bundle = Self.canonicalCosmeticBundle(bundle) else { return false }
         return bundle.itemIDs.allSatisfy { id in
             guard let item = CosmeticCatalog.item(id: id) else { return false }
             return item.availability == .available
@@ -300,7 +309,7 @@ final class EconomyManager {
     /// missing id, single persist + cloud sync). Authoritative economy: refused.
     /// `expectedPrice`: the price shown in the confirmation; a mismatch charges nothing.
     func buyCosmeticBundle(_ bundle: CosmeticBundle, expectedPrice: Int? = nil) -> CosmeticPurchaseResult {
-        guard canPurchaseCosmeticBundle(bundle) else { return .unavailable }
+        guard let bundle = Self.canonicalCosmeticBundle(bundle), canPurchaseCosmeticBundle(bundle) else { return .unavailable }
         return purchaseCosmetics(expectedPrice: expectedPrice) { profile in
             let quote = self.bundleQuote(bundle, in: profile)
             return (quote.missingItemIDs, quote.completionPrice)

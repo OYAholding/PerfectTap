@@ -25,7 +25,7 @@ enum SoundType {
 // (`.loops`), so nothing is rescheduled during play.
 //
 // Cosmetic sound packs (Studio): themed packs are bundled CAF files decoded
-// once into PCM buffers on `synthQueue` and cached on `audioQueue` (active pack
+// once into PCM buffers on `packDecodeQueue` and cached on `audioQueue` (active pack
 // + last previewed pack only). They play through the same 8-node pool, so a tap
 // still only enqueues one block; nothing touches disk on the tap path. A
 // separate preview node lets the Studio stop previews without cutting gameplay
@@ -357,7 +357,7 @@ final class SoundEngine {
     }
 
     /// Select and preload the pack used in gameplay. Call before a round starts
-    /// (never on the tap path). Decoding runs on `synthQueue`; until it is done
+    /// (never on the tap path). Decoding runs on `packDecodeQueue`; until it is done
     /// taps fall back to the default tones, so this never blocks or goes silent.
     /// Unknown ids resolve to the default pack. Also stops any preview.
     func setActiveSoundPack(_ packID: String) {
