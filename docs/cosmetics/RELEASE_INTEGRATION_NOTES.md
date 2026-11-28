@@ -59,8 +59,13 @@ Review feedback from the economy session is resolved:
   `duplicate`, and any other reuse returns `invalid_payload`. Items are granted only when the delta is `applied`.
 - The PK change (`economy_shop_items` → `(config_version, item_id)`) does not conflict
   with the hardening migration: every lookup there filters by `config_version`, and
-  nothing in release/1.2.0 uses `ON CONFLICT` on this table. It still needs the
-  economy session's approval.
+  nothing in release/1.2.0 uses `ON CONFLICT` on this table. The economy session reviewed
+  it (2026-11-28) and has **no technical objection** (no FK and no `on conflict (item_id)`
+  depends on it). Turning it into a migration and deploying it still needs the **owner's
+  explicit approval** in the 1.2.1 cycle.
+- When the proposal becomes a migration, real (non-dry-run) runs of
+  `strip_unpaid_cosmetic_items` must also be logged to `private.support_actions`, like the
+  pt-support write commands (economy session request).
 
 Until a config with cosmetics is active, authoritative mode shows cosmetics as preview-only.
 
