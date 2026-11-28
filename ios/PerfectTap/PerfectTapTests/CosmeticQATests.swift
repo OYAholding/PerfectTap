@@ -196,6 +196,96 @@ final class CosmeticQATests: XCTestCase {
         }
     }
 
+    // MARK: Final regression (e3b7b15) — adversarial
+
+    /// QA-21: `buyCosmeticBundle` trusts a caller-built `CosmeticBundle` (its id,
+    /// item list and `proposedPrice` fallback). The UI path is safe — the flow
+    /// re-reads the catalog bundle — but the EconomyManager API is not canonical
+    /// the way single items are since QA-13. Recorded as an expected failure so
+    /// the suite stays green; when fixed, XCTExpectFailure fails and this wrapper
+    /// must be removed.
+    func testForgedBundleCannotSetItsOwnPriceOrContents() {
+        let quack = CosmeticCatalog.bundle(collectionID: "quack_attack")!
+        let canonicalPrice = ShopItem.cosmeticBundlePrice(quack)
+        XCTExpectFailure("QA-21: forged CosmeticBundle values are honoured by EconomyManager.buyCosmeticBundle") {
+            let cheap = CosmeticBundle(id: quack.id, collectionID: quack.collectionID,
+                                       itemIDs: quack.itemIDs, proposedPrice: 1)
+            let r1 = economy.buyCosmeticBundle(cheap)
+            XCTAssertTrue(r1 == .unavailable || r1 == .purchased(granted: quack.itemIDs, charged: canonicalPrice),
+                          "a forged proposedPrice must not set the bundle price (got \(r1))")
+
+            economy.updateProfile(syncCloud: false) { $0.ownedItems = []; $0.coins = 5_000 }
+            let everything = CosmeticCatalog.bundles.flatMap(\.itemIDs)
+            let invented = CosmeticBundle(id: "bundle.forged", collectionID: quack.collectionID,
+                                          itemIDs: everything, proposedPrice: 1)
+            XCTAssertEqual(economy.buyCosmeticBundle(invented), .unavailable,
+                           "a bundle id the catalog does not know must be refused")
+        }
+    }
+
+    /// Hand-edited loadout JSON (jailbreak / backup edit) never renders an
+    /// unowned, cross-slot or unknown item, and never throws.
+    func testTamperedStoredLoadoutJSONResolvesOnlyOwnedOrDefault() throws {
+        let suite = "qa-tamper-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var owner = PlayerProfile()
+        owner.ownedItems = ["boom_mode.lifeIcon"]
+        let key = CosmeticLoadoutStore.storageKey(forUID: owner.uid)
+        let payloads: [String] = [
+            #"{"selections":{"tapButton":"quack_attack.tapButton","tapSound":"boom_mode.tapSound"}}"#,  // unowned paid ids
+            #"{"selections":{"tapButton":"boom_mode.lifeIcon","lifeIcon":"boom_mode.tapButton"}}"#,     // owned id in the wrong slot
+            #"{"selections":{"tapButton":"../../etc/passwd","haptics":"","bogusSlot":"boom_mode.haptics"}}"#,
+            #"{"selections":["tapButton","quack_attack.tapButton"]}"#,                                  // synthesized-array shape
+            #"{"selections":{"tapButton":42}}"#,
+            "not json at all",
+        ]
+        for payload in payloads {
+            defaults.set(Data(payload.utf8), forKey: key)
+            let store = CosmeticLoadoutStore(defaults: defaults, loadProfile: { owner }, isEnabled: { true })
+            for slot in CosmeticSlot.allCases {
+                let rendered = store.resolved.item(for: slot)
+                XCTAssertEqual(rendered.slot, slot, payload)
+                XCTAssertTrue(rendered.isDefault || owner.ownedItems.contains(rendered.id),
+                              "\(payload): \(slot) renders unowned \(rendered.id)")
+            }
+            XCTAssertEqual(store.resolved.item(for: .tapButton).id, CosmeticCatalog.defaultItemID(for: .tapButton), payload)
+        }
+        // The owned item in its own slot still renders (validation is not over-eager).
+        defaults.set(Data(#"{"selections":{"lifeIcon":"boom_mode.lifeIcon"}}"#.utf8), forKey: key)
+        let store = CosmeticLoadoutStore(defaults: defaults, loadProfile: { owner }, isEnabled: { true })
+        XCTAssertEqual(store.resolved.item(for: .lifeIcon).id, "boom_mode.lifeIcon")
+        // Flag OFF: even an owned, valid selection renders the defaults.
+        let off = CosmeticLoadoutStore(defaults: defaults, loadProfile: { owner }, isEnabled: { false })
+        XCTAssertEqual(off.resolved, .defaults)
+    }
+
+    /// A confirmation prepared on the legacy economy, confirmed after the economy
+    /// switched to authoritative, charges nothing and never reaches the server.
+    func testConfirmationPreparedBeforeAuthoritativeSwitchChargesNothing() async {
+        let duck = CosmeticCatalog.item(id: duckButtonID)!
+        let quack = CosmeticCatalog.bundle(collectionID: "quack_attack")!
+        let flow = CosmeticPurchaseFlow()
+        flow.requestItem(duck, spendable: 5_000)
+        let itemRequest = flow.pending
+        XCTAssertNotNil(itemRequest, "legacy economy offers the purchase")
+        let bundleRequest = CosmeticPurchaseFlow.Request.bundle(economy.bundleQuote(quack), name: "Quack Attack")
+        let itemsRequest = CosmeticPurchaseFlow.Request.items([duck, CosmeticCatalog.item(id: "quack_attack.haptics")!],
+                                                              price: 300 + ShopItem.cosmeticPrice("quack_attack.haptics"))
+
+        let h = EconomyHarness(authoritative: true)
+        defer { h.cleanUp() }
+        h.profile.coins = 5_000
+        economy.service = h.service
+        for request in [itemRequest!, bundleRequest, itemsRequest] {
+            await flow.confirm(request)
+        }
+        XCTAssertTrue(h.remote.purchases.isEmpty, "cosmetic ids never reach the server catalog")
+        XCTAssertEqual(h.profile.coins, 5_000)
+        XCTAssertFalse(h.profile.ownedItems.contains { CosmeticCatalog.item(id: $0) != nil })
+        XCTAssertFalse(economy.buyItem(ShopItem.cosmetic(duck)!), "legacy direct buy refused when authoritative")
+    }
+
     // MARK: Audio
 
     /// The final-tap rule in GameViewModel relies on this: only themed packs have
