@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# SUPERSEDED (2026-11-29): this script activates the economy by updating
+# economy_configs.active directly, which migration 20261129110000 refuses.
+# Use supabase/tests/concurrency/economy_concurrency.sh (same C1/C2 bundle
+# cases + transition concurrency, through private.economy_transition).
+echo "superseded: run supabase/tests/concurrency/economy_concurrency.sh" >&2; exit 2
 # Agent E final regression: two-session concurrency checks for the Cosmetic Studio
 # PROPOSAL (supabase/proposals/2026112800_cosmetic_studio_catalog.sql).
 #

@@ -74,7 +74,7 @@ Columns:
 | Only these transitions are allowed: `legacy→activating`, `activating→authoritative`, `activating→legacy` (abort), `authoritative↔contained` | constraint trigger |
 | `activated_at` is immutable once set, so the economy never returns to `legacy` after activation | constraint trigger + CHECK |
 | The config can change only on `contained→authoritative` | constraint trigger |
-| Writes only through the functions below; `state_version` advances by exactly 1; the row cannot be deleted | writer guard trigger |
+| Writes only through the functions below; `state_version` advances by exactly 1; the row cannot be deleted or truncated | writer guard trigger, TRUNCATE trigger |
 | `economy_configs.active` is derived: it is true only for the runtime config in `authoritative` / `contained`. A direct change is refused, and the runtime config cannot be un-approved | trigger on `economy_configs` |
 
 ### Lock order
@@ -114,6 +114,19 @@ Every successful call writes one row to `private.support_actions`.
 - `private.economy_resume_activation(limit)`
 - `private.economy_abort_activation(sv, reason)`
 - `private.economy_activation_progress()` (read only)
+- `private.fulfill_held_purchases(limit, operator, ticket)`: credits C2-held rows
+  after the hold is lifted (§4)
+- `private.reconcile_legacy_economy(dry_run, …, p_operator, p_ticket, p_reason)`:
+  post-activation reconcile. **Owner-only** (the `service_role` grant was
+  removed). The write path requires operator, ticket and reason and is audited.
+
+The session setting `perfecttap.economy_runtime_writer` lets the owner bypass
+the writer guard. It is an owner-level bypass only: clients cannot set it
+through PostgREST and hold no table grant. The CHECK constraints and the
+constraint trigger still apply to any write.
+
+`support_adjust_balance` and `support_set_legacy_opening` are refused while
+the mode is `activating`. Resolve review cases after the cutover.
 
 A stale `p_expected_state_version` raises `economy: stale state_version
 (expected X, current Y)`. Two concurrent transitions with the same version:
@@ -168,7 +181,13 @@ the second waits for the row lock, then fails. This is verified in
    snapshots, reviews and ledger rows.
 
 Accounts that become `pending` after the cutover (a legacy claim) are
-reconciled with `private.reconcile_legacy_economy(false)`. That function now
+reconciled with `private.reconcile_legacy_economy(false, p_operator => …,
+p_ticket => …, p_reason => …)`. In these post-activation runs:
+- `confirmed_balance` is ledger truth (paid or earned coins). The opening is
+  **never set below it**; the rest of the candidate becomes `disputed_balance`.
+- A legacy claim always adds the claimed coins to the current
+  `confirmed_balance` (`after_legacy_claim_economy`), whatever the status.
+  A claim can never erase paid or earned coins. That function now
 runs only in `authoritative` / `contained` mode, writes snapshots, and is
 refused in `legacy` and `activating`. `reconcile_legacy_economy(true)` is the
 dry run: it can run in any mode and writes nothing.
@@ -213,6 +232,15 @@ on every snapshot.
 - Lifting the hold (`set_economy_control('fulfillment_hold', 'false', …)`)
   also fulfils every held, non-refunded row server-side, exactly once. The
   client's later retry answers `already_granted`.
+- **Δ** Lifting the hold only flips the flag. The owner then runs
+  `private.fulfill_held_purchases(limit)` (also run by
+  `pt-support.sh hold off`). It works in idempotent batches; each row runs in
+  its own subtransaction, so a failing row is reported and skipped and never
+  rolls back the lift or the other credits. Re-run it until `remaining = 0`.
+- **Lead amendment:** while the hold is on, the client may still unlock
+  **non-consumable** entitlements (Remove Ads, premium skins) from Apple's
+  verified signed transaction history. The transaction stays unfinished
+  until the server acknowledges it. **Coins are never credited while held.**
 - A refund of a held row marks it revoked and debits nothing. A reversal
   re-queues it, or fulfils it if the hold is off.
 - Refunds, revocations, reversals and restores are never blocked by C1 or C2.
@@ -239,9 +267,16 @@ on every snapshot.
   - makes the server refuse duels between a test account and a non-test
     account (`duel_unavailable`).
 
-  Value is credited only after the flag is set, so Sandbox value only ever
-  reaches test accounts. **Note:** a TestFlight purchase on a real account
-  flags that account.
+  Value is credited only after the flag is set, so Sandbox value stays only
+  on test-flagged accounts, and those are excluded from competitive surfaces.
+  - Accounts that already had a non-Production ledger row were backfilled as
+    test accounts by the migration.
+  - Purchases are **not** blocked for test accounts. The App Review account
+    becomes a test account after its first Sandbox coin purchase and can
+    still buy Studio items.
+  - Pending-coin conversion only attributes Production and Sandbox rows.
+  - **Owner to confirm:** a TestFlight purchase on a real account flags that
+    account.
 
 ## 6. Loadout (`equipped_cosmetics`)
 
@@ -274,7 +309,14 @@ player paid for it (`metadata.item_id` / `metadata.item_ids`). This holds:
 - on every path: `save_profile`, legacy claim / link, `set_profile_item`,
   direct SQL.
 
-Every removal is audited (`economy_events.kind = 'protected_items_stripped'`).
+Every removal is audited (`economy_events.kind = 'protected_items_stripped'`,
+`detail.reason`). The guard also replaces a non-array `owned_items` with `[]`.
+
+**Deploy-time cleanup:** migration `20261129100000` touches the existing rows
+that already hold protected ids. Before this migration no ledger purchase of a
+Studio id can exist, so every such id is unpaid. The guard strips them during
+the deploy, and each strip is audited with `reason = 'deploy_cleanup'`.
+Nothing else in those rows changes.
 Coin-shop themes, starter / season items and IAP skins are not protected.
 
 **Note:** the server has no account merge or link RPC. Linking a legacy

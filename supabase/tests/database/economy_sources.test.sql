@@ -125,11 +125,11 @@ select ok(not has_function_privilege('authenticated', 'public.record_verified_re
   'anon/authenticated cannot record rewarded claims');
 select ok(has_function_privilege('service_role', 'public.record_verified_rewarded_claim(uuid,uuid,text,text,uuid,smallint)', 'EXECUTE'),
   'service role records rewarded claims');
-select ok(not has_function_privilege('authenticated', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric)', 'EXECUTE')
-  and not has_function_privilege('anon', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric)', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE'),
   'anon/authenticated cannot run reconciliation');
-select ok(has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric)', 'EXECUTE'),
-  'service role can run reconciliation');
+select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE'),
+  'reconciliation is owner-only (not even the service role)');
 select ok(not has_function_privilege('authenticated', 'private.apply_economy_delta(uuid,uuid,text,bigint,text,jsonb)', 'EXECUTE')
   and not has_function_privilege('service_role', 'private.apply_economy_delta(uuid,uuid,text,bigint,text,jsonb)', 'EXECUTE'),
   'raw delta is internal only');
@@ -152,10 +152,11 @@ select pg_temp.as_admin();
 select pg_temp.activate('balanced-premium-rc1');
 update private.economy_shop_items set enabled = true;
 -- Fixture: u3 / u5 stay unreconciled after the cutover, the state a legacy
--- claim made after activation leaves (after_legacy_claim_economy → pending).
-update private.economy set legacy_status = 'pending', confirmed_balance = 3000
+-- claim made after activation leaves (after_legacy_claim_economy → pending;
+-- no ledger coins yet, so confirmed_balance 0).
+update private.economy set legacy_status = 'pending', confirmed_balance = 0
 where user_id = 'cccccccc-0000-0000-0000-000000000003';
-update private.economy set legacy_status = 'pending', confirmed_balance = 50000000
+update private.economy set legacy_status = 'pending', confirmed_balance = 0
 where user_id = 'cccccccc-0000-0000-0000-000000000005';
 
 select pg_temp.as_user('cccccccc-0000-0000-0000-000000000001');
@@ -421,12 +422,13 @@ select is((select classification from recon_dry where user_id = 'cccccccc-0000-0
 select is((select count(*)::int from private.economy where legacy_status <> 'pending'
   and user_id in ('cccccccc-0000-0000-0000-000000000003','cccccccc-0000-0000-0000-000000000005')), 0,
   'dry run changes nothing');
-create temp table recon_apply as select * from private.reconcile_legacy_economy(false);
+create temp table recon_apply as select * from private.reconcile_legacy_economy(false, p_operator => 'pgtap',
+  p_ticket => 'SRC-RECON', p_reason => 'post-activation reconcile of pending accounts');
 select is((select legacy_status || ':' || confirmed_balance from private.economy
   where user_id = 'cccccccc-0000-0000-0000-000000000003'), 'accepted:3500', 'applied: accepted keeps its current balance');
-select is((select legacy_status from private.economy where user_id = 'cccccccc-0000-0000-0000-000000000005')
-  || ':' || (pg_temp.data('cccccccc-0000-0000-0000-000000000005')->>'coins'), 'rejected:50000000',
-  'applied: rejected is never reduced silently');
+select is((select legacy_status || ':' || confirmed_balance from private.economy where user_id = 'cccccccc-0000-0000-0000-000000000005')
+  || ':' || (pg_temp.data('cccccccc-0000-0000-0000-000000000005')->>'coins'), 'rejected:0:50000000',
+  'applied: rejected opens at the verified floor (0); the profile balance is never reduced silently');
 
 select * from finish();
 rollback;

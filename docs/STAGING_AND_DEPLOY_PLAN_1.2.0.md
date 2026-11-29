@@ -28,6 +28,7 @@ used as an experimental staging environment.
 | D0 | Dashboard backup / PITR timestamp + `pg_dump` (schema + public/private/legacy) stored encrypted outside git | backup |
 | D1 | `./scripts/deploy-supabase.sh` | dry run: CLI version, target guard (`verify_perfecttap_target`), plan |
 | D2 | `./scripts/deploy-supabase.sh --apply` | `db push` of the 10 migrations, in this order: `20261122120000` purchase ledger + guard, `20261125130443` authoritative ledger, `20261125200000` economy sources, `20261126090000` sales gate, `20261126120000` season calendar, `20261127110000` economy hardening, `20261127120000` support operations, `20261129100000` Cosmetic Studio catalog + protected ids, `20261129110000` economy runtime state, `20261129120000` loadout validation; Firebase secrets; claim/delete functions; auth config |
+| D2b | (part of D2) | **Data change on deploy:** `20261129100000` removes Studio / bundle ids that no ledger purchase paid for from existing `owned_items`. None can be legitimate before this migration, so these are ids forged by modified 1.1.x clients. Each removal is audited: `select user_id, detail from private.economy_events where kind = 'protected_items_stripped' and detail->>'reason' = 'deploy_cleanup'`. Nothing else in those rows changes |
 | D3 | read-only checks | `select mode, state_version from private.economy_runtime` → `legacy`, 1; `select count(*) from private.economy_configs where active` → 0; `… iap_products where enabled` → 0; `select * from public.get_iap_sales_status()` → both `salesEnabled:false`; `select private.economy_activation_progress()`; live 1.1.x smoke (sign-in, save, leaderboard, duel) |
 | D4 | `select * from private.reconcile_legacy_economy(true)` | **dry run only**; share the distribution with the owner |
 | D5 | `PT_CONFIRM_PRODUCTION=yes APPLE_ROOT_CAS_B64=… APPLE_APP_APPLE_ID=6760975737 ./scripts/deploy-supabase.sh --apply-purchases` | `verify-purchase`, `app-store-notifications`, `admob-ssv` |
@@ -54,7 +55,13 @@ used as an experimental staging environment.
     `authoritative → contained` (never `legacy`), cosmetics and sales closed
     (`supabase/rollback/20261125200000_economy_containment.sql`);
   - `pt-support.sh hold on|off <ticket> "<reason>"` — C2 fulfilment hold
-    (`supabase/rollback/20261129110000_fulfillment_hold.sql`).
+    (`supabase/rollback/20261129110000_fulfillment_hold.sql`). `off` lifts
+    the flag in its own transaction, then credits held rows through
+    `private.fulfill_held_purchases` (batched, idempotent, failing rows
+    reported).
+- Sales switches are audited (`economy_events.kind = 'iap_sales_control_changed'`).
+  TRUNCATE is refused on the runtime row, the snapshots, `iap_sales_control`
+  and `support_actions`.
   All three were drilled on the local stack (`sales_gate.test.sql`,
   `economy_runtime.test.sql`).
 - Per-product stop: `update private.iap_products set enabled = false where product_id = …`
@@ -95,6 +102,7 @@ at a time, reading `state_version` from the previous result.
 **Step 0 — dry run (no write, any mode).** Share the distribution with the owner.
 
 ```sql
+-- (owner only; the service role can no longer run reconcile)
 select classification, count(*), sum(legacy_candidate) as coins, sum(verified_floor) as floor
 from private.reconcile_legacy_economy(true) group by 1;            -- defaults
 select * from private.reconcile_legacy_economy(true, 2000, 2500, 120, 4)
@@ -156,6 +164,9 @@ select private.set_economy_control('sales_enabled_sandbox', 'true', <sv>, 'App R
 -- Production sales only at release (ledger gate "Production sales"):
 select private.set_economy_control('sales_enabled_production', 'true', <sv>, 'release', 'oya', 'REL-1');
 ```
+
+Support adjustments and legacy resolutions are refused during Steps 2–5
+(`activating`). Work the review queue after the cutover.
 
 **Step 7 — verify:** `select public.get_client_policy()` as a test user →
 `authoritative` / `accepted`; `pt-support.sh status`; review queue

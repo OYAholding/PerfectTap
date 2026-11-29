@@ -39,6 +39,10 @@ returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare backed text[]; kept jsonb; removed jsonb; ec jsonb;
 begin
+  -- 0. A non-array owned_items is never stored.
+  if new.data ? 'owned_items' and jsonb_typeof(new.data->'owned_items') <> 'array' then
+    new.data := jsonb_set(new.data, '{owned_items}', '[]'::jsonb);
+  end if;
   -- 1. Protected Studio ids (contract §7): only ledger-backed ones survive.
   if jsonb_typeof(new.data->'owned_items') = 'array' and exists (
        select 1 from jsonb_array_elements_text(new.data->'owned_items') t(x)
@@ -53,7 +57,8 @@ begin
     if jsonb_array_length(removed) > 0 then
       new.data := jsonb_set(new.data, '{owned_items}', kept);
       insert into private.economy_events (user_id, kind, detail)
-      values (new.id, 'protected_items_stripped', jsonb_build_object('removed', removed, 'op', tg_op));
+      values (new.id, 'protected_items_stripped', jsonb_build_object('removed', removed, 'op', tg_op,
+              'reason', coalesce(nullif(current_setting('perfecttap.strip_reason', true), ''), 'write')));
     end if;
   end if;
 

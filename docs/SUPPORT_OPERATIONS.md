@@ -38,7 +38,7 @@ export PT_SUPPORT_OPERATOR='oya'
 | Economy abuse monitor | `pt-support.sh economy-watch [days] [limit]` | top earners, capped amounts, days at cap |
 | Economy state | `pt-support.sh status` | runtime mode, state_version, switches, activation progress (unclassified accounts, pending IAP coins, held purchases), sales switches |
 | Emergency containment (C1) | `PT_CONFIRM=yes pt-support.sh contain economy|purchases <ticket> "<reason>"` | `economy`: authoritative → **contained** (never legacy) + cosmetics and sales closed. `purchases`: both sales switches closed. Purchase recording is never revoked. Preserves every ledger row |
-| Fulfilment hold (C2) | `PT_CONFIRM=yes pt-support.sh hold on|off <ticket> "<reason>"` | `on`: verified purchases are recorded (`received_pending_fulfillment`) but not credited; the app gets 503 retryable and does not finish the transaction. `off`: every held, non-refunded purchase is credited exactly once |
+| Fulfilment hold (C2) | `PT_CONFIRM=yes pt-support.sh hold on|off <ticket> "<reason>"` | `on`: verified purchases are recorded (`received_pending_fulfillment`) but not credited; the app gets 503 retryable and does not finish the transaction (it may still unlock non-consumables from Apple's signed history; never coins). `off`: lifts the flag, then `private.fulfill_held_purchases` credits held rows exactly once, in batches; failing rows are reported and skipped. Re-run `select private.fulfill_held_purchases(10000)` until `remaining` is 0 |
 
 Suggested review cadence after activation: `refund-watch 7` and
 `economy-watch 1 50` daily for 14 days, then weekly (runbook §14).
@@ -72,11 +72,14 @@ never be returned to `legacy` after activation.
   (capped at what the player had) for a justified balance.
 - Accounts that claim a legacy Firebase profile after the cutover arrive as
   `pending` (or `review` for JIT-only documents). Reconcile them in bulk with
-  `select * from private.reconcile_legacy_economy(true)` (dry run) then
-  `(false)` (writes snapshots; post-activation only).
+  `select * from private.reconcile_legacy_economy(true)` (dry run), then
+  `select * from private.reconcile_legacy_economy(false, p_operator => 'oya',
+  p_ticket => '…', p_reason => '…')`. The write path is owner-only and
+  audited, and runs post-activation only. It never opens an account below its
+  current ledger balance; the rest of the candidate becomes disputed.
 - Resolutions made in `legacy` mode (before G-ECON) are re-evaluated by the
-  activation batch; resolve review cases during `activating` (after the
-  batches) or after the cutover.
+  activation batch. `adjust` and `legacy-resolve` are refused while the
+  economy is `activating`, so resolve review cases after the cutover.
 - A Studio item can only be granted through a ledger purchase; there is no
   support shortcut (the storage guard strips any unpaid Studio id).
 

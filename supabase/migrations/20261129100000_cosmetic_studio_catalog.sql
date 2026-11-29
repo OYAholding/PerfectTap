@@ -120,13 +120,14 @@ create trigger economy_configs_register_cosmetic_ids
   after insert on private.economy_configs
   for each row execute function private.register_cosmetic_ids_for_config();
 
--- 4c. F1: one-off cleanup for ids added while unprotected ---------------------
--- Removes cosmetic ids that no shop_purchase ledger entry paid for. Run it
--- (dry run first) when this proposal lands IF an authoritative config was active
--- before it was applied: in that window server_owned_items did not know the ids,
--- so a client save could add them for free. Do NOT run it for ids bought on the
--- legacy (pre-activation) economy, which are legitimate and have no ledger
--- entry; this is the same rule as themes bought before activation.
+-- 4c. Audit / repair helper for unpaid cosmetic ids ------------------------------
+-- Lists (dry run, default) or removes cosmetic ids that no shop_purchase ledger
+-- entry of the player paid for. Contract §7: a Studio id is legitimately owned
+-- ONLY when a shop_purchase ledger delta paid for it, in every economy mode —
+-- there is no legitimate "legacy" (pre-activation) Studio ownership, because no
+-- coin-priced Studio purchase exists outside the authoritative economy. The
+-- profile_data_ownership_guard (section 7) already enforces this on every write;
+-- this helper is for audits and should normally find nothing.
 -- Lock order per player: economy -> profile_data (L1). Each removal is audited.
 create or replace function private.strip_unpaid_cosmetic_items(p_dry_run boolean default true)
 returns table (user_id uuid, item_id text, applied boolean)
@@ -345,6 +346,10 @@ returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare backed text[]; kept jsonb; removed jsonb;
 begin
+  -- A non-array owned_items is never stored (it would hide ids from this guard).
+  if new.data ? 'owned_items' and jsonb_typeof(new.data->'owned_items') <> 'array' then
+    new.data := jsonb_set(new.data, '{owned_items}', '[]'::jsonb);
+  end if;
   if jsonb_typeof(new.data->'owned_items') = 'array' and exists (
        select 1 from jsonb_array_elements_text(new.data->'owned_items') t(x)
        where private.is_protected_item_id(t.x)) then
@@ -358,7 +363,8 @@ begin
     if jsonb_array_length(removed) > 0 then
       new.data := jsonb_set(new.data, '{owned_items}', kept);
       insert into private.economy_events (user_id, kind, detail)
-      values (new.id, 'protected_items_stripped', jsonb_build_object('removed', removed, 'op', tg_op));
+      values (new.id, 'protected_items_stripped', jsonb_build_object('removed', removed, 'op', tg_op,
+              'reason', coalesce(nullif(current_setting('perfecttap.strip_reason', true), ''), 'write')));
     end if;
   end if;
   return new;
@@ -368,3 +374,16 @@ revoke all on function private.profile_data_ownership_guard() from public, anon,
 create trigger profile_data_ownership_guard
   before insert or update on private.profile_data
   for each row execute function private.profile_data_ownership_guard();
+
+-- Deploy-time cleanup (contract §7): existing rows that already hold protected
+-- ids are touched with a no-op update so the guard strips them now. Before this
+-- migration no ledger purchase of a Studio id can exist, so every such id is
+-- unpaid (forged by a modified 1.1.x client). Each strip is audited in
+-- private.economy_events (kind protected_items_stripped, reason deploy_cleanup).
+-- No other field changes (coins, other items, progress untouched).
+select set_config('perfecttap.strip_reason', 'deploy_cleanup', true);
+update private.profile_data pd set data = pd.data
+where jsonb_typeof(pd.data->'owned_items') = 'array'
+  and exists (select 1 from jsonb_array_elements_text(pd.data->'owned_items') t(x)
+              where private.is_protected_item_id(t.x));
+select set_config('perfecttap.strip_reason', '', true);

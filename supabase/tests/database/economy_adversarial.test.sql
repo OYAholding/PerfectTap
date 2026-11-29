@@ -11,7 +11,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(66);
+select plan(71);
 
 insert into auth.users (id, email, aud, role) values
   ('adadadad-0000-0000-0000-000000000001', 'adv1@test.local', 'authenticated', 'authenticated'),
@@ -130,6 +130,16 @@ select is(pg_temp.data('adadadad-0000-0000-0000-000000000003') - array['app_buil
   (select d from legacy_11b), 'legacy: a payload claiming a fake high build gets exactly the 1.1.x result');
 select is(pg_temp.studio('adadadad-0000-0000-0000-000000000003'), 0, 'legacy: still no Studio id');
 
+-- a non-array owned_items is never stored (it would hide ids from the guard)
+select pg_temp.as_user('adadadad-0000-0000-0000-000000000007');
+select save_profile('{"username":"adv_seven","owned_items":{"x":"quack_attack.tapButton"}}'::jsonb);
+select is(pg_temp.owned('adadadad-0000-0000-0000-000000000007'), '[]'::jsonb, 'non-array owned_items stored as []');
+select pg_temp.as_admin();
+update private.profile_data set data = data || '{"owned_items":"quack_attack.tapButton"}'::jsonb
+where id = 'adadadad-0000-0000-0000-000000000007';
+select is(pg_temp.data('adadadad-0000-0000-0000-000000000007')->'owned_items', '[]'::jsonb,
+  'non-array owned_items written by direct SQL becomes []');
+
 -- forged Studio ownership through a legacy claim / account link (JIT document)
 select pg_temp.as_admin();
 select is(public.claim_legacy_profile_fresh('adadadad-0000-0000-0000-000000000005', 'fb_adv_forge_1', pg_temp.legacy_doc())->>'status',
@@ -230,6 +240,16 @@ select is(purchase_economy_bundle('a0000000-0000-0000-0000-000000000007', 'bundl
   'a second purchase of a complete bundle is already_owned');
 select is(pg_temp.debits('adadadad-0000-0000-0000-000000000001'), 4, 'exactly four debits (2 items + 2 bundles)');
 select is(pg_temp.studio('adadadad-0000-0000-0000-000000000001'), 18, 'eighteen paid Studio items owned');
+-- A Sandbox coin purchase flags the buyer as a test account (App Review / TestFlight
+-- shape); a test account can still buy Studio items, it is only kept off competitive surfaces.
+select pg_temp.as_admin();
+select is(public.record_verified_purchase('adadadad-0000-0000-0000-000000000001', 'adv-sbx-1', 'adv-sbx-1',
+  'com.perfecttap.coins.500', 'Sandbox', now()), 'granted', 'Sandbox coin pack credited');
+select ok((select is_test_account from private.economy where user_id = 'adadadad-0000-0000-0000-000000000001'),
+  'the buyer is now a test account');
+select pg_temp.as_user('adadadad-0000-0000-0000-000000000001');
+select is(purchase_economy_item(gen_random_uuid(), 'boom_mode.tapButton')->>'status', 'applied',
+  'a test account (e.g. the App Review account) can still buy Studio items');
 
 -- review account
 select pg_temp.as_user('adadadad-0000-0000-0000-000000000002');
@@ -258,7 +278,7 @@ select is(pg_temp.data('adadadad-0000-0000-0000-000000000003') - array['app_buil
 select pg_temp.as_user('adadadad-0000-0000-0000-000000000001');
 select save_profile('{"coins":99999999,"owned_items":["badge_custom"]}'::jsonb);
 select ok(pg_temp.coins('adadadad-0000-0000-0000-000000000001') = pg_temp.bal('adadadad-0000-0000-0000-000000000001')
-  and pg_temp.studio('adadadad-0000-0000-0000-000000000001') = 18,
+  and pg_temp.studio('adadadad-0000-0000-0000-000000000001') = 19,
   'authoritative: coins pinned and paid Studio items survive a stale client list');
 select pg_temp.as_admin();
 select is(public.claim_legacy_profile_fresh('adadadad-0000-0000-0000-000000000006', 'fb_adv_forge_2', pg_temp.legacy_doc())->>'status',
@@ -276,7 +296,7 @@ select save_profile(jsonb_build_object('owned_items', pg_temp.owned('adadadad-00
 select is(pg_temp.data('adadadad-0000-0000-0000-000000000001')->'equipped_cosmetics',
   '{"tapButton":"quack_attack.tapButton","haptics":"default.haptics"}'::jsonb,
   'loadout: unknown slot, wrong-slot id, unowned id and non-string dropped; owned id and Classic default kept');
-select is(pg_temp.studio('adadadad-0000-0000-0000-000000000001'), 18, 'loadout never grants anything');
+select is(pg_temp.studio('adadadad-0000-0000-0000-000000000001'), 19, 'loadout never grants anything');
 select save_profile('{"username":"adv_one"}'::jsonb);
 select is(pg_temp.data('adadadad-0000-0000-0000-000000000001')->'equipped_cosmetics',
   '{"tapButton":"quack_attack.tapButton","haptics":"default.haptics"}'::jsonb, 'loadout: an absent key keeps the stored loadout');
@@ -299,12 +319,13 @@ select throws_ok($$ select purchase_economy_bundle(gen_random_uuid(), 'bundle.qu
   'contained: bundle purchase refused');
 select throws_ok($$ select submit_economy_event(gen_random_uuid(), 'wheel', '{}'::jsonb) $$, 'P0001', 'economy_contained',
   'contained: gameplay grants refused');
-select save_profile('{"coins":99999999,"owned_items":["boom_mode.tapButton"]}'::jsonb);
+select save_profile('{"coins":99999999,"owned_items":["boom_mode.tapSound"]}'::jsonb);
 select pg_temp.as_admin();
 select ok(pg_temp.coins('adadadad-0000-0000-0000-000000000001') = (select b from before_c)
   and pg_temp.bal('adadadad-0000-0000-0000-000000000001') = (select b from before_c)
-  and not (pg_temp.owned('adadadad-0000-0000-0000-000000000001') ? 'boom_mode.tapButton'),
-  'contained: coins pinned, forged Studio id stripped, no debit');
+  and not (pg_temp.owned('adadadad-0000-0000-0000-000000000001') ? 'boom_mode.tapSound')
+  and pg_temp.owned('adadadad-0000-0000-0000-000000000001') ? 'boom_mode.tapButton',
+  'contained: coins pinned, forged Studio id stripped, paid one kept, no debit');
 select throws_ok($$ select public.record_verified_rewarded_claim('adadadad-0000-0000-0000-000000000001', gen_random_uuid(),
   'home_rewarded', 'adv-ad-1') $$, 'P0001', 'economy_contained', 'contained: SSV grants refused');
 

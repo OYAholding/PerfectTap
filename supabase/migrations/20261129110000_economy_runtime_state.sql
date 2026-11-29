@@ -391,6 +391,18 @@ create trigger leaderboard_scores_exclude_test_accounts
   before insert or update on public.leaderboard_scores
   for each row execute function private.leaderboard_exclude_test_accounts();
 
+-- Backfill: accounts that already hold a non-Production ledger row are test
+-- accounts (staging / TestFlight history). Production has no ledger rows yet.
+insert into private.economy (user_id)
+select distinct pl.user_id from private.purchase_ledger pl
+where pl.environment <> 'Production' and pl.user_id is not null
+on conflict (user_id) do nothing;
+update private.economy e set is_test_account = true, test_account_since = now(), updated_at = now()
+where not e.is_test_account and exists (
+  select 1 from private.purchase_ledger pl where pl.user_id = e.user_id and pl.environment <> 'Production');
+delete from public.leaderboard_scores l
+where exists (select 1 from private.economy e where e.user_id = l.user_id and e.is_test_account);
+
 -- Duels never mix a test account with a real player (join + invitation accept).
 create or replace function private.join_duel_row(p_uid uuid, p_duel public.duels)
 returns public.duels language plpgsql set search_path = '' as $$
@@ -804,6 +816,7 @@ begin
     select pl.environment, pl.transaction_id, pl.product_id, ip.coins
     from private.purchase_ledger pl join private.iap_products ip on ip.product_id = pl.product_id
     where pl.user_id = p_user and ip.kind = 'coins' and pl.revoked_at is null and pl.fulfillment_status = 'fulfilled'
+      and pl.environment in ('Production', 'Sandbox')       -- never Xcode / LocalTesting history
     order by pl.purchased_at desc, pl.transaction_id
   loop
     exit when remaining <= 0;
@@ -950,7 +963,9 @@ begin
     end if;
   end if;
 
-  candidate := claimed + case when e.legacy_status = 'accepted' then coalesce(e.confirmed_balance, 0) else 0 end;
+  -- The ledger balance (paid or earned coins, or the verified floor of a review
+  -- account) is always part of the candidate: a claim can never erase it.
+  candidate := claimed + coalesce(e.confirmed_balance, 0);
   new_status := case when jit then 'review' else 'pending' end;
   update private.economy
   set legacy_status = new_status, legacy_opening_balance = candidate,
@@ -978,6 +993,10 @@ begin
   rt := private.economy_runtime_share();
   -- Activation freeze: a claim writes coins and items; retry after the cutover.
   if rt.mode = 'activating' then perform private.fail('economy_transition'); end if;
+  -- Lock order economy -> profile_data, like every purchase (no claim/purchase
+  -- deadlock). Only an existing row: creating one here would change how a brand
+  -- new profile is opened.
+  perform 1 from private.economy where user_id = p_user for update;
   if p_fresh is not null then
     begin
       refresh := private.legacy_refresh_player(p_firebase_uid, p_fresh, p_friend_uids);
@@ -1157,6 +1176,9 @@ begin
   select * into c from private.classify_legacy_balance(v_candidate, v_floor, v_refunds, coalesce(v_age, 0),
                                                        v_legacy, v_games, run.params);
   v_opening := case when c.classification = 'accepted' then v_candidate else least(v_candidate, v_floor) end;
+  -- After the cutover confirmed_balance is ledger truth (paid / earned coins):
+  -- a post-activation run never opens below it; the rest of the candidate is disputed.
+  if run.kind = 'post_activation' then v_opening := greatest(v_opening, e.confirmed_balance); end if;
 
   insert into private.legacy_economy_snapshots
     (reconcile_run_id, user_id, profile_coins, confirmed_balance_before, pending_iap_coins, owned_items,
@@ -1165,7 +1187,7 @@ begin
   values (p_run_id, p_user, v_candidate, e.confirmed_balance, e.pending_iap_coins,
           case when jsonb_typeof(pd.data->'owned_items') = 'array' then pd.data->'owned_items' else '[]'::jsonb end,
           v_paid, v_floor, v_refunds, coalesce(v_age, 0), v_games, v_legacy,
-          c.allowance, c.classification, c.reason_code, v_opening, v_candidate - v_opening, run.params)
+          c.allowance, c.classification, c.reason_code, v_opening, greatest(0, v_candidate - v_opening), run.params)
   returning * into snap;
 
   update private.economy
@@ -1173,7 +1195,7 @@ begin
       legacy_status = c.classification, config_version = run.config_version, updated_at = now()
   where user_id = p_user;
   if c.classification = 'accepted' and pd.id is not null then
-    update private.profile_data set data = jsonb_set(data, '{coins}', to_jsonb(v_candidate)) where id = p_user;
+    update private.profile_data set data = jsonb_set(data, '{coins}', to_jsonb(v_opening)) where id = p_user;
   end if;
   insert into private.economy_events (user_id, kind, detail, event_key, source, amount, config_version, metadata)
   values (p_user, 'legacy_reconciled',
@@ -1187,7 +1209,7 @@ begin
   values (p_user, jsonb_build_object('reconciled_at', now(), 'reconcile_run_id', p_run_id, 'snapshot_id', snap.id,
                                      'profile_coins', v_candidate, 'paid_coins', v_paid,
                                      'account_age_days', v_age, 'games', v_games, 'legacy', v_legacy),
-          v_floor, v_candidate, v_opening, v_candidate - v_opening,
+          v_floor, v_candidate, v_opening, greatest(0, v_candidate - v_opening),
           round(v_candidate::numeric / greatest(c.allowance, 1), 4), c.classification, c.reason_code,
           'reconcile_legacy_account', now())
   on conflict on constraint legacy_economy_reviews_pkey do update
@@ -1271,12 +1293,18 @@ revoke all on function private.economy_activation_progress() from public, anon, 
 -- p_dry_run = false: post-activation only (authoritative / contained), for
 -- accounts that became `pending` after the cutover (legacy claims). During an
 -- activation use economy_reconcile_batch; in legacy mode it is refused.
+-- Owner-only (no service_role): the write path requires operator, ticket and
+-- reason and is audited in private.support_actions.
+drop function private.reconcile_legacy_economy(boolean, bigint, bigint, bigint, numeric);
 create or replace function private.reconcile_legacy_economy(
   p_dry_run boolean default true,
   p_base_allowance bigint default 2000,
   p_daily_allowance bigint default 2500,
   p_per_game_allowance bigint default 120,
-  p_review_factor numeric default 3)
+  p_review_factor numeric default 3,
+  p_operator text default null,
+  p_ticket text default null,
+  p_reason text default null)
 returns table (
   user_id uuid, classification text, reason_code text, legacy_candidate bigint,
   verified_floor bigint, allowance bigint, account_age_days int, refunded_coin_purchases int,
@@ -1329,6 +1357,7 @@ begin
     return;
   end if;
 
+  perform private.support_require(p_operator, p_ticket, p_reason);
   rt := private.economy_runtime_share();
   if rt.mode not in ('authoritative', 'contained') then
     raise exception 'economy: reconcile_legacy_economy(false) runs after the cutover only (mode %); use economy_reconcile_batch during an activation', rt.mode;
@@ -1348,10 +1377,12 @@ begin
     return next;
   end loop;
   update private.economy_reconcile_runs set status = 'completed', finished_at = now() where economy_reconcile_runs.run_id = v_run;
+  insert into private.support_actions (operator, action, user_id, ticket, reason, details)
+  values (left(p_operator, 64), 'economy_reconcile', null, p_ticket, p_reason,
+          jsonb_build_object('reconcile_run_id', v_run, 'kind', 'post_activation', 'params', params));
 end $$;
-revoke all on function private.reconcile_legacy_economy(boolean, bigint, bigint, bigint, numeric)
-  from public, anon, authenticated;
-grant execute on function private.reconcile_legacy_economy(boolean, bigint, bigint, bigint, numeric) to service_role;
+revoke all on function private.reconcile_legacy_economy(boolean, bigint, bigint, bigint, numeric, text, text, text)
+  from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- K. Transitions and commercial controls (owner only, audited)
@@ -1517,8 +1548,6 @@ declare
   v_ticket text;
   v_bool boolean;
   v_lifted boolean := false;
-  rec record;
-  v_fulfilled int := 0;
   v_env text;
 begin
   select * into rt from private.economy_runtime where id for update;
@@ -1577,26 +1606,56 @@ begin
   where id;
   perform set_config('perfecttap.economy_runtime_writer', '', true);
 
-  if v_lifted then
-    -- C2 lifted: every held, non-refunded transaction is credited exactly once.
-    for rec in select environment, transaction_id from private.purchase_ledger
-               where fulfillment_status = 'received_pending_fulfillment' and revoked_at is null and user_id is not null
-               order by created_at loop
-      if private.fulfill_purchase(rec.environment, rec.transaction_id) = 'granted' then
-        v_fulfilled := v_fulfilled + 1;
-      end if;
-    end loop;
-  end if;
-
   insert into private.support_actions (operator, action, user_id, ticket, reason, details)
   values (v_operator, 'economy_control', null, v_ticket, p_reason,
           jsonb_build_object('control', p_control, 'value', p_value, 'state_version', rt.state_version + 1,
-                             'fulfilled_after_hold', v_fulfilled));
+                             'hold_lifted', v_lifted));
   return jsonb_build_object('control', p_control, 'value', p_value, 'state_version', rt.state_version + 1,
-                            'fulfilled_after_hold', v_fulfilled);
+                            'hold_lifted', v_lifted,
+                            'held_purchases', (select count(*) from private.purchase_ledger
+                                               where fulfillment_status = 'received_pending_fulfillment'
+                                                 and revoked_at is null and user_id is not null));
 end $$;
 revoke all on function private.set_economy_control(text, jsonb, bigint, text, text, text)
   from public, anon, authenticated, service_role;
+
+-- C2 lifted: credits held, non-refunded purchases in idempotent batches. Each
+-- row runs in its own subtransaction: one failing row is reported and skipped,
+-- it never rolls back the lift or the other credits. Re-run until held = 0
+-- (client retries also fulfil a held row once the hold is off).
+create or replace function private.fulfill_held_purchases(
+  p_limit int default 500, p_operator text default null, p_ticket text default null)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare rt private.economy_runtime; rec record; v_ok int := 0; v_failed jsonb := '[]'::jsonb; v_left bigint;
+        v_operator text := left(coalesce(nullif(trim(p_operator), ''), session_user::text), 64);
+begin
+  rt := private.economy_runtime_share();
+  if rt.fulfillment_hold then raise exception 'economy: lift the fulfilment hold first'; end if;
+  for rec in select environment, transaction_id from private.purchase_ledger
+             where fulfillment_status = 'received_pending_fulfillment' and revoked_at is null and user_id is not null
+             order by created_at, environment, transaction_id
+             limit greatest(1, least(coalesce(p_limit, 500), 10000)) loop
+    begin
+      if private.fulfill_purchase(rec.environment, rec.transaction_id) = 'granted' then v_ok := v_ok + 1; end if;
+    exception when others then
+      v_failed := v_failed || jsonb_build_object('environment', rec.environment,
+                                                 'transaction_id', rec.transaction_id, 'error', sqlerrm);
+    end;
+  end loop;
+  select count(*) into v_left from private.purchase_ledger
+  where fulfillment_status = 'received_pending_fulfillment' and revoked_at is null and user_id is not null;
+  if v_ok > 0 or jsonb_array_length(v_failed) > 0 then
+    insert into private.support_actions (operator, action, user_id, ticket, reason, details)
+    values (v_operator, 'economy_control', null,
+            coalesce(nullif(trim(p_ticket), ''), 'fulfill-held-sv' || rt.state_version::text),
+            'credit purchases held by the fulfilment hold',
+            jsonb_build_object('control', 'fulfill_held_purchases', 'fulfilled', v_ok, 'failed', v_failed,
+                               'remaining', v_left));
+  end if;
+  return jsonb_build_object('fulfilled', v_ok, 'failed', v_failed, 'remaining', v_left);
+end $$;
+revoke all on function private.fulfill_held_purchases(int, text, text) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- L. Client policy (contract §1). Exact keys; any deviation closes purchases.
@@ -1630,6 +1689,132 @@ revoke all on function public.get_client_policy() from public, anon, service_rol
 grant execute on function private.get_client_policy(), public.get_client_policy() to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- L2. Support writes refused during an activation (balances are being
+--     snapshotted; resolve review cases after the cutover).
+-- ---------------------------------------------------------------------------
+create or replace function private.support_adjust_balance(
+  p_user uuid, p_delta bigint, p_operator text, p_ticket text, p_reason text)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_key uuid; out jsonb; prior private.support_actions;
+begin
+  perform private.support_require(p_operator, p_ticket, p_reason);
+  if (private.economy_runtime_share()).mode = 'activating' then
+    raise exception 'support: refused while the economy is activating (finish the cutover or abort first)';
+  end if;
+  if p_user is null or not exists (select 1 from auth.users where id = p_user) then
+    raise exception 'support: unknown user';
+  end if;
+  if p_delta is null or p_delta = 0 or abs(p_delta) > 50000 then
+    raise exception 'support: delta must be non-zero and within +/-50000';
+  end if;
+  select * into prior from private.support_actions
+  where action = 'adjust_balance' and ticket = p_ticket and user_id = p_user;
+  if found then
+    if (prior.details->>'delta')::bigint <> p_delta then
+      raise exception 'support: ticket % already used for a different adjustment', p_ticket;
+    end if;
+    return jsonb_build_object('status', 'duplicate', 'support_action_id', prior.id);
+  end if;
+
+  v_key := private.deterministic_uuid('support_adjust:' || p_ticket || ':' || p_user::text);
+  out := private.apply_economy_delta(p_user, v_key, 'support_adjustment', p_delta,
+           (select config_version from private.economy where user_id = p_user),
+           jsonb_build_object('ticket', p_ticket, 'operator', p_operator));
+  insert into private.support_actions (operator, action, user_id, ticket, reason, event_key, details)
+  values (p_operator, 'adjust_balance', p_user, p_ticket, p_reason, v_key,
+          jsonb_build_object('delta', p_delta, 'result', out));
+  return out;
+end $$;
+revoke all on function private.support_adjust_balance(uuid, bigint, text, text, text) from public, anon, authenticated, service_role;
+
+create or replace function private.support_set_legacy_opening(
+  p_user uuid, p_balance bigint, p_operator text, p_ticket text, p_reason text)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare e private.economy; lr private.legacy_economy_reviews; v_ceiling bigint; v_key uuid;
+begin
+  perform private.support_require(p_operator, p_ticket, p_reason);
+  if (private.economy_runtime_share()).mode = 'activating' then
+    raise exception 'support: refused while the economy is activating (finish the cutover or abort first)';
+  end if;
+  select * into e from private.economy where user_id = p_user for update;
+  if not found then raise exception 'support: no economy row for user'; end if;
+  if e.legacy_status = 'accepted' then
+    raise exception 'support: legacy already accepted; use support_adjust_balance';
+  end if;
+  select * into lr from private.legacy_economy_reviews where user_id = p_user;
+  v_ceiling := greatest(coalesce(lr.legacy_candidate, 0), coalesce(e.confirmed_balance, 0),
+                        coalesce(e.legacy_opening_balance, 0));
+  if p_balance is null or p_balance < 0 or p_balance > v_ceiling then
+    raise exception 'support: balance must be between 0 and % (legacy ceiling)', v_ceiling;
+  end if;
+
+  v_key := private.deterministic_uuid('support_legacy:' || p_ticket || ':' || p_user::text);
+  update private.economy
+  set confirmed_balance = p_balance, legacy_status = 'accepted', updated_at = now()
+  where user_id = p_user;
+  update private.profile_data set data = jsonb_set(data, '{coins}', to_jsonb(p_balance)), updated_at = now()
+  where id = p_user;
+  insert into private.legacy_economy_reviews as r
+    (user_id, confirmed_balance, disputed_balance, status, reason_code, reviewed_by, reviewed_at)
+  values (p_user, p_balance, 0, 'accepted', 'support_resolved', p_operator, now())
+  on conflict (user_id) do update
+    set confirmed_balance = excluded.confirmed_balance, disputed_balance = 0, status = 'accepted',
+        reason_code = 'support_resolved', reviewed_by = excluded.reviewed_by,
+        reviewed_at = excluded.reviewed_at, updated_at = now();
+  insert into private.economy_events (user_id, kind, detail, event_key, source, amount, metadata)
+  values (p_user, 'legacy_reconciled',
+          jsonb_build_object('from', e.confirmed_balance, 'to', p_balance, 'previous_status', e.legacy_status),
+          v_key, 'legacy_opening', p_balance - coalesce(e.confirmed_balance, 0),
+          jsonb_build_object('ticket', p_ticket, 'operator', p_operator));
+  insert into private.support_actions (operator, action, user_id, ticket, reason, event_key, details)
+  values (p_operator, 'set_legacy_opening', p_user, p_ticket, p_reason, v_key,
+          jsonb_build_object('from', e.confirmed_balance, 'to', p_balance,
+                             'previous_status', e.legacy_status, 'ceiling', v_ceiling));
+  return jsonb_build_object('status', 'applied', 'balance', p_balance, 'legacy_status', 'accepted');
+end $$;
+revoke all on function private.support_set_legacy_opening(uuid, bigint, text, text, text) from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- L3. TRUNCATE closed; sales switches audited. The
+--     `perfecttap.economy_runtime_writer` setting is an OWNER-LEVEL bypass of the
+--     writer guard (a client cannot set it through PostgREST and has no table
+--     grant anyway); the CHECK constraints and the constraint trigger still apply.
+-- ---------------------------------------------------------------------------
+revoke truncate on private.economy_runtime, private.legacy_economy_snapshots, private.economy_reconcile_runs,
+  private.iap_sales_control, private.support_actions from public, anon, authenticated, service_role;
+
+create or replace function private.refuse_truncate()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  raise exception '% cannot be truncated', tg_table_name;
+end $$;
+revoke all on function private.refuse_truncate() from public, anon, authenticated, service_role;
+create trigger economy_runtime_no_truncate before truncate on private.economy_runtime
+  for each statement execute function private.refuse_truncate();
+create trigger legacy_economy_snapshots_no_truncate before truncate on private.legacy_economy_snapshots
+  for each statement execute function private.refuse_truncate();
+create trigger iap_sales_control_no_truncate before truncate on private.iap_sales_control
+  for each statement execute function private.refuse_truncate();
+create trigger support_actions_no_truncate before truncate on private.support_actions
+  for each statement execute function private.refuse_truncate();
+
+create or replace function private.audit_iap_sales_control()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into private.economy_events (user_id, kind, detail)
+  values (null, 'iap_sales_control_changed', jsonb_build_object(
+    'op', tg_op, 'old', case when tg_op <> 'INSERT' then to_jsonb(old) end,
+    'new', case when tg_op <> 'DELETE' then to_jsonb(new) end,
+    'db_user', session_user::text, 'role', current_user::text));
+  return null;
+end $$;
+revoke all on function private.audit_iap_sales_control() from public, anon, authenticated, service_role;
+create trigger iap_sales_control_audit after insert or update or delete on private.iap_sales_control
+  for each row execute function private.audit_iap_sales_control();
+
+-- ---------------------------------------------------------------------------
 -- M. Guard (unchanged invariant): nothing client-callable in `public` is
 --    SECURITY DEFINER, and no runtime-control function is reachable by a client
 --    or by the Edge Function key.
@@ -1649,7 +1834,9 @@ begin
     'private.set_economy_control(text,jsonb,bigint,text,text,text)',
     'private.economy_reconcile_batch(uuid,integer)',
     'private.economy_resume_activation(integer)',
-    'private.economy_abort_activation(bigint,text,text,text)'] loop
+    'private.economy_abort_activation(bigint,text,text,text)',
+    'private.fulfill_held_purchases(integer,text,text)',
+    'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)'] loop
     if has_function_privilege('authenticated', f, 'EXECUTE') or has_function_privilege('anon', f, 'EXECUTE')
        or has_function_privilege('service_role', f, 'EXECUTE') then
       raise exception '% must be owner-only', f;

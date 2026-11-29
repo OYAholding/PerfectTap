@@ -10,7 +10,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(92);
+select plan(116);
 
 insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000001', 'rt1@test.local', 'authenticated', 'authenticated'),
@@ -18,7 +18,9 @@ insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000003', 'rt3@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000004', 'rt4@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000005', 'rt5@test.local', 'authenticated', 'authenticated'),
-  ('b0b0b0b0-0000-0000-0000-000000000006', 'rt6@test.local', 'authenticated', 'authenticated');
+  ('b0b0b0b0-0000-0000-0000-000000000006', 'rt6@test.local', 'authenticated', 'authenticated'),
+  ('b0b0b0b0-0000-0000-0000-000000000007', 'rt7@test.local', 'authenticated', 'authenticated'),
+  ('b0b0b0b0-0000-0000-0000-000000000008', 'rt8@test.local', 'authenticated', 'authenticated');
 
 create function pg_temp.as_user(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -86,6 +88,12 @@ select ok(not has_function_privilege('authenticated', 'private.set_economy_contr
 select ok(not has_function_privilege('service_role', 'private.economy_reconcile_batch(uuid,integer)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.economy_reconcile_batch(uuid,integer)', 'EXECUTE'),
   'reconcile batches are owner-only');
+select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'private.fulfill_held_purchases(integer,text,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.fulfill_held_purchases(integer,text,text)', 'EXECUTE'),
+  'post-activation reconcile and held-purchase crediting are owner-only');
+select throws_like($$ truncate private.economy_runtime $$, '%cannot be truncated%', 'the runtime row cannot be truncated');
+select throws_like($$ truncate private.legacy_economy_snapshots $$, '%cannot be truncated%', 'snapshots cannot be truncated');
 select ok(has_function_privilege('authenticated', 'public.get_client_policy()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.get_client_policy()', 'EXECUTE')
   and not has_function_privilege('anon', 'private.get_client_policy()', 'EXECUTE'),
@@ -123,6 +131,11 @@ select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000005');
 select save_profile('{"username":"rt_five","coins":0}'::jsonb);
 select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000006');
 select save_profile('{"username":"rt_six","coins":0}'::jsonb);
+-- rt7 / rt8: no username yet (may claim a legacy profile after the cutover).
+select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000007');
+select save_profile('{"username":"","coins":10000}'::jsonb);
+select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000008');
+select save_profile('{"username":"","coins":0}'::jsonb);
 select pg_temp.as_admin();
 -- rt2: a paid Production pack, already consumed by a 1.1-era save.
 select pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000002', 'rp-2', 'com.perfecttap.coins.500');
@@ -204,13 +217,30 @@ select throws_ok($$ select save_profile('{"coins":5}'::jsonb) $$, 'P0001', 'econ
   'activating: save_profile answers economy_transition');
 select is(public.get_client_policy()->>'economyMode', 'activating', 'policy reports activating');
 select pg_temp.as_admin();
-select is((select count(*)::int from private.economy_reconcile_batch(
-  (select reconcile_run_id from private.economy_runtime), 1)), 1, 'one batch of one account');
-select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000001'), 'accepted', 'batched account classified');
+select is(pg_temp.batch_all(), 8, 'trial batches reconcile every account');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000003') || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000003')
+  || ':' || (select pending_iap_coins from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000003'),
+  'accepted:1400:0', 'trial: pending pack converted (200 + 1200)');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000007') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000007'),
+  'review:0', 'trial: a 10,000-coin balance is review, opened at the floor');
+select throws_like($$ select private.support_adjust_balance('b0b0b0b0-0000-0000-0000-000000000001', 100, 'pgtap', 'ACT-1',
+  'goodwill during activation') $$, '%activating%', 'support adjustments are refused while activating');
+select throws_like($$ select private.support_set_legacy_opening('b0b0b0b0-0000-0000-0000-000000000007', 500, 'pgtap', 'ACT-2',
+  'resolve during activation') $$, '%activating%', 'legacy resolutions are refused while activating');
 select is(private.economy_abort_activation(pg_temp.sv(), 'pgtap abort before cutover')->>'mode', 'legacy',
   'abort: activating -> legacy before the cutover');
 select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000001'), 'pending', 'abort returns classified accounts to pending');
-select is((select count(*)::int from private.legacy_economy_snapshots), 1, 'abort keeps the immutable snapshot');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000003') || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000003')
+  || ':' || (select pending_iap_coins from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000003'),
+  'pending:1400:0', 'abort after pending conversion: the paid coins stay in the profile balance, nothing pending is lost');
+select is((select count(*)::int from private.economy_events
+           where event_key = private.iap_event_key('iap_coins', 'Production', 'rp-3')), 1,
+  'abort keeps the conversion ledger credit (a later activation never credits it twice)');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000007') || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000007'),
+  'pending:10000', 'abort for a review account: back to pending, profile balance untouched');
+select is((select status from private.legacy_economy_reviews where user_id = 'b0b0b0b0-0000-0000-0000-000000000007'),
+  'pending', 'abort reopens the review row');
+select is((select count(*)::int from private.legacy_economy_snapshots), 8, 'abort keeps the immutable snapshots');
 select is((select status from private.economy_reconcile_runs where kind = 'activation'), 'aborted', 'run marked aborted');
 select ok(not exists (select 1 from private.economy_configs where active), 'no active config after the abort');
 
@@ -224,7 +254,7 @@ select is((select pending_iap_coins from private.economy where user_id = 'b0b0b0
   500::bigint, 'activating: unreconciled account keeps it pending');
 select throws_like($$ select private.economy_transition('authoritative', pg_temp.sv(), 'cutover too early') $$,
   '%unclassified%', 'cutover is refused while accounts are unclassified');
-select is(pg_temp.batch_all(), 6, 'batches reconcile every account (resumable, 2 per batch)');
+select is(pg_temp.batch_all(), 8, 'batches reconcile every account (resumable, 2 per batch)');
 select is((select count(*)::int from private.economy_resume_activation(100)), 0, 'resume finds nothing left');
 select is((private.economy_activation_progress()->>'unclassified')::int, 0, 'progress: no unclassified account');
 select is(private.economy_transition('authoritative', pg_temp.sv(), 'pgtap cutover')->>'mode', 'authoritative',
@@ -257,6 +287,36 @@ select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000003');
 select is(public.get_client_policy()->>'economyMode' || ':' || (public.get_client_policy()->>'accountStatus'),
   'authoritative:accepted', 'policy: authoritative + accepted');
 
+-- =========================== H1: post-activation claims never erase ledger coins ===========================
+select pg_temp.as_admin();
+insert into legacy.players (firebase_uid, username, friend_code, data) values
+  ('fb_h1_7', 'h1seven', null, '{"coins": 0}'::jsonb),
+  ('fb_h1_8', 'h1eight', null, '{"coins": 50000, "stats": {"totalGames": 1000}}'::jsonb);
+insert into private.legacy_snapshot_uids values ('fb_h1_7'), ('fb_h1_8');
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000007', 'h1-7', 'com.perfecttap.coins.3000'), 'granted',
+  'a review account buys 3,000 coins after the cutover');
+select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000007'), 3000::bigint, 'the paid coins are on its ledger balance');
+select is(private.support_adjust_balance('b0b0b0b0-0000-0000-0000-000000000008', 4000, 'pgtap', 'H1-8',
+  'earned coins before a legacy claim')->>'status', 'applied', 'an accepted account holds 4,000 ledger coins');
+select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000007', 'fb_h1_7')->>'status', 'claimed',
+  'review account claims an (empty) legacy profile');
+select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000008', 'fb_h1_8')->>'status', 'claimed',
+  'accepted account claims a large legacy profile');
+select throws_like($$ select * from private.reconcile_legacy_economy(false) $$, '%operator%',
+  'a write reconcile needs operator, ticket and reason');
+create temp table h1_recon on commit drop as select * from private.reconcile_legacy_economy(false, p_operator => 'pgtap',
+  p_ticket => 'H1-RECON', p_reason => 'post-activation reconcile of claims');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000007') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000007')
+  || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000007'), 'accepted:3000:3000',
+  'H1: review account + claim + reconcile keeps the paid coins');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000008') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000008')
+  || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000008'), 'review:4000:54000',
+  'H1: earned ledger coins survive a large claim classified review (never opened below confirmed_balance)');
+select is((select disputed_balance from private.legacy_economy_reviews where user_id = 'b0b0b0b0-0000-0000-0000-000000000008'),
+  50000::bigint, 'H1: the claimed remainder is disputed, not lost');
+select is((select count(*)::int from private.support_actions where action = 'economy_reconcile' and ticket = 'H1-RECON'), 1,
+  'post-activation reconcile is audited');
+
 -- =========================== C2: fulfilment hold ===========================
 select pg_temp.as_admin();
 select private.set_economy_control('fulfillment_hold', 'true'::jsonb, pg_temp.sv(), 'pgtap hold paid credits');
@@ -278,8 +338,20 @@ select is(private.economy_transition('contained', pg_temp.sv(), 'pgtap contain t
   'authoritative -> contained');
 select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000003', 'rh-3', 'com.perfecttap.coins.500'), 'fulfillment_held',
   'contained + hold: still recorded and held');
-select is((private.set_economy_control('fulfillment_hold', 'false'::jsonb, pg_temp.sv(), 'pgtap lift the hold')
-          ->>'fulfilled_after_hold')::int, 2, 'lifting the hold fulfils every held, non-refunded purchase');
+-- A held row that will fail to credit (its ledger key is already taken by another user).
+select pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000003', 'rh-bad', 'com.perfecttap.coins.500');
+insert into private.economy_events (user_id, kind, event_key, source, amount)
+values ('b0b0b0b0-0000-0000-0000-000000000001', 'ledger_delta',
+        private.iap_event_key('iap_coins', 'Production', 'rh-bad'), 'iap_coins', 1);
+select throws_like($$ select private.fulfill_held_purchases() $$, '%lift the fulfilment hold first%',
+  'held purchases are not credited while the hold is on');
+select is(private.set_economy_control('fulfillment_hold', 'false'::jsonb, pg_temp.sv(), 'pgtap lift the hold')->>'hold_lifted',
+  'true', 'lifting the hold only flips the flag');
+select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000003'), 1400::bigint, 'the lift itself credits nothing');
+select is((select f->>'fulfilled' || ':' || jsonb_array_length(f->'failed') || ':' || (f->>'remaining')
+           from (select private.fulfill_held_purchases(100) as f) x), '2:1:1',
+  'batched crediting: two credited, the failing row reported and skipped (no rollback)');
+select is((select fulfillment_hold from private.economy_runtime), false, 'the lift stays committed despite the failing row');
 select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000003'), 2400::bigint, 'held purchases credited exactly once (+500 +500)');
 select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000003', 'rh-1', 'com.perfecttap.coins.500'), 'already_granted',
   'the client retry after the lift answers already_granted');
@@ -313,7 +385,7 @@ select throws_like($$ select private.set_economy_control('cosmetic_purchases_ena
   'cosmetic purchases cannot open outside an authoritative cosmetic config');
 select throws_like($$ select private.set_economy_control('sales_enabled_production', 'true'::jsonb, pg_temp.sv(),
                       'open sales while contained') $$, '%authoritative%', 'sales cannot open while contained');
-select is((select count(*)::int from private.support_actions where action in ('economy_transition', 'economy_control')), 7,
+select is((select count(*)::int from private.support_actions where action in ('economy_transition', 'economy_control')), 8,
   'every transition and control change is audited');
 
 select * from finish();
