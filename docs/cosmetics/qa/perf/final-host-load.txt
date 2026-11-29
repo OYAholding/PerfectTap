@@ -1,0 +1,120 @@
+== final-base-run1 start 20:39:47 | 5.04 12.31 18.63
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 210.8
+0      kernel_task      87.9 
+417    coreaudiod       10.5 
+27746  UsageTrackingAge 10.4 
+1452   Google Chrome He 7.6  
+== final-base-run1 exit 0 end 20:45:04 | 15.26 14.11 17.44
+== final-default-run1 start 20:45:04 | 15.26 14.11 17.44
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 184.9
+0      kernel_task      37.1 
+360    mds              25.2 
+417    coreaudiod       11.1 
+1263   Google Chrome He 9.3  
+== final-default-run1 exit 0 end 20:48:18 | 10.79 15.50 17.55
+== final-quack-run1 start 20:48:18 | 10.79 15.50 17.55
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 211.9
+0      kernel_task      68.0 
+417    coreaudiod       10.0 
+1452   Google Chrome He 7.1  
+33610  top              5.7  
+== final-quack-run1 exit 0 end 20:51:22 | 7.42 11.62 15.52
+== final-boom-run1 start 20:51:22 | 7.42 11.62 15.52
+PID    COMMAND          %CPU
+6470   com.apple.Virtua 80.9
+0      kernel_task      48.2
+417    coreaudiod       9.1 
+1452   Google Chrome He 6.7 
+34696  top              5.7 
+== final-boom-run1 exit 0 end 20:54:35 | 12.83 11.71 14.73
+== final-purrfect-run1 start 20:54:35 | 12.83 11.71 14.73
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 461.7
+0      kernel_task      105.2
+6410   com.docker.backe 51.2 
+566    com.apple.Driver 17.8 
+417    coreaudiod       8.7  
+== final-purrfect-run1 exit 0 end 20:57:54 | 11.17 13.13 14.85
+== final-base-run2 start 20:57:54 | 11.17 13.13 14.85
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 146.4
+0      kernel_task      77.4 
+37996  node             72.7 
+417    coreaudiod       10.6 
+1452   Google Chrome He 6.8  
+== final-base-run2 exit 0 end 21:00:59 | 17.74 15.02 15.30
+== final-default-run2 start 21:00:59 | 17.74 15.02 15.30
+PID    COMMAND          %CPU 
+0      kernel_task      163.8
+6470   com.apple.Virtua 163.1
+40960  node             112.0
+1452   Google Chrome He 10.8 
+417    coreaudiod       9.9  
+== final-default-run2 exit 0 end 21:03:52 | 16.88 15.72 15.52
+== final-quack-run2 start 21:03:52 | 16.88 15.72 15.52
+PID    COMMAND          %CPU
+6470   com.apple.Virtua 62.2
+0      kernel_task      53.1
+417    coreaudiod       9.6 
+1452   Google Chrome He 6.9 
+42804  top              6.0 
+== final-quack-run2 exit 0 end 21:06:42 | 11.55 14.52 15.13
+== final-boom-run2 start 21:06:42 | 11.55 14.52 15.13
+PID    COMMAND          %CPU
+47144  node             96.3
+0      kernel_task      37.0
+47179  dataaccessd      14.2
+6470   com.apple.Virtua 11.3
+417    coreaudiod       10.9
+== final-boom-run2 exit 0 end 21:09:36 | 6.67 11.40 13.74
+== final-purrfect-run2 start 21:09:36 | 6.67 11.40 13.74
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 225.0
+0      kernel_task      85.3 
+335    fseventsd        71.6 
+371    opendirectoryd   9.0  
+417    coreaudiod       8.3  
+== final-purrfect-run2 exit 0 end 21:12:24 | 9.66 10.57 12.96
+== final-base-run3 start 21:12:24 | 9.66 10.57 12.96
+PID    COMMAND          %CPU
+51650  node             76.4
+0      kernel_task      48.3
+6470   com.apple.Virtua 18.3
+564    mds_stores       10.3
+1452   Google Chrome He 9.9 
+== final-base-run3 exit 0 end 21:15:19 | 21.49 25.14 19.41
+== final-default-run3 start 21:15:19 | 21.49 25.14 19.41
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 118.8
+0      kernel_task      54.6 
+846    Claude Helper (R 29.4 
+404    WindowServer     19.2 
+417    coreaudiod       9.8  
+== final-default-run3 exit 0 end 21:18:09 | 7.81 17.71 17.38
+== final-quack-run3 start 21:18:09 | 7.81 17.71 17.38
+PID    COMMAND          %CPU
+0      kernel_task      55.4
+6470   com.apple.Virtua 48.9
+417    coreaudiod       11.0
+1452   Google Chrome He 7.1 
+57295  top              6.6 
+== final-quack-run3 exit 0 end 21:20:58 | 9.67 13.90 15.84
+== final-boom-run3 start 21:20:58 | 9.67 13.90 15.84
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 241.6
+0      kernel_task      60.6 
+846    Claude Helper (R 18.9 
+404    WindowServer     16.2 
+417    coreaudiod       9.2  
+== final-boom-run3 exit 0 end 21:23:44 | 9.57 12.18 14.77
+== final-purrfect-run3 start 21:23:44 | 9.57 12.18 14.77
+PID    COMMAND          %CPU 
+6470   com.apple.Virtua 152.7
+0      kernel_task      68.8 
+58795  Google Chrome    28.5 
+1452   Google Chrome He 10.4 
+417    coreaudiod       9.0  
+== final-purrfect-run3 exit 0 end 21:26:32 | 12.03 11.95 14.19
