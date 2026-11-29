@@ -7,6 +7,15 @@
 
 Output: design/cosmetics/review/index.html and design/cosmetics/review/audio/*.wav.
 
+Per graphic the page shows, side by side on dark and checkerboard tiles:
+  * the current catalog asset (Assets.xcassets, readiness from the manifest),
+  * the original SVG fallback (design/cosmetics/fallback-svg + its @3x export in
+    design/cosmetics/fallback-exports, recorded under `fallback` in the manifest),
+  * the final master when one has been delivered (design/cosmetics/masters/<id>.png).
+Every graphic and sound has a decision + note field saved in the browser's
+localStorage, and an "Export notes" button downloads them as JSON. The page is
+fully offline (no CDN, no network).
+
 * Python stdlib only. Inputs: design/cosmetics/asset_manifest.json (art) and
   ios/PerfectTap/Resources/Sounds/audio_manifest.json (audio).
 * Browsers cannot play CAF reliably, so every CAF is also converted to a
@@ -33,6 +42,9 @@ WAV_DIR = os.path.join(OUT_DIR, "audio")
 ART_MANIFEST = os.path.join(ROOT, "design", "cosmetics", "asset_manifest.json")
 AUDIO_MANIFEST = os.path.join(ROOT, "ios", "PerfectTap", "Resources", "Sounds", "audio_manifest.json")
 IOS_DIR = os.path.join(ROOT, "ios", "PerfectTap")
+MASTERS_DIR = os.path.join(ROOT, "design", "cosmetics", "masters")
+FALLBACK_SVG_DIR = os.path.join(ROOT, "design", "cosmetics", "fallback-svg")
+LOUDNESS_REPORT = os.path.join(ROOT, "design", "cosmetics", "audio_loudness_report.json")
 
 COLLECTION_NAMES = {"quack_attack": "Quack Attack", "purrfect_tap": "Purrfect Tap", "boom_mode": "Boom Mode"}
 PACK_ORDER = ["quack_attack", "purrfect_tap", "boom_mode"]
@@ -92,9 +104,17 @@ AUDIO_DESCRIPTION = {
 }
 
 STATUS_LABEL = {
-    "provisional-needs-sound-designer": "provisional · needs sound designer",
-    "provisional-pending-owner-listen": "provisional · owner listen",
+    "provisional-needs-sound-designer": "synthesized · needs sound designer",
+    "provisional-pending-owner-listen": "synthesized · owner listen",
 }
+
+# Badge class per readiness / status word.
+BADGE = {"final": "final", "fallback": "fallback", "provisional": "provisional", "synthesized": "synth",
+         "not delivered": "missing", "unused": "unused"}
+
+ART_DECISIONS = ["", "keep current (provisional)", "use SVG fallback", "wait for final master", "approve final master",
+                 "replace / redo"]
+SOUND_DECISIONS = ["", "approve", "needs sound designer", "drop"]
 
 
 def rel(path):
@@ -152,7 +172,7 @@ CSS = """
 main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}h1{font-size:26px;margin:0 0 4px}h2{margin:40px 0 8px;font-size:21px}
 h3{margin:24px 0 8px;font-size:17px}p,li{color:var(--muted)}strong{color:var(--text)}code{font:13px ui-monospace,Menlo,monospace;color:var(--text)}
 .banner{border:1px solid var(--warn);background:#2a1d0e;border-radius:12px;padding:12px 16px;margin:16px 0;color:#ffd9b0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr));gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
 .card h3{margin:0 0 6px;font-size:16px}.tiles{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .tile{border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
@@ -166,48 +186,129 @@ table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{bord
 th{color:var(--muted);font-weight:600}td audio{width:220px;max-width:100%;height:32px}
 .tablewrap{overflow-x:auto}.check{display:flex;gap:8px;align-items:flex-start;margin:4px 0;color:var(--muted)}
 footer{margin-top:48px;color:var(--muted);font-size:12px}
+.pill.final{background:#0f3321;color:var(--ok)}.pill.fallback{background:#13284a;color:#8cc4ff}
+.pill.synth{background:#2a1f3d;color:#cdb4ff}.pill.missing{background:#26262f;color:var(--muted)}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
+.col{background:#11111a;border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.col h4{margin:0 0 6px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.col .tiles{margin:0}.col .tile img{width:88px;height:88px}.col .empty{color:var(--muted);font-size:12px;padding:30px 4px;text-align:center;overflow-wrap:anywhere}
+.col small{color:var(--muted);font-size:11px;display:block;overflow-wrap:anywhere}
+.notes{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-top:8px}
+.notes select,.notes textarea{background:#0b0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;font:13px -apple-system,sans-serif;padding:6px}
+.notes textarea{flex:1 1 220px;min-height:34px;resize:vertical}
+td .notes{margin-top:0}td .notes textarea{min-width:160px}
+.toolbar{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toolbar button{background:var(--gold);color:#1a1205;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+.toolbar span{color:var(--muted);font-size:13px}
+@media (max-width:700px){.cmp{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+"""
+
+JS = """
+(function(){
+  var KEY='perfecttap-cosmetic-review-notes-v1', store={};
+  try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){store={};}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}
+    var n=Object.keys(store).filter(function(k){return store[k].decision||store[k].note;}).length;
+    var el=document.getElementById('note-count'); if(el){el.textContent=n+' item(s) with notes (saved in this browser only)';}}
+  document.querySelectorAll('[data-item]').forEach(function(box){
+    var id=box.getAttribute('data-item'), sel=box.querySelector('select'), ta=box.querySelector('textarea');
+    var v=store[id]||{}; if(v.decision){sel.value=v.decision;} if(v.note){ta.value=v.note;}
+    function upd(){store[id]={kind:box.getAttribute('data-kind'),decision:sel.value,note:ta.value,updated:new Date().toISOString()};save();}
+    sel.addEventListener('change',upd); ta.addEventListener('input',upd);
+  });
+  save();
+  document.getElementById('export-notes').addEventListener('click',function(){
+    var out={page:'PerfectTap Cosmetic Studio review',exported:new Date().toISOString(),
+             note:'Reviewer notes only. Nothing here is an owner approval until the owner signs off in the release ledger.',items:store};
+    var blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='perfecttap-review-notes-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},0);
+  });
+  document.getElementById('clear-notes').addEventListener('click',function(){
+    if(!confirm('Clear all notes saved in this browser?')){return;}
+    store={}; try{localStorage.removeItem(KEY);}catch(e){} location.reload();
+  });
+})();
 """
 
 
+def notes_box(item_id, kind, decisions):
+    opts = "".join('<option value="%s">%s</option>' % (html.escape(d), html.escape(d or "— decision —"))
+                   for d in decisions)
+    return ('<div class="notes" data-item="%s" data-kind="%s"><select aria-label="Decision for %s">%s</select>'
+            '<textarea placeholder="Note" aria-label="Note for %s"></textarea></div>'
+            % (html.escape(item_id), kind, html.escape(item_id), opts, html.escape(item_id)))
+
+
+def badge(word):
+    return '<span class="pill %s">%s</span>' % (BADGE.get(word.split(" ")[0], ""), html.escape(word))
+
+
+def tiles_for(path, label):
+    w, h = png_size(path)
+    src = html.escape(rel(path))
+    return "".join('<div class="tile %s"><img src="%s" alt="%s on %s"><span>%s</span></div>'
+                   % (bg, src, html.escape(label), bg, "%d×%d px" % (w, h) if bg == "dark" else "alpha check")
+                   for bg in ("dark", "light"))
+
+
+def master_path(asset_id):
+    p = os.path.join(MASTERS_DIR, asset_id + ".png")
+    return p if os.path.isfile(p) else None
+
+
 def art_card(asset):
+    aid = asset["id"]
     usage = ART_USAGE.get((asset["slot"], asset["catalogField"]), "")
-    tiles = []
-    for out in asset["outputs"]:
-        path = os.path.join(ROOT, out["file"])
-        w, h = png_size(path)
-        scale = int(out["scale"].rstrip("x"))
-        pt = w // scale
-        src = html.escape(rel(path))
-        for bg in ("dark", "light"):
-            tiles.append(
-                '<div class="tile %s"><img src="%s" width="%d" height="%d" alt="%s @%s on %s background">'
-                '<span>@%s · %d×%d px · %d pt</span></div>'
-                % (bg, src, pt, pt, html.escape(asset["id"]), out["scale"], bg, out["scale"], w, h, pt))
-        # Actual pixels (1 image px = 1 CSS px) so the owner can judge softness.
-        if scale == 3:
-            tiles.append('<div class="tile dark"><img src="%s" width="%d" height="%d" alt="%s @3x actual pixels">'
-                         '<span>@3x at 1 px = 1 px</span></div>' % (src, w, h, html.escape(asset["id"])))
+    readiness = asset["readiness"]
+    # 1. current catalog asset (@3x)
+    out3 = [o for o in asset["outputs"] if o["scale"] == "3x"][0]
+    cur = os.path.join(ROOT, out3["file"])
     sizes = ", ".join("@%s %s px (%s)" % (o["scale"], o["pixels"], kb(o["bytes"])) for o in asset["outputs"])
-    upscale = asset.get("scaleFrom3xSource", 1)
+    origin = ("cut from the concept sheet (soft at @3x)" if readiness == "provisional"
+              else "exported from %s" % asset.get("source", {}).get("file", "a master"))
+    col_cur = ('<div class="col"><h4>Current catalog %s</h4><div class="tiles">%s</div>'
+               '<small>%s · %s</small></div>' % (badge(readiness), tiles_for(cur, aid + " current"),
+                                                  html.escape(sizes), html.escape(origin)))
+    # 2. SVG fallback
+    fb = asset.get("fallback")
+    if fb:
+        f3 = [o for o in fb["outputs"] if o["scale"] == "3x"][0]
+        svg = os.path.join(FALLBACK_SVG_DIR, aid + ".svg")
+        col_fb = ('<div class="col"><h4>SVG fallback %s</h4><div class="tiles">%s</div>'
+                  '<small>@3x export %s px (%s) · <a href="%s" style="color:var(--muted)">SVG source</a> · '
+                  'original work, dev/QA only</small></div>'
+                  % (badge("fallback"), tiles_for(os.path.join(ROOT, f3["file"]), aid + " fallback"),
+                     f3["pixels"], kb(f3["bytes"]), html.escape(rel(svg))))
+    else:
+        col_fb = '<div class="col"><h4>SVG fallback %s</h4><div class="empty">no fallback</div></div>' % badge("not delivered")
+    # 3. final master
+    mp = master_path(aid)
+    if mp:
+        w, h = png_size(mp)
+        col_fin = ('<div class="col"><h4>Final master %s</h4><div class="tiles">%s</div>'
+                   '<small>%s · %d×%d px · validate with import_masters.swift --check</small></div>'
+                   % (badge("final" if readiness == "final" else "provisional"), tiles_for(mp, aid + " master"),
+                      html.escape(rel(mp)), w, h))
+    else:
+        col_fin = ('<div class="col"><h4>Final master %s</h4><div class="empty">not delivered yet<br>'
+                   '(drop <code>%s.png</code> into <code>design/cosmetics/masters/</code>)</div></div>'
+                   % (badge("not delivered"), html.escape(aid)))
     return """
 <div class="card" id="art-{id}">
-  <h3><code>{id}</code> <span class="pill">provisional</span></h3>
-  <div class="tiles">{tiles}</div>
+  <h3><code>{id}</code> {badge}</h3>
+  <div class="cmp">{cur}{fb}{fin}</div>
   <dl>
     <dt>Collection</dt><dd>{collection}</dd>
     <dt>Slot · field</dt><dd><code>{slot}</code> · <code>{field}</code> ({role})</dd>
     <dt>Gameplay</dt><dd>{usage}</dd>
-    <dt>Canvas</dt><dd>{canvas} pt square</dd>
-    <dt>Files</dt><dd>{sizes} — total {total}</dd>
-    <dt>Source</dt><dd>cut from the concept sheet; @3x is {upscale:.2f}× the source pixels{soft}</dd>
-    <dt>Readiness</dt><dd>{readiness} — replace with production art (see ART_REPLACEMENT_SPEC.md)</dd>
   </dl>
-</div>""".format(id=html.escape(asset["id"]), tiles="".join(tiles),
+  {notes}
+</div>""".format(id=html.escape(aid), badge=badge(readiness), cur=col_cur, fb=col_fb, fin=col_fin,
                  collection=html.escape(COLLECTION_NAMES.get(asset["collection"], asset["collection"])),
                  slot=asset["slot"], field=asset["catalogField"], role=html.escape(asset.get("role", "")),
-                 usage=html.escape(usage), canvas=asset["canvasPt"], sizes=html.escape(sizes),
-                 total=kb(asset["totalBytes"]), upscale=upscale,
-                 soft=" (upscaled — soft)" if upscale > 1 else "", readiness=html.escape(asset["readiness"]))
+                 usage=html.escape(usage), notes=notes_box(aid, "art", ART_DECISIONS))
 
 
 def audio_rows(sounds):
@@ -228,11 +329,12 @@ def audio_rows(sounds):
   <td>{size}</td>
   <td><span class="pill{cls}">{status}</span></td>
   <td><audio controls preload="none" src="{wav}"></audio><br><a href="{caf}" style="color:var(--muted);font-size:12px">original .caf</a></td>
-</tr>""".format(id=html.escape(s["id"]), desc=html.escape(AUDIO_DESCRIPTION.get((s["pack"], s["event"]), "")),
+  <td>{notes}</td>
+</tr>""".format(notes=notes_box(s["id"], "sound", SOUND_DECISIONS),id=html.escape(s["id"]), desc=html.escape(AUDIO_DESCRIPTION.get((s["pack"], s["event"]), "")),
                 event=html.escape(s["event"]),
                 variant=" v%d" % s["variant"] if s["event"] in ("good", "great") else "",
                 trigger=html.escape(AUDIO_TRIGGER[s["event"]]), ms=s["durationMs"], size=kb(s["bytes"]),
-                cls=" unused" if unused else "", status=html.escape(status),
+                cls=" unused" if unused else " synth", status=html.escape(status),
                 wav=html.escape(rel(wav)), caf=html.escape(rel(caf))))
     return "".join(rows)
 
@@ -245,40 +347,57 @@ def build_html(art, audio):
                          key=lambda s: (EVENT_ORDER.index(s["event"]), s["variant"])) for p in PACK_ORDER}
     unused = [s for s in sounds if s["event"] == "tap"]
 
+    n_fb = sum(1 for a in produced if a.get("fallback"))
+    n_master = sum(1 for a in produced if master_path(a["id"]))
+    n_final = sum(1 for a in produced if a["readiness"] == "final")
+    loud = ""
+    if os.path.isfile(LOUDNESS_REPORT):
+        with open(LOUDNESS_REPORT) as f:
+            lr = json.load(f)
+        loud = (" Loudness/peak check (<code>scripts/audio/check_loudness.py</code>): <strong>%s</strong>, "
+                "%d failure(s), %d warning(s) — see <code>design/cosmetics/audio_loudness_report.md</code>."
+                % ("PASS" if lr["pass"] else "FAIL", len(lr["failures"]), len(lr["warnings"])))
     parts = ["""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cosmetic Studio Review</title><style>%s</style></head><body><main>
 <h1>Cosmetic Studio — art &amp; audio review</h1>
-<p>PerfectTap Cosmetic Studio (Quack Attack, Purrfect Tap, Boom Mode). Generated by
+<p>PerfectTap Cosmetic Studio (Quack Attack, Purrfect Tap, Boom Mode), release 1.2.0. Generated by
 <code>scripts/cosmetics/build_review_page.py</code> from <code>design/cosmetics/asset_manifest.json</code> and
-<code>ios/PerfectTap/Resources/Sounds/audio_manifest.json</code>. Works offline: open this file in Safari or Chrome.</p>
-<div class="banner"><strong>Everything on this page is provisional.</strong> The %d graphics were cut from the
-owner-supplied concept sheet (<code>design/cosmetics/source/theme_event_sheet_v1.webp</code>; licence still to be confirmed)
-and are soft at @3x. The %d sounds are <strong>original procedural synthesis</strong>
-(<code>scripts/audio/generate_sound_packs.py</code>, seed %d) — the “duck” and “cat” voices are synthesized
-approximations, <strong>not animal recordings</strong>. Prices are proposals too. Nothing here is approved.</div>
-<h2 id="how">How to review / what to approve</h2>
+<code>ios/PerfectTap/Resources/Sounds/audio_manifest.json</code>. Fully offline: open this file in Safari or Chrome.</p>
+<div class="banner"><strong>Nothing on this page is owner-approved yet.</strong> %d of %d graphics are marked final.
+The app currently ships the <strong>provisional</strong> cut-outs from the ChatGPT-generated concept sheet
+(<code>design/cosmetics/source/theme_event_sheet_v1.webp</code>), which are soft at @3x.
+%d original <strong>SVG fallbacks</strong> exist for dev/QA only (not in the app; switching needs owner approval).
+%d final master(s) delivered so far. Temporary art must not ship in an RC without owner approval.
+The %d sounds are <strong>original procedural synthesis</strong> (<code>scripts/audio/generate_sound_packs.py</code>
+v%s, seed %d) — the “duck” and “cat” voices are synthesized approximations, <strong>not animal recordings</strong>.%s</div>
+<div class="toolbar"><button id="export-notes" type="button">Export notes (JSON)</button>
+<button id="clear-notes" type="button" style="background:#2a2a3a;color:var(--text)">Clear notes</button>
+<span id="note-count"></span></div>
+<h2 id="how">How to review / what to decide</h2>
 <ol>
-<li><strong>Art.</strong> For each graphic, check it on the dark tile (how the game shows it) and on the checkerboard
-(stray halo, cut-off edges — e.g. QA-09: emblem bottoms are cut flat). Decide per asset: <em>approve as-is</em>,
-<em>replace</em> (spec: <code>docs/cosmetics/ART_REPLACEMENT_SPEC.md</code>), or <em>drop</em>.</li>
-<li><strong>Audio.</strong> Listen on an iPhone speaker <em>and</em> headphones if you can (a browser on a laptop is a
-rough guide only). The “Gameplay trigger” column says exactly when each sound plays. Decide per sound:
-<em>approve</em>, <em>needs sound designer</em>, or <em>drop</em>. Rows marked “needs sound designer” are the weakest.</li>
+<li><strong>Art.</strong> Each graphic shows three columns: the <em>current catalog</em> asset (what the app ships today),
+the <em>SVG fallback</em>, and the <em>final master</em> once delivered. Check each on the dark tile (how the game shows
+it) and on the checkerboard (halo, cut-off edges). Pick a decision per graphic. Final masters go through
+<code>swift scripts/cosmetics/import_masters.swift --source design/cosmetics/masters --check</code> first
+(spec: <code>docs/cosmetics/PRODUCTION_ART_CHECKLIST.md</code>).</li>
+<li><strong>Audio.</strong> Listen on an iPhone speaker <em>and</em> headphones if you can (a laptop browser is a
+rough guide only). The “Gameplay trigger” column says exactly when each sound plays. Pick a decision per sound.</li>
 <li><strong>Unused <code>_tap</code> sounds.</strong> Decide: <em>remove</em> them, or keep them for a future deliberate
 tap layer (gameplay change, separate decision).</li>
-<li><strong>Rights.</strong> Confirm ownership/licence of the concept sheet. The sounds are original project work.</li>
+<li><strong>Rights.</strong> See <code>docs/cosmetics/ART_PROVENANCE.md</code> (owner attestation still unsigned).
+The sounds and SVG fallbacks are original project work.</li>
 </ol>
-<p>The checkboxes below are a scratch pad only: they are not saved anywhere.</p>
-""" % (CSS, len(produced), len(sounds), audio["masterSeed"])]
+<p>Decisions and notes are saved in <strong>this browser only</strong> (localStorage). Use <em>Export notes</em> to
+download them as JSON and send the file back; they are not an approval by themselves.</p>
+""" % (CSS, n_final, len(produced), n_fb, n_master, len(sounds), audio.get("generatorVersion", 1),
+       audio["masterSeed"], loud)]
 
     parts.append('<h2 id="art">Graphics (%d produced)</h2>' % len(produced))
     for coll in PACK_ORDER:
         items = [a for a in produced if a["collection"] == coll]
         parts.append('<h3>%s</h3><div class="grid">%s</div>'
                      % (html.escape(COLLECTION_NAMES[coll]), "".join(art_card(a) for a in items)))
-        parts.append('<label class="check"><input type="checkbox"> %s art reviewed</label>'
-                     % html.escape(COLLECTION_NAMES[coll]))
 
     parts.append('<h3 id="not-produced">Optional button backgrounds (not produced — native rendering)</h3>'
                  '<div class="tablewrap"><table><tr><th>Asset id (reserved)</th><th>Collection</th><th>Field</th>'
@@ -294,15 +413,12 @@ tap layer (gameplay change, separate decision).</li>
                  "<code>design/cosmetics/review/audio/</code>; “original .caf” links to the file the app ships. "
                  "The Classic pack has no files (built-in tones, unchanged).</p>")
     head = ('<div class="tablewrap"><table><tr><th>Sound</th><th>Event</th><th>Gameplay trigger</th><th>Duration</th>'
-            '<th>Size (CAF)</th><th>Status</th><th>Listen</th></tr>')
+            '<th>Size (CAF)</th><th>Status</th><th>Listen</th><th>Decision · note</th></tr>')
     for p in PACK_ORDER:
         total = sum(s["bytes"] for s in by_pack[p])
         parts.append('<h3>%s <span style="color:var(--muted);font-weight:400">(<code>%s</code>, %d files, %s)</span></h3>'
                      % (html.escape(COLLECTION_NAMES[p]), p, len(by_pack[p]), kb(total)))
         parts.append(head + audio_rows(by_pack[p]) + "</table></div>")
-        parts.append('<label class="check"><input type="checkbox"> %s sounds reviewed (speaker)</label>'
-                     '<label class="check"><input type="checkbox"> %s sounds reviewed (headphones)</label>'
-                     % (html.escape(COLLECTION_NAMES[p]), html.escape(COLLECTION_NAMES[p])))
 
     parts.append('<h2 id="unused">Unused sounds (%d) — owner decision</h2>' % len(unused))
     parts.append("<p>Gameplay never plays the <code>tap</code> event (every scored tap has a grade), and since QA-08 "
@@ -318,8 +434,8 @@ tap layer (gameplay change, separate decision).</li>
 <code>afconvert</code>) · validate only: <code>--check</code>. Audio reproducibility:
 <code>python3 scripts/audio/generate_sound_packs.py --check</code>. Docs: <code>docs/cosmetics/ASSET_MANIFEST.md</code>,
 <code>docs/cosmetics/AUDIO_MANIFEST.md</code>, <code>docs/cosmetics/AUDIO_POLICY.md</code>.</footer>
-</main></body></html>
-""")
+</main><script>%s</script></body></html>
+""" % JS)
     return "".join(parts)
 
 
@@ -348,6 +464,11 @@ class RefCollector(HTMLParser):
             self.stack.pop()
 
 
+def re_external(text):
+    import re
+    return re.search(r'(src|href)="(https?:)?//', text) is not None
+
+
 def validate(page_path, audio, art):
     with open(page_path, encoding="utf-8") as f:
         text = f.read()
@@ -363,7 +484,14 @@ def validate(page_path, audio, art):
     pngs = set(r for r in p.refs if r.endswith(".png"))
     if len(wavs) != len(audio["sounds"]) or len(cafs) != len(audio["sounds"]):
         errors.append("expected %d wav + caf refs, got %d / %d" % (len(audio["sounds"]), len(wavs), len(cafs)))
-    expected_png = sum(len(a.get("outputs", [])) for a in art["assets"])
+    expected_png = sum(len(a.get("outputs", [])) // 2 for a in art["assets"])            # catalog @3x
+    expected_png += sum(1 for a in art["assets"] if a.get("fallback"))                     # fallback @3x
+    expected_png += sum(1 for a in art["assets"] if a.get("outputs") and master_path(a["id"]))
+    if re_external(text):
+        errors.append("page references an external URL (must be fully offline)")
+    items = text.count('data-item="')
+    if items != len(audio["sounds"]) + sum(1 for a in art["assets"] if a.get("outputs")):
+        errors.append("expected one notes box per graphic and sound, got %d" % items)
     if len(pngs) != expected_png:
         errors.append("expected %d distinct PNGs, got %d" % (expected_png, len(pngs)))
     for r in wavs:   # WAV header sanity: RIFF/WAVE, PCM 16-bit mono 44.1 kHz
