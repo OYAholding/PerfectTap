@@ -441,12 +441,17 @@ struct GameView: View {
     }
 
     /// Unit-space origin of the life-lost burst: the lives HUD when it is on
-    /// screen, otherwise the TAP button.
+    /// screen, otherwise the TAP button. Pulled inward just enough that the
+    /// whole burst stays inside the safe area (QA-24: on iPad the ring was cut
+    /// by the screen edges and covered the status-bar clock).
     private func lifeLostOrigin(anchor: Anchor<CGPoint>?, in geo: GeometryProxy) -> UnitPoint {
         guard mode.usesLives, let anchor, geo.size.width > 0, geo.size.height > 0 else {
             return UnitPoint(x: 0.5, y: 0.86)
         }
-        let p = geo[anchor]
+        let insets = geo.safeAreaInsets
+        let p = CosmeticEffectBounds.clampedOrigin(geo[anchor], in: geo.size,
+                                                   safeTop: insets.top, safeLeading: insets.leading,
+                                                   safeBottom: insets.bottom, safeTrailing: insets.trailing)
         return UnitPoint(x: p.x / geo.size.width, y: p.y / geo.size.height)
     }
 

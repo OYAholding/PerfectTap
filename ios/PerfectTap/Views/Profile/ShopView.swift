@@ -197,8 +197,13 @@ struct ShopView: View {
     private var balanceRow: some View {
         HStack(spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: StudioStyle.coinSymbol)   // shared with every Studio price (QA-19)
+                // Shared with every Studio price (QA-19). Same fixed size as
+                // the balance text: without a font the symbol followed Dynamic
+                // Type alone and grew to ~60 pt at XXXL (QA-20 residual).
+                Image(systemName: StudioStyle.coinSymbol)
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                    .accessibilityHidden(true)
                 Text(CoinFormat.coins(spendable))
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
