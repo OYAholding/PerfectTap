@@ -69,3 +69,6 @@ build/fastlane/
 *.dSYM.zip
 # App Review contact details pulled by `fastlane metadata_pull` (personal data)
 fastlane/metadata/review_information/
+
+# QA-only local staging backend values (scripts/qa/write-staging-xcconfig.sh)
+ios/PerfectTap/Config/Staging.local.xcconfig

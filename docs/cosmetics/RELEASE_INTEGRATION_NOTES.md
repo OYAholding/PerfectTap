@@ -1,9 +1,8 @@
 # Cosmetic Studio — integration notes for the release/1.2.0 session (PR #14)
 
 Branch `feature/modular-cosmetic-studio` (draft PR #15), based on `origin/release/1.2.0` @ `f0e2091`.
-**Owner decision: Cosmetic Studio ships in 1.2.1.** Do not merge release/1.2.0 into the
-feature branch and do not retarget PR #15 until PR #14 has merged (plan in §5). The branch
-stays behind `PT_COSMETIC_STUDIO_ENABLED`, which is OFF in Release.
+**Superseded 2026-11-29:** the owner reversed the 1.2.1 split. PR #14 and PR #15 ship together in **1.2.0** (merge commit `f90c141` on `integration/unified-1.2.0`). Current state, gates and decisions: `docs/RELEASE_LEDGER_1.2.0.md`.
+`PT_COSMETIC_STUDIO_ENABLED` is now **YES** in every configuration and the release guards require it. Coin purchases in the Studio are server-authoritative only (plan V3); there is no legacy Studio purchase path.
 
 ## 1. What this branch touches that the release session may also touch
 
@@ -62,7 +61,7 @@ Review feedback from the economy session is resolved:
   nothing in release/1.2.0 uses `ON CONFLICT` on this table. The economy session reviewed
   it (2026-11-28) and has **no technical objection** (no FK and no `on conflict (item_id)`
   depends on it). Turning it into a migration and deploying it still needs the **owner's
-  explicit approval** in the 1.2.1 cycle.
+  explicit approval** (now part of 1.2.0, see the ledger).
 - When the proposal becomes a migration, real (non-dry-run) runs of
   `strip_unpaid_cosmetic_items` must also be logged to `private.support_actions`, like the
   pt-support write commands (economy session request).
@@ -80,7 +79,7 @@ Until a config with cosmetics is active, authoritative mode shows cosmetics as p
 - Item ids are `<collection>.<slotRawValue>` (e.g. `quack_attack.tapButton`). They live in
   `ownedItems` forever — use exactly these strings in any server catalog.
 
-## 5. 1.2.1 integration plan
+## 5. Integration plan (historical — superseded by the unified 1.2.0 integration)
 
 1. PR #14 (release/1.2.0) merges to `main` (release session).
 2. Cut `release/1.2.1` from `main`.

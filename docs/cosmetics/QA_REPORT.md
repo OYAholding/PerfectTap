@@ -12,6 +12,8 @@
 
 ### Verdict
 
+> **Superseded 2026-11-29:** the owner reversed the 1.2.1 split. PR #14 and PR #15 ship together in **1.2.0** (merge commit `f90c141` on `integration/unified-1.2.0`). Current state, gates and decisions: `docs/RELEASE_LEDGER_1.2.0.md`. QA-22 is resolved by that merge: the release guards now require `PT_COSMETIC_STUDIO_ENABLED = YES` in Release and Release-IAP. The verdict below is the historical 2026-11-28 verdict.
+
 **Mergeable dark (flag OFF) for 1.2.1. Not yet ready to turn `PT_COSMETIC_STUDIO_ENABLED` on.**
 
 - Everything the engineering agents claimed and that can be checked on a simulator **reproduced**:

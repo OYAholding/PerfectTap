@@ -28,7 +28,7 @@ jobs:
         run: |
           scripts/security/check-monetization-flags.sh --self-test
           scripts/security/check-secret-files.sh --self-test
-      - name: Monetization flags are NO in Release (project.yml / pbxproj / xcconfig / plist)
+      - name: Release flag policy (monetization NO in Release, server-gated ceiling in Release-IAP, Cosmetic Studio YES)
         run: scripts/security/check-monetization-flags.sh
       - name: No credential files (.p8, asc.env, ...) or service-role keys tracked
         run: scripts/security/check-secret-files.sh
@@ -155,8 +155,8 @@ jobs:
           path: ${{ runner.temp }}/storekit.xcresult
 
   ios-release-build:
-    # Release configuration compiles for the simulator, and the BUILT Info.plist proves
-    # every monetization/economy flag resolved to NO (defence in depth for release-guards).
+    # Release and Release-IAP compile for the simulator, and the BUILT Info.plist proves the
+    # flag matrix in docs/RELEASE_LEDGER_1.2.0.md (defence in depth for release-guards).
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -173,7 +173,7 @@ jobs:
           xcodebuild build -project PerfectTap.xcodeproj -scheme PerfectTap -configuration Release \
             -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation -skipMacroValidation | tail -40
-      - name: Built Release Info.plist has every monetization flag = NO
+      - name: Built Release has every monetization flag = NO and Cosmetic Studio = YES
         run: scripts/qa/assert-built-flags.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/PerfectTap.app"
       - name: Release-IAP build (iOS Simulator, unsigned)
         working-directory: ios/PerfectTap
@@ -182,5 +182,5 @@ jobs:
           xcodebuild build -project PerfectTap.xcodeproj -scheme PerfectTap -configuration Release-IAP \
             -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation -skipMacroValidation | tail -40
-      - name: Built Release-IAP has the server-gated IAP ceiling and economy OFF
+      - name: Built Release-IAP has the server-gated IAP ceiling, economy capability and Cosmetic Studio = YES
         run: scripts/qa/assert-built-flags.sh --release-iap "$RUNNER_TEMP/dd/Build/Products/Release-IAP-iphonesimulator/PerfectTap.app"

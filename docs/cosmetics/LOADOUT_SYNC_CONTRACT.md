@@ -106,7 +106,7 @@ explicit decision. Analytics never log the loadout dictionary.
 
 ## 6. Migration order (with PR #14)
 
-1. PR #14 (release/1.2.0) merges to `main`. Cut `release/1.2.1` from `main`. Retarget PR #15. Merge
+1. (Superseded 2026-11-29: unified 1.2.0 integration, see docs/RELEASE_LEDGER_1.2.0.md.) PR #14 (release/1.2.0) merges to `main`. Cut `release/1.2.1` from `main`. Retarget PR #15. Merge
    `main` into `feature/modular-cosmetic-studio` with a merge commit.
 2. Server: one migration adds the `equipped_cosmetics` validation to the sanitize path.
    The column needs no change, because `data` is jsonb. It ships **before** any client that sends

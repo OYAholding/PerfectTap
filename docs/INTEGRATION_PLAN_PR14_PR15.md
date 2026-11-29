@@ -1,5 +1,7 @@
 # Integration plan: PR #14 (release/1.2.0) and PR #15 (Cosmetic Studio)
 
+> **Superseded 2026-11-29:** the owner reversed the 1.2.1 split. PR #14 and PR #15 ship together in **1.2.0** (merge commit `f90c141` on `integration/unified-1.2.0`). Current state, gates and decisions: `docs/RELEASE_LEDGER_1.2.0.md`.
+
 Status 2026-11-28. Read-only analysis. Neither PR is merged, nothing is deployed, and no flag is enabled.
 
 ## Facts
@@ -33,7 +35,7 @@ Status 2026-11-28. Read-only analysis. Neither PR is merged, nothing is deployed
 4. **F4:** the `economy_shop_items` primary key change to `(config_version, item_id)` is safe, but the economy owner must agree to it.
 5. **Cross-device loadout (future):** an optional `equipped_cosmetics` jsonb in the profile, last writer wins. `sanitize_economy` drops any id that is neither owned nor a Classic default, and caps the size. Keep the client's round-start ownership check.
 
-## Decided path (owner, 2026-11-28): ship Cosmetic Studio in 1.2.1, not 1.2.0
+## Historical path (owner, 2026-11-28, superseded 2026-11-29): ship Cosmetic Studio in 1.2.1
 
 Why:
 - 1.2.0 is QA-signed at `94a680e`, including the idle perf gate 3/3. PR #15 changes `SoundEngine`, `GameView` and `GameViewModel` on paths that run even with the flag off, so merging it would invalidate that evidence.

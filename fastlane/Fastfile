@@ -406,7 +406,13 @@ platform :ios do
     profile = built["PT_MONETIZATION_PROFILE"]
     UI.user_error!("IPA monetization profile is #{profile.inspect}, expected #{expected_profile}") unless profile == expected_profile
     UI.user_error!("IPA enables local StoreKit testing") unless built["PT_IAP_LOCAL_STOREKIT_TESTING"] == "NO"
-    UI.user_error!("IPA enables the authoritative economy without approval") unless built["PT_AUTHORITATIVE_ECONOMY_ENABLED"] == "NO"
+    # Plan V3 flag matrix (docs/RELEASE_LEDGER_1.2.0.md): the authoritative-economy
+    # CAPABILITY ships only in Release-IAP (runtime mode is server-decided); Cosmetic
+    # Studio ships in every release build; the backend must be the https production project.
+    want_economy = configuration == "Release-IAP" ? "YES" : "NO"
+    UI.user_error!("IPA PT_AUTHORITATIVE_ECONOMY_ENABLED=#{built['PT_AUTHORITATIVE_ECONOMY_ENABLED'].inspect}, expected #{want_economy}") unless built["PT_AUTHORITATIVE_ECONOMY_ENABLED"] == want_economy
+    UI.user_error!("IPA has Cosmetic Studio disabled") unless built["PT_COSMETIC_STUDIO_ENABLED"] == "YES"
+    UI.user_error!("IPA backend #{built['SUPABASE_URL'].inspect} is not the https production project") unless built["SUPABASE_URL"].to_s.match?(%r{\Ahttps://[a-z0-9]+\.supabase\.co\z})
     UI.success("IPA #{expected} (#{build_number}) — #{built['CFBundleIdentifier']} — monetization ceiling #{profile}")
   end
 
@@ -511,6 +517,52 @@ platform :ios do
     UI.message("Renaming #{current} → #{target}")
     pt_write(:patch, "/v1/appStoreVersions/#{v['id']}", { data: { type: "appStoreVersions", id: v["id"], attributes: { versionString: target } } })
     UI.success("Editable version is now #{pt_get("/v1/appStoreVersions/#{v['id']}").dig('data', 'attributes', 'versionString')}")
+  end
+
+  desc "WRITE (PT_CONFIRM=yes PT_CONFIRM_SUBMIT=yes): submit an already-processed build for App Review, e.g. build:7 release:manual phased:true"
+  lane :submit_review do |options|
+    # Owner authorization covers submission only once EVERY gate in
+    # docs/RELEASE_LEDGER_1.2.0.md is satisfied; the second confirmation variable
+    # makes that an explicit, separate act. Metadata/screenshots are not touched here.
+    pt_require_confirmation!("Submitting to App Review")
+    UI.user_error!("Set PT_CONFIRM_SUBMIT=yes after confirming every release gate in docs/RELEASE_LEDGER_1.2.0.md") unless ENV["PT_CONFIRM_SUBMIT"] == "yes"
+    build_number = options[:build].to_s
+    UI.user_error!("build:<number> is required (the exact validated build)") if build_number.empty?
+    release = (options[:release] || "manual").to_s
+    UI.user_error!("release must be manual or automatic") unless %w[manual automatic].include?(release)
+    phased = options.fetch(:phased, true).to_s == "true"
+    pt_api_key
+    pt_assert_app!
+    version = pt_project_versions[:version]
+    builds = pt_get("/v1/builds?filter[app]=#{PT_APP_ID}&filter[version]=#{build_number}&filter[preReleaseVersion.version]=#{version}&fields[builds]=version,processingState")["data"]
+    UI.user_error!("Build #{version} (#{build_number}) not found in App Store Connect") if builds.empty?
+    state = builds.first.dig("attributes", "processingState")
+    UI.user_error!("Build #{build_number} processing state is #{state}, expected VALID") unless state == "VALID"
+    # Every catalog IAP must exist and be ready (first IAPs of each type ship with this version).
+    catalog_ids = pt_iap_catalog["products"].map { |p| p["productId"] }
+    iaps = pt_get("/v1/apps/#{PT_APP_ID}/inAppPurchasesV2?limit=200&fields[inAppPurchases]=productId,state")["data"]
+    states = iaps.to_h { |i| [i.dig("attributes", "productId"), i.dig("attributes", "state")] }
+    missing = catalog_ids.reject { |id| states.key?(id) }
+    UI.user_error!("IAPs missing in App Store Connect: #{missing.join(', ')}") unless missing.empty?
+    not_ready = catalog_ids.reject { |id| %w[READY_TO_SUBMIT WAITING_FOR_REVIEW IN_REVIEW APPROVED].include?(states[id]) }
+    UI.user_error!("IAPs not ready to submit: #{not_ready.map { |id| "#{id}=#{states[id]}" }.join(', ')}") unless not_ready.empty?
+    UI.important("First-time IAPs must be selected on the version page (In-App Purchases and Subscriptions). Verify in App Store Connect before continuing.")
+    upload_to_app_store(
+      api_key: lane_context[SharedValues::APP_STORE_CONNECT_API_KEY],
+      app_identifier: PT_BUNDLE_ID,
+      app_version: version,
+      build_number: build_number,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      automatic_release: release == "automatic",
+      phased_release: phased,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      submission_information: { export_compliance_uses_encryption: false, add_id_info_uses_idfa: true }
+    )
+    UI.success("Submitted #{version} (#{build_number}) for review — release #{release}, phased #{phased}")
   end
 
   desc "WRITE (PT_CONFIRM=yes): upload fastlane/metadata text only — no binary, no screenshots, no submission"

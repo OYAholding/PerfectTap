@@ -6,11 +6,17 @@
 #   scripts/security/check-monetization-flags.sh --self-test  # prove the checker catches violations
 #   scripts/security/check-monetization-flags.sh --root DIR   # check another checkout
 #
-# Guarded flags (all must stay literal NO outside Debug until the owner-approved
-# activation step in docs/RELEASE_1.2.0_RUNBOOK.he.md):
+# Guarded flags (must stay literal NO outside Debug):
 #   PT_IAP_CATALOG_ENABLED  PT_IAP_SERVER_VERIFICATION_ENABLED  PT_IAP_COIN_PACKS_ENABLED
 #   PT_IAP_REMOVE_ADS_ENABLED  PT_IAP_PREMIUM_SKINS_ENABLED  PT_AUTHORITATIVE_ECONOMY_ENABLED
-#   PT_COSMETIC_STUDIO_ENABLED  PT_EMAIL_OTP_ENABLED (feature flags; never exempt under Release-IAP)
+#   PT_EMAIL_OTP_ENABLED (feature flag; never exempt)
+# Exemption (plan V3, 2026-11-29): the opt-in IAP ceiling configurations
+# (Release-IAP, Release-IAP-Staging) may compile PT_IAP_* and the
+# PT_AUTHORITATIVE_ECONOMY_ENABLED *capability* = YES. Both stay server-gated at
+# runtime and fail closed. The shipping `Release` configuration is never exempt.
+# Required flag: PT_COSMETIC_STUDIO_ENABLED must be literal YES in every non-Debug
+# configuration that sets it, and Release + Release-IAP must set it (Cosmetic Studio
+# ships in 1.2.0; a release binary with the Studio accidentally off is a violation).
 #
 # What is inspected (every tracked file of these kinds, not just ios/PerfectTap):
 #   * project.yml (XcodeGen): any flag = YES in `settings.base` (applies to Release),
@@ -23,16 +29,21 @@
 # Requires only bash + python3 (no PyYAML). Exit 0 = safe, 1 = violation, 2 = usage.
 set -euo pipefail
 
-FLAGS="PT_IAP_CATALOG_ENABLED PT_IAP_SERVER_VERIFICATION_ENABLED PT_IAP_COIN_PACKS_ENABLED PT_IAP_REMOVE_ADS_ENABLED PT_IAP_PREMIUM_SKINS_ENABLED PT_AUTHORITATIVE_ECONOMY_ENABLED PT_COSMETIC_STUDIO_ENABLED PT_EMAIL_OTP_ENABLED"
+FLAGS="PT_IAP_CATALOG_ENABLED PT_IAP_SERVER_VERIFICATION_ENABLED PT_IAP_COIN_PACKS_ENABLED PT_IAP_REMOVE_ADS_ENABLED PT_IAP_PREMIUM_SKINS_ENABLED PT_AUTHORITATIVE_ECONOMY_ENABLED PT_EMAIL_OTP_ENABLED"
+REQUIRED_ON="PT_COSMETIC_STUDIO_ENABLED"
 
 run_check() {
   local root="$1"
-  PT_FLAGS="$FLAGS" python3 - "$root" <<'PY'
+  PT_FLAGS="$FLAGS" PT_REQUIRED_ON="$REQUIRED_ON" python3 - "$root" <<'PY'
 import os, re, subprocess, sys
 
 root = sys.argv[1]
 FLAGS = os.environ["PT_FLAGS"].split()
+REQUIRED_ON = os.environ.get("PT_REQUIRED_ON", "").split()
+REQUIRED_CONFIGS = ("Release", "Release-IAP")   # must explicitly set every REQUIRED_ON flag
+required_seen = {}  # flag -> set of non-Debug configs (project.yml target configs) setting it
 OFF = {"no", "false", "0"}
+ON = {"yes", "true", "1"}
 violations, checked = [], {"project.yml": 0, "pbxproj": 0, "xcconfig": 0, "plist": 0}
 
 def files():
@@ -65,6 +76,11 @@ def judge(where, flag, value):
     else:
         bad(where, flag, v, "not a literal NO outside Debug; cannot prove it is off")
 
+def judge_required(where, flag, value):
+    v = norm(value)
+    if v.lower() not in ON:
+        bad(where, flag, v, "required feature flag must be literal YES outside Debug (Cosmetic Studio ships in 1.2.0)")
+
 def check_project_yml(path, rel):
     checked["project.yml"] += 1
     stack = []  # (indent, key)
@@ -79,6 +95,20 @@ def check_project_yml(path, rel):
         key, val = norm(m.group(1)), m.group(2).strip()
         while stack and stack[-1][0] >= indent:
             stack.pop()
+        if key in REQUIRED_ON:
+            path_keys = [k for _, k in stack]
+            cfg = None
+            for i, k in enumerate(path_keys):
+                if k in ("configs", "configSettings") and i + 1 < len(path_keys):
+                    cfg = path_keys[i + 1]
+            if "settings" in path_keys or "configSettings" in path_keys:
+                if cfg is None:
+                    judge_required(f"{rel}:{n} [{'/'.join(path_keys)} -> base]", key, val)
+                elif not is_debug_config(cfg):
+                    required_seen.setdefault(key, set()).add(cfg)
+                    judge_required(f"{rel}:{n} [{'/'.join(path_keys)} -> {cfg}]", key, val)
+            elif norm(val).lower() in OFF:
+                bad(f"{rel}:{n} [{'/'.join(path_keys)}]", key, norm(val), "required flag hard-coded OFF in Info.plist properties")
         if key in FLAGS:
             path_keys = [k for _, k in stack]
             # Which build configuration does this setting apply to?
@@ -108,6 +138,9 @@ def check_pbxproj(path, rel):
         if is_debug_config(name):
             continue
         line_no = text.count("\n", 0, m.start()) + 1
+        for flag in REQUIRED_ON:
+            for fm in re.finditer(r"\b" + flag + r"\s*=\s*([^;\n]+);", body):
+                judge_required(f"{rel}:{line_no} [XCBuildConfiguration {m.group(1)} '{name}']", flag, fm.group(1))
         for flag in FLAGS:
             if name in IAP_CEILING_CONFIGS and flag in IAP_CEILING_FLAGS:
                 continue
@@ -116,10 +149,11 @@ def check_pbxproj(path, rel):
 
 # Opt-in App Store purchase ceiling (docs/MONETIZATION_ACTIVATION_STRATEGY.md):
 # a configuration named here may compile PT_IAP_* = YES because sales are still
-# gated at runtime by the server sales switch (fails closed). The shipping
-# `Release` configuration and the authoritative-economy flag are never exempt.
-IAP_CEILING_CONFIGS = {"Release-IAP"}
-IAP_CEILING_FLAGS = {f for f in FLAGS if f.startswith("PT_IAP_")}
+# gated at runtime by the server sales switch (fails closed), and the
+# authoritative-economy CAPABILITY, whose runtime mode only the server decides
+# (private.economy_runtime). The shipping `Release` configuration is never exempt.
+IAP_CEILING_CONFIGS = {"Release-IAP", "Release-IAP-Staging"}
+IAP_CEILING_FLAGS = {f for f in FLAGS if f.startswith("PT_IAP_")} | {"PT_AUTHORITATIVE_ECONOMY_ENABLED"}
 
 def is_debug_config(name):
     return name.lower() == "debug" or name.lower().startswith("debug-")
@@ -172,6 +206,10 @@ def check_plist(path, rel):
     except Exception:
         return  # binary plist: not used for these flags
     checked["plist"] += 1
+    for flag in REQUIRED_ON:
+        for m in re.finditer(r"<key>" + flag + r"</key>\s*<(false/|string>\s*(NO|no|false|FALSE|0)\s*</string)>", text):
+            n = text.count("\n", 0, m.start()) + 1
+            bad(f"{rel}:{n}", flag, m.group(0).split(">", 1)[1], "required flag hard-coded OFF in plist")
     for flag in FLAGS:
         for m in re.finditer(r"<key>" + flag + r"</key>\s*<(true/|string>\s*(YES|yes|true|TRUE|1)\s*</string)>", text):
             n = text.count("\n", 0, m.start()) + 1
@@ -192,6 +230,25 @@ for rel in files():
     elif base.endswith(".plist") and "/Pods/" not in rel and "legacy/" not in rel:
         check_plist(p, rel)
 
+def declares_release_configs():
+    """True when a project.yml declares the Release build configuration at top level
+    (`configs:` block, as the real app does). Minimal fixtures without it skip the
+    presence requirement; the built-binary assert (assert-built-flags.sh) still
+    requires the flag to be YES in the compiled app."""
+    for rel in files():
+        if os.path.basename(rel) != "project.yml":
+            continue
+        text = open(os.path.join(root, rel), encoding="utf-8", errors="replace").read()
+        if re.search(r"(?m)^configs:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+Release:", text):
+            return True
+    return False
+
+if checked["project.yml"] and declares_release_configs():
+    for flag in REQUIRED_ON:
+        missing = [c for c in REQUIRED_CONFIGS if c not in required_seen.get(flag, set())]
+        if missing:
+            bad("project.yml", flag, "<unset>", "required flag must be set to YES for " + ", ".join(missing))
+
 print("monetization-flag guard: inspected "
       + ", ".join(f"{v} {k}" for k, v in checked.items()))
 if checked["project.yml"] == 0 and checked["pbxproj"] == 0:
@@ -204,7 +261,7 @@ if violations:
     print("These flags may only be turned on through the owner-approved activation gate "
           "(docs/RELEASE_1.2.0_RUNBOOK.he.md).", file=sys.stderr)
     sys.exit(1)
-print("PASS: shipping Release has every monetization/economy flag NO; only the opt-in Release-IAP ceiling may compile PT_IAP_* (server-gated); PT_AUTHORITATIVE_ECONOMY_ENABLED is NO everywhere outside Debug.")
+print("PASS: shipping Release has every monetization/economy flag NO; only the opt-in IAP ceiling configs (Release-IAP, Release-IAP-Staging) may compile PT_IAP_* and the authoritative-economy capability (both server-gated); PT_COSMETIC_STUDIO_ENABLED is YES in every release configuration.")
 PY
 }
 
@@ -230,6 +287,9 @@ targets:
         Release:
           PT_IAP_CATALOG_ENABLED: "NO"
           PT_AUTHORITATIVE_ECONOMY_ENABLED: NO
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
+        Release-IAP:
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
     info:
       properties:
         PT_IAP_CATALOG_ENABLED: $(PT_IAP_CATALOG_ENABLED)
@@ -317,7 +377,19 @@ targets:
 Y
   mkdir -p "$tmp/ceiling-economy/Config"
   printf 'PT_IAP_CATALOG_ENABLED = YES\nPT_AUTHORITATIVE_ECONOMY_ENABLED = YES\n' > "$tmp/ceiling-economy/Config/IAP.xcconfig"
-  expect 1 ceiling-economy
+  expect 0 ceiling-economy
+
+  mk economy-release project.yml <<'Y'
+targets:
+  App:
+    configFiles:
+      Release: Config/Off.xcconfig
+      Release-IAP: Config/IAP.xcconfig
+Y
+  mkdir -p "$tmp/economy-release/Config"
+  printf 'PT_AUTHORITATIVE_ECONOMY_ENABLED = YES\n' > "$tmp/economy-release/Config/Off.xcconfig"
+  printf 'PT_AUTHORITATIVE_ECONOMY_ENABLED = YES\n' > "$tmp/economy-release/Config/IAP.xcconfig"
+  expect 1 economy-release
 
   mk ceiling-shared project.yml <<'Y'
 targets:
@@ -330,27 +402,80 @@ Y
   printf 'PT_IAP_COIN_PACKS_ENABLED = YES\n' > "$tmp/ceiling-shared/Config/IAP.xcconfig"
   expect 1 ceiling-shared
 
-  mk feature-flags project.yml <<'Y'
+  mk studio-on project.yml <<'Y'
 targets:
   App:
     settings:
       configs:
-        Debug-StoreKit:
+        Debug:
+          PT_COSMETIC_STUDIO_ENABLED: "NO"
+        Release:
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+        Release-IAP:
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
+Y
+  expect 0 studio-on
+
+  mk studio-off-release project.yml <<'Y'
+targets:
+  App:
+    settings:
+      configs:
         Release:
           PT_COSMETIC_STUDIO_ENABLED: "NO"
+        Release-IAP:
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
 Y
-  expect 0 feature-flags
+  expect 1 studio-off-release
 
-  mk feature-flag-iap project.yml <<'Y'
+  mk studio-missing-iap project.yml <<'Y'
+configs:
+  Release: release
+  Release-IAP: release
+targets:
+  App:
+    settings:
+      configs:
+        Release:
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
+Y
+  expect 1 studio-missing-iap
+
+  mk studio-indirect project.yml <<'Y'
+targets:
+  App:
+    settings:
+      configs:
+        Release:
+          PT_COSMETIC_STUDIO_ENABLED: $(SOMETHING)
+        Release-IAP:
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
+Y
+  expect 1 studio-indirect
+
+  mk studio-unset project.yml <<'Y'
+configs:
+  Debug: debug
+  Release: release
+  Release-IAP: release
+targets:
+  App:
+    settings:
+      configs:
+        Release:
+          PT_BACKEND: supabase
+Y
+  expect 1 studio-unset
+
+  mk email-otp-iap project.yml <<'Y'
 targets:
   App:
     settings:
       configs:
         Release-IAP:
-          PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_EMAIL_OTP_ENABLED: "YES"
 Y
-  expect 1 feature-flag-iap
+  expect 1 email-otp-iap
 
   mkdir -p "$tmp/empty"
   expect 1 empty

@@ -4,10 +4,14 @@
 #   scripts/qa/assert-built-flags.sh <path/to/PerfectTap.app>                # Release: every flag NO
 #   scripts/qa/assert-built-flags.sh --release-iap <path/to/PerfectTap.app>  # Release-IAP
 #
-# Release (default): PT_MONETIZATION_PROFILE=Off and every flag NO.
-# Release-IAP: PT_MONETIZATION_PROFILE=AppStoreIAP, the five PT_IAP_* ceilings
-# YES (selling still needs the server gate), and PT_AUTHORITATIVE_ECONOMY_ENABLED
-# NO (not activated in 1.2.0).
+# Release (default): PT_MONETIZATION_PROFILE=Off, every PT_IAP_* and
+#   PT_AUTHORITATIVE_ECONOMY_ENABLED NO.
+# Release-IAP: PT_MONETIZATION_PROFILE=AppStoreIAP (the QA-only AppStoreIAPStaging
+#   profile is REJECTED, so a staging build can never pass as the upload binary),
+#   the five PT_IAP_* ceilings YES and the PT_AUTHORITATIVE_ECONOMY_ENABLED
+#   capability YES (both server-gated at runtime, plan V3).
+# Both: PT_COSMETIC_STUDIO_ENABLED must be YES (Cosmetic Studio ships in 1.2.0) and
+#   the production Supabase URL must be https (never a local staging backend).
 # A missing key always fails (a release artifact must state every flag), except the
 # feature flags in OFF_IF_PRESENT, which must be NO when present (absent = off).
 set -euo pipefail
@@ -33,12 +37,17 @@ expect() { # key, want (NO|YES|literal)
 if [[ "$MODE" == "release" ]]; then
   expect PT_MONETIZATION_PROFILE Off
   for f in "${IAP_FLAGS[@]}"; do expect "$f" NO; done
+  expect PT_AUTHORITATIVE_ECONOMY_ENABLED NO
 else
   expect PT_MONETIZATION_PROFILE AppStoreIAP
   for f in "${IAP_FLAGS[@]}"; do expect "$f" YES; done
+  expect PT_AUTHORITATIVE_ECONOMY_ENABLED YES
 fi
-expect PT_AUTHORITATIVE_ECONOMY_ENABLED NO
-OFF_IF_PRESENT=(PT_EMAIL_OTP_ENABLED PT_COSMETIC_STUDIO_ENABLED)
+expect PT_IAP_LOCAL_STOREKIT_TESTING NO
+expect PT_COSMETIC_STUDIO_ENABLED YES
+url="$(read_key SUPABASE_URL || true)"
+if [[ "$url" == https://*.supabase.co ]]; then echo "  ok   SUPABASE_URL = $url"; else echo "  FAIL SUPABASE_URL = '${url:-<missing>}' (want the https production project)"; fail=1; fi
+OFF_IF_PRESENT=(PT_EMAIL_OTP_ENABLED)
 for f in "${OFF_IF_PRESENT[@]}"; do
   if v="$(read_key "$f")"; then expect "$f" NO; else echo "  ok   $f absent (off)"; fi
 done

@@ -4,6 +4,8 @@
 
 מסמכים קשורים: `docs/STAGING_AND_DEPLOY_PLAN_1.2.0.md` (סדר פריסה, secrets, staging), `docs/OWNER_CHECKLIST_1.2.0.he.md`, `docs/SECURITY_REVIEW_1.2.0.md`, `docs/SUPPORT_OPERATIONS.md`, `docs/PRODUCT_DECISIONS_1.2.0_RC.md`, `docs/MONETIZATION_ACTIVATION_STRATEGY.md`.
 
+> **עדכון 29.11.2026 (תוכנית V3, החלטת בעלים):** 1.2.0 כוללת את Cosmetic Studio ואת כל 9 ה-IAP. `PT_AUTHORITATIVE_ECONOMY_ENABLED` הוא **YES ב-Release-IAP כיכולת בלבד**, והמצב בפועל נקבע בשרת (`private.economy_runtime`). הפעלת הכלכלה (G-ECON) היא שער בעלים נפרד שמתבצע **לפני ההגשה ל-Review**. עקרונות 3–4 למטה מתארים את המצב שלפני העדכון. המקור המחייב: `docs/RELEASE_LEDGER_1.2.0.md`.
+
 ## עקרונות
 
 1. **כל שלב נפתח רק אחרי שהשלב הקודם נסגר עם ראיה.** אין דילוג ואין ביצוע במקביל של שלבים עם שער בעלים.

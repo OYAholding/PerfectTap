@@ -14,11 +14,16 @@ options:
 #   Release        — App Store build, monetization ceiling OFF (shipping default)
 #   Release-IAP    — App Store build that MAY sell, gated at runtime by the server
 #                    per StoreKit environment (Sandbox / Production); owner approval
+#   Release-IAP-Staging — QA ONLY: Release-IAP capabilities against a LOCAL Supabase
+#                    (Config/Monetization.AppStoreIAPStaging.xcconfig). Installed via
+#                    Xcode for device Sandbox QA; never archived/uploaded (fastlane
+#                    refuses it; assert-built-flags rejects its profile).
 configs:
   Debug: debug
   Debug-StoreKit: debug
   Release: release
   Release-IAP: release
+  Release-IAP-Staging: release
 
 settings:
   base:
@@ -109,8 +114,11 @@ targets:
         # PT_EMAIL_OTP_ENABLED: Cloud Backup sign-up needs verified email delivery (custom
         # SMTP). Keep NO until SMTP is configured and tested; never bypass verification.
         # PT_COSMETIC_STUDIO_ENABLED: Cosmetic Studio shop tab + gameplay loadout
-        # (docs/cosmetics/INTEGRATION_CONTRACT.md §4). Debug builds YES; release NO until the
-        # owner approves prices and assets.
+        # (docs/cosmetics/INTEGRATION_CONTRACT.md §4). Owner decision 2026-11-29: Cosmetic
+        # Studio ships in 1.2.0, so it is YES in EVERY configuration and the release guards
+        # require YES (a binary with the Studio accidentally off must not ship). Coin
+        # purchases inside the Studio are server-authoritative and fail closed at runtime
+        # (get_client_policy); compiling the Studio in does not open any purchase.
         # PT_IAP_* / PT_AUTHORITATIVE_ECONOMY_ENABLED come ONLY from Config/Monetization.*.xcconfig
         # (configFiles below). Never set them here: target settings override xcconfig values.
         Debug:
@@ -124,16 +132,26 @@ targets:
         Release:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
-          PT_COSMETIC_STUDIO_ENABLED: "NO"
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
         Release-IAP:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
-          PT_COSMETIC_STUDIO_ENABLED: "NO"
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
+        Release-IAP-Staging:
+          PT_BACKEND: supabase
+          PT_EMAIL_OTP_ENABLED: "NO"
+          PT_COSMETIC_STUDIO_ENABLED: "YES"
+          # Local Supabase (values from Config/Monetization.AppStoreIAPStaging.xcconfig and
+          # the git-ignored Config/Staging.local.xcconfig written by
+          # scripts/qa/write-staging-xcconfig.sh). Never the production project.
+          SUPABASE_URL: $(PT_STAGING_SUPABASE_URL)
+          SUPABASE_PUBLISHABLE_KEY: $(PT_STAGING_SUPABASE_KEY)
     configFiles:
       Debug: Config/Monetization.Off.xcconfig
       Debug-StoreKit: Config/Monetization.LocalStoreKit.xcconfig
       Release: Config/Monetization.Off.xcconfig
       Release-IAP: Config/Monetization.AppStoreIAP.xcconfig
+      Release-IAP-Staging: Config/Monetization.AppStoreIAPStaging.xcconfig
     info:
       path: Info.plist
       properties:
@@ -141,6 +159,11 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         GADApplicationIdentifier: ca-app-pub-5350899688701342~1011431660
+        # ATS: HTTPS everywhere; only .local / unqualified hosts may use plain HTTP so the QA-only
+        # Release-IAP-Staging build can reach a local Supabase over the LAN. Production traffic is
+        # unaffected (the production project URL is https).
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         # Export compliance: only standard HTTPS/TLS (exempt). Same answer as builds 1.0.x.
         ITSAppUsesNonExemptEncryption: false
         # Apple App Tracking Transparency prompt (ConsentManager.swift).

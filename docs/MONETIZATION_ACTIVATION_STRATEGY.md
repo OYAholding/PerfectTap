@@ -46,7 +46,7 @@ the client uses the **Production** switch (the stricter one before launch).
 | `Release` | `Config/Monetization.Off.xcconfig` | all OFF | — | default App Store archive (`fastlane build`) — today's shipping behaviour |
 | `Release-IAP` | `Config/Monetization.AppStoreIAP.xcconfig` | catalog + server verification + 3 categories ON | `verify-purchase` Edge Function before `finish()` | the binary submitted with the IAPs. Sells only where the server opens sales. `fastlane build configuration:Release-IAP` requires `PT_CONFIRM_IAP_CEILING=yes` and checks the IPA's `PT_MONETIZATION_PROFILE` |
 
-`PT_AUTHORITATIVE_ECONOMY_ENABLED` stays `NO` in every xcconfig. Its runtime gate
+**Updated 2026-11-29 (plan V3):** `PT_AUTHORITATIVE_ECONOMY_ENABLED` is `YES` in `Release-IAP` (and the QA-only `Release-IAP-Staging`) as a *capability*; the runtime mode is decided only by the server (`private.economy_runtime`, `get_client_policy`) and activation (G-ECON) is a separate owner gate before App Review. Historical text follows. `PT_AUTHORITATIVE_ECONOMY_ENABLED` stays `NO` in every xcconfig. Its runtime gate
 already exists (an active `economy_configs` row, otherwise `economy_disabled`).
 It may be raised in `Release-IAP` only after the owner approves Model B **and** the
 iOS economy client falls back to the legacy path on `economy_disabled`.

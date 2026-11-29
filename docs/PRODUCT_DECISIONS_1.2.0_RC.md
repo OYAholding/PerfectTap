@@ -34,7 +34,11 @@ Creating them is irreversible and stays behind G4.
 
 ## Release scope (owner decision 2026-11-28)
 
-Cosmetic Studio (PR #15) ships in **1.2.1**, not 1.2.0. 1.2.0 keeps its QA-signed
+**Superseded 2026-11-29:** the owner reversed the 1.2.1 split. PR #14 and PR #15 ship together in **1.2.0** (merge commit `f90c141` on `integration/unified-1.2.0`). Current state, gates and decisions: `docs/RELEASE_LEDGER_1.2.0.md`.
+
+All nine IAPs ship with 1.2.0 (first IAP of each type requires an app version), and the authoritative economy is activated (separate owner approval) before App Review so coin packs and Studio purchases are functional for the reviewer. Production sales open only at release, with owner approval.
+
+Historical (2026-11-28): Cosmetic Studio (PR #15) ships in **1.2.1**, not 1.2.0. 1.2.0 keeps its QA-signed
 scope. Path: `docs/INTEGRATION_PLAN_PR14_PR15.md` ("Recommended path").
 
 ## Principles kept

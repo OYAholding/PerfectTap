@@ -13,7 +13,11 @@ PT_IAP_COIN_PACKS_ENABLED = YES
 PT_IAP_REMOVE_ADS_ENABLED = YES
 PT_IAP_PREMIUM_SKINS_ENABLED = YES
 PT_IAP_LOCAL_STOREKIT_TESTING = NO
-// Model B stays off until the owner approves it AND the iOS economy client falls
-// back to the legacy path on `economy_disabled` (runtime gate = active
-// economy_configs row). Flip only together with that client change.
-PT_AUTHORITATIVE_ECONOMY_ENABLED = NO
+// Authoritative economy CAPABILITY (plan V3, 2026-11-29). Compiling it in does not
+// activate anything: the runtime mode comes only from the server
+// (private.economy_runtime via public.get_client_policy). While the server is in
+// `legacy` the client keeps legacy gameplay coins but never sells Cosmetic Studio
+// items; once a uid has seen `authoritative`, the client never runs a legacy economic
+// operation for it again (economy_disabled / network failure => unavailable).
+// Activation (G-ECON) is a separate owner-approved server operation.
+PT_AUTHORITATIVE_ECONOMY_ENABLED = YES
