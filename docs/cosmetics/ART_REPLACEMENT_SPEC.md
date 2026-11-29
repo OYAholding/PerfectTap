@@ -18,8 +18,8 @@ Related:
 | Canvas | **Square.** The renderers fit the image into a square frame, so a non-square canvas shrinks the art. |
 | Transparency | Fully transparent background. No baked panel, card, vignette or drop shadow; the game adds glow and shadow itself. Clean antialiased edges with no dark or light halo, which you can check on the checkerboard in the review page. |
 | Text | No text, numbers or "TAP!" in any asset. The label is native. |
-| Masters | Keep a master at ≥ 4× the @3x size (or vector) in `design/cosmetics/source/` for future exports. |
-| Readiness | Set `readiness` to `final` in `design/cosmetics/asset_manifest.json` only after the owner approves. |
+| Masters | 1024 × 1024 transparent PNG per id in `design/cosmetics/masters/` (see PRODUCTION_ART_CHECKLIST.md). |
+| Readiness | `readiness` becomes `final` only through `import_masters.swift --status final --owner-approved …`, after the owner approves. Original SVG fallbacks (`fallback`) exist for dev/QA in `design/cosmetics/fallback-*`. |
 
 ## Per-asset spec
 
@@ -100,9 +100,9 @@ All three collections use the same light direction (top-left), outline weight an
 
 ## Drop-in procedure
 
-1. Export @2x and @3x PNGs at the canvas sizes above, named exactly `<id>@2x.png` / `<id>@3x.png`.
-2. Replace the two files in `ios/PerfectTap/Assets.xcassets/Cosmetics/<Collection>/<id>.imageset/`. Leave `Contents.json` alone unless switching to PDF.
-3. **Don't re-run `swift scripts/cosmetics/extract_assets.swift`** afterwards. It regenerates the provisional crops from the concept sheet and would overwrite the new art. Update `design/cosmetics/asset_manifest.json` (bytes, pixels, readiness) by hand or with a follow-up script change.
+1. Deliver one transparent **1024 × 1024** PNG master per id, named `<id>.png`, into `design/cosmetics/masters/`. The per-id sheet (padding, pairs, style) is [`PRODUCTION_ART_CHECKLIST.md`](PRODUCTION_ART_CHECKLIST.md).
+2. Validate without touching the app: `swift scripts/cosmetics/import_masters.swift --source design/cosmetics/masters --check`. It checks the id set, size, alpha, transparent corners/edges, safe-area padding, fill and active/lost pairing, and writes `design/cosmetics/import_report.md`.
+3. After owner approval, import: `swift scripts/cosmetics/import_masters.swift --source design/cosmetics/masters --status final --owner-approved "<name, date>"`. It exports @2x/@3x at the **recommended** canvases (life 32 pt, emblem 96 pt, feather 56 pt, Game Over 168 pt) into the existing imagesets (keeping `Contents.json`), and updates `asset_manifest.json` (readiness, canvas, pixels, bytes, master sha256) and the import-status block of `ASSET_MANIFEST.md`. **Don't re-run `swift scripts/cosmetics/extract_assets.swift`** afterwards: it now refuses to run once art is imported (it would overwrite it with concept-sheet crops) unless `--overwrite-imported-art` is passed.
 4. Regenerate the review page with `python3 scripts/cosmetics/build_review_page.py --no-wav`, then check every asset on the dark and checkerboard tiles.
 5. Run the asset tests (under the shared heavy-work lock on the shared Mac):
    ```sh
