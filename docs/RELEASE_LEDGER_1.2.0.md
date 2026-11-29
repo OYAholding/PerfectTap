@@ -14,10 +14,10 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | release/1.2.0 | `724d5f3` (PR #14 → main, CI green) |
 | feature/modular-cosmetic-studio | `9f3f0ea` (PR #15 → release/1.2.0, draft, CI 7/7 green) |
 | main | `8defb4f` (ancestor of release; PR #12 and #13 already in release) |
-| Marketing version / build | 1.2.0 / 6 in `project.yml`; next upload ≥ 7 (verify against ASC) |
+| Marketing version / build | 1.2.0 / 6 in `project.yml`; highest uploaded build is 4 (ASC, 2026-11-29), so 6 is valid |
 | Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
 | ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
-| Stage | Wave 1 (agents B/C/D/E running; Lead flag policy committed `e61425c`) |
+| Stage | Wave 1: agents B/C/D running, E done and merged; Lead flag policy `e61425c` |
 | Next authorized action | Baseline tests on `f90c141`, then Wave 1 agents |
 
 ## Architecture decisions (plan V3)
@@ -70,7 +70,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | Gate | Description | Status |
 |---|---|---|
 | Integration merge | PR #15 merged into integration branch | Passed (`f90c141`) |
-| Baseline tests | unit / StoreKit / 15 modes / pgTAP / Deno on the merged tree | Not run |
+| Baseline tests | unit / StoreKit on the merged tree | Passed (unit 275/0 failures, StoreKit 26/26). 15 modes are pending the QA-15 fix (C); pgTAP/Deno are with B |
 | Engineering (B, C, D) | plan V3 §2–7 | Not run |
 | F review | independent review of every security change | Not run |
 | Full regression + perf 4×3 | on one SHA | Not run |
@@ -94,3 +94,8 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 |---|---|---|---|
 | 2026-11-29 | `f90c141` | `git merge-tree` preview + merge `--no-ff` | clean, 0 conflicts |
 | 2026-11-29 | `f90c141` | `xcodegen generate` | pbxproj identical to the merged one; schemes restored from git (QA-05) |
+| 2026-11-29 | `f90c141` | PerfectTapTests (iPhone 16e sim 911E86AC, iOS 26.2) | Passed: 275 executed, 2 opt-in render skips (documented), 0 failures |
+| 2026-11-29 | `f90c141` | PerfectTapStoreKitTests | Passed: 26/26 |
+| 2026-11-29 | `e61425c` | flag policy; `check-monetization-flags.sh` (+ self-test), `check-backend-target.sh`, `check-secret-files.sh` | all PASS |
+| 2026-11-29 | `e61425c` | Release + Release-IAP simulator builds + `assert-built-flags.sh` | both PASS (Release: Off, economy NO, Studio YES; Release-IAP: AppStoreIAP, economy capability YES, Studio YES; https production URL) |
+| 2026-11-29 | — | Agent E read-only ASC lanes | Verified: live 1.1.0 (4) Ready for Sale; no 1.2.0 version yet; highest uploaded build 4, so build 6 is valid; IAPs 9× MISSING; `validate_release` 0 blockers |
