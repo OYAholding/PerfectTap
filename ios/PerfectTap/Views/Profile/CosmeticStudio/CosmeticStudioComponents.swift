@@ -192,13 +192,16 @@ struct StudioDebugPriceNote: View {
     }
 }
 
-/// "Preview only — coming soon" label used when purchases are not offered.
+/// Shown where a Buy / Unlock button would be while the client policy keeps
+/// purchases closed. Neutral copy only: never "coming soon" (App Review
+/// guideline 2.5.19). While purchases are allowed the Buy UI is shown instead.
 struct StudioPreviewOnlyLabel: View {
     var body: some View {
-        Label("Preview only — coming soon", systemImage: "eye")
+        Label("Purchases temporarily unavailable", systemImage: "clock")
             .font(.caption.weight(.bold))
             .foregroundColor(.white.opacity(0.55))
             .frame(minHeight: 44)
-            .accessibilityLabel("Preview only, coming soon. Not available to buy yet.")
+            .accessibilityLabel("Purchases are temporarily unavailable. You can still preview this item.")
     }
 }
+

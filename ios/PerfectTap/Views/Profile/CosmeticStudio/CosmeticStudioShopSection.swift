@@ -147,6 +147,8 @@ struct CosmeticStudioShopSection: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var loadoutStore = CosmeticLoadoutStore.shared
+    /// Re-renders Buy buttons / banner when the client policy changes.
+    @ObservedObject private var runtime = EconomyRuntime.shared
     @StateObject private var flow = CosmeticPurchaseFlow()
     @State private var filter: CosmeticStudioFilter = .collections
     @State private var selected: CosmeticItem?
@@ -165,7 +167,7 @@ struct CosmeticStudioShopSection: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 12) {
                     StudioDebugPriceNote()
-                    if !flow.purchasesAvailable { previewOnlyBanner }
+                    if let banner = flow.closedBannerText { previewOnlyBanner(banner) }
                     previewEntry
                     if filter == .collections {
                         ForEach(CosmeticCatalog.collections) { collectionCard($0, state: state) }
@@ -191,6 +193,10 @@ struct CosmeticStudioShopSection: View {
         }
         .onAppear {
             flow.onChange = { reload() }
+        }
+        .task {
+            // Opening the Studio re-reads the policy if it is stale (not per frame).
+            if runtime.currentPolicy == nil { await runtime.refresh() }
         }
     }
 
@@ -231,10 +237,11 @@ struct CosmeticStudioShopSection: View {
         }
     }
 
-    private var previewOnlyBanner: some View {
+    private func previewOnlyBanner(_ text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "eye.fill").foregroundColor(StudioStyle.gold)
-            Text("Preview only — Studio items are coming soon. You can try every item for free.")
+                .accessibilityHidden(true)
+            Text(text)
                 .font(.caption.weight(.semibold))
                 .foregroundColor(.white.opacity(0.75))
                 .fixedSize(horizontal: false, vertical: true)

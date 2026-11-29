@@ -24,7 +24,7 @@ final class CosmeticEconomyHardeningTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        EconomyManager.shared.service = originalService
+        StudioServerHarness.restore(service: originalService)
         if let savedProfile { savedProfile.save() } else { PlayerProfile.clearSaved() }
         CosmeticLoadoutStore.shared.refresh()
     }
@@ -60,14 +60,18 @@ final class CosmeticEconomyHardeningTests: XCTestCase {
                        "an id the catalog does not know is never a cosmetic the player owns")
     }
 
-    func testForgedValuesAreRefusedNotReinterpreted() {
+    func testForgedValuesAreRefusedNotReinterpreted() async {
         let wrongSlot = CosmeticItem(id: duckButtonID, slot: .haptics, collectionID: "quack_attack", name: "x")
         let wrongCollection = CosmeticItem(id: duckButtonID, slot: .tapButton, collectionID: "boom_mode", name: "x")
         for forged in [wrongSlot, wrongCollection] {
             XCTAssertNil(EconomyManager.canonicalCosmetic(forged))
             XCTAssertFalse(economy.canPurchaseCosmetic(forged))
             XCTAssertNil(ShopItem.cosmetic(forged))
-            XCTAssertEqual(economy.buyCosmeticItems([forged]), .unavailable)
+            let batch = await economy.buyCosmeticItems([forged])
+            XCTAssertTrue(batch.granted.isEmpty)
+            XCTAssertTrue(batch.stoppedBy?.isUnavailable ?? false)
+            let single = await economy.buyCosmeticItem(forged)
+            XCTAssertEqual(single, .unavailable(.notForSale))
         }
         XCTAssertEqual(coins(), 5_000)
         XCTAssertEqual(EconomyManager.canonicalCosmetic(item(duckButtonID)), item(duckButtonID))
@@ -133,45 +137,57 @@ final class CosmeticEconomyHardeningTests: XCTestCase {
         XCTAssertFalse(EconomyManager.isOwned("theme_neon", in: profile(owning: [])))
     }
 
-    // MARK: QA-18 — double charges
+    // MARK: Double charges (server path)
 
-    func testDoubleConfirmOfBundleChargesOnce() async {
-        XCTAssertFalse(economy.service.isAuthoritative)
+    func testDoubleConfirmOfBundleSendsOneRequest() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         let quote = economy.bundleQuote(quack)
+        h.remote.bundleResponse = .success(.init(status: "applied", balance: 5_000 - quote.completionPrice,
+                                                 itemIDs: quack.itemIDs, charged: quote.completionPrice))
         let flow = CosmeticPurchaseFlow()
         let request = CosmeticPurchaseFlow.Request.bundle(quote, name: "Quack Attack")
         async let a: Void = flow.confirm(request)
         async let b: Void = flow.confirm(request)
         _ = await (a, b)
-        XCTAssertEqual(coins(), 5_000 - quote.completionPrice, "charged exactly once")
+        XCTAssertEqual(h.remote.bundlePurchases.count, 1, "one server purchase")
+        XCTAssertEqual(coins(), 5_000 - quote.completionPrice)
         for id in quack.itemIDs {
             XCTAssertEqual(profile().ownedItems.filter { $0 == id }.count, 1, id)
         }
     }
 
-    func testRepeatedCallsAfterSuccessChargeNothing() {
+    func testRepeatedCallsAfterSuccessSendNothing() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         let quote = economy.bundleQuote(quack)
-        XCTAssertEqual(economy.buyCosmeticBundle(quack, expectedPrice: quote.completionPrice),
-                       .purchased(granted: quote.missingItemIDs, charged: quote.completionPrice))
-        let after = coins()
-        XCTAssertEqual(economy.buyCosmeticBundle(quack, expectedPrice: quote.completionPrice), .alreadyOwned)
-        XCTAssertEqual(economy.buyCosmeticItems([item(duckButtonID)], expectedPrice: ShopItem.cosmeticPrice(duckButtonID)),
-                       .alreadyOwned)
-        XCTAssertEqual(coins(), after)
+        h.remote.bundleResponse = .success(.init(status: "applied", balance: 3_900, itemIDs: quack.itemIDs,
+                                                 charged: quote.completionPrice))
+        let first = await economy.buyCosmeticBundle(quack, expectedPrice: quote.completionPrice)
+        XCTAssertEqual(first, .purchased(granted: quote.missingItemIDs, charged: quote.completionPrice))
+        let again = await economy.buyCosmeticBundle(quack, expectedPrice: quote.completionPrice)
+        XCTAssertEqual(again, .alreadyOwned)
+        let single = await economy.buyCosmeticItem(item(duckButtonID), expectedPrice: ShopItem.cosmeticPrice(duckButtonID))
+        XCTAssertEqual(single, .alreadyOwned)
+        XCTAssertEqual(h.remote.bundlePurchases.count, 1)
+        XCTAssertTrue(h.remote.purchases.isEmpty)
     }
 
-    func testStaleConfirmationAfterPartialPurchaseIsRefused() {
+    func testStaleConfirmationAfterPartialPurchaseIsRefused() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         let staleQuote = economy.bundleQuote(quack)           // shown to the player
-        XCTAssertEqual(economy.buyCosmeticItems([item(duckButtonID)]),
-                       .purchased(granted: [duckButtonID], charged: ShopItem.cosmeticPrice(duckButtonID)))
-        let before = coins()
-        guard case .priceChanged = economy.buyCosmeticBundle(quack, expectedPrice: staleQuote.completionPrice) else {
-            return XCTFail("a price the player did not confirm must not be charged")
+        h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_700, itemID: duckButtonID))
+        let duck = await economy.buyCosmeticItem(item(duckButtonID))
+        guard case .purchased = duck else { return XCTFail("\(duck)") }
+        let result = await economy.buyCosmeticBundle(quack, expectedPrice: staleQuote.completionPrice)
+        guard case .priceChanged = result else {
+            return XCTFail("a price the player did not confirm must not be sent")
         }
-        XCTAssertEqual(coins(), before)
+        XCTAssertTrue(h.remote.bundlePurchases.isEmpty)
     }
 
-    // MARK: Loadout sync (prepared, not wired)
+    // MARK: Loadout sync (pure helpers)
 
     func testEncodeOmitsDefaultsAndInvalidSelections() {
         let loadout = CosmeticLoadout(selections: [

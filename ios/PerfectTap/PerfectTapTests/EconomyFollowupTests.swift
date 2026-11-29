@@ -1,4 +1,5 @@
 import XCTest
+import Security
 #if canImport(PerfectTap)
 @testable import PerfectTap
 #endif
@@ -131,5 +132,900 @@ final class EconomyFollowupTests: XCTestCase {
         XCTAssertFalse(h.service.status.serverEconomyDisabled)
         XCTAssertTrue(h.remote.submitted.map(\.eventKey).contains(key))
         XCTAssertEqual(h.profile.coins, 55)
+    }
+}
+
+// MARK: - 1.2.0 client fail-closed runtime (ECONOMY_RUNTIME_CONTRACT §1, §3, §4)
+
+private let policyUserA = "11111111-1111-1111-1111-111111111111"
+private let policyUserB = "22222222-2222-2222-2222-222222222222"
+
+private func policyJSON(_ overrides: [String: Any] = [:], removing: [String] = []) -> Data {
+    var root: [String: Any] = [
+        "schemaVersion": 1, "economyMode": "authoritative", "cosmeticPurchasesEnabled": true,
+        "fulfillmentHold": false, "minSupportedBuild": NSNull(), "minSupportedVersionLabel": NSNull(),
+        "accountStatus": "accepted", "serverTime": "2026-11-29T21:00:00Z",
+    ]
+    for (k, v) in overrides { root[k] = v }
+    for k in removing { root.removeValue(forKey: k) }
+    return try! JSONSerialization.data(withJSONObject: root)
+}
+
+private func makePolicy(mode: EconomyRuntimeMode = .authoritative, cosmetic: Bool = true,
+                        status: EconomyAccountStatus = .accepted, minBuild: Int? = nil,
+                        label: String? = nil) -> ClientPolicy {
+    ClientPolicy(economyMode: mode, cosmeticPurchasesEnabled: cosmetic, fulfillmentHold: false,
+                 minSupportedBuild: minBuild, minSupportedVersionLabel: label, accountStatus: status,
+                 serverTime: "2026-11-29T21:00:00Z")
+}
+
+@MainActor
+final class FakePolicyProvider: ClientPolicyProviding {
+    /// Answers consumed in order; the last repeats. nil = any failure.
+    var answers: [ClientPolicy?] = [makePolicy()]
+    var calls = 0
+    var onFetch: (() -> Void)?
+    func fetchClientPolicy() async -> ClientPolicy? {
+        calls += 1
+        onFetch?()
+        return answers.count > 1 ? answers.removeFirst() : answers[0]
+    }
+}
+
+@MainActor
+final class InMemoryMarkers: AuthoritativeMarkerStoring {
+    var seen = Set<String>()
+    func hasSeenAuthoritative(uid: String) -> Bool { seen.contains(uid.lowercased()) }
+    func markSeenAuthoritative(uid: String) { seen.insert(uid.lowercased()) }
+}
+
+@MainActor
+final class ClientPolicyDecodeTests: XCTestCase {
+
+    func testDecodesTheExactContractShape() {
+        let policy = ClientPolicy.decode(policyJSON(["minSupportedBuild": 7, "minSupportedVersionLabel": "1.2.0"]))
+        XCTAssertEqual(policy, makePolicy(minBuild: 7, label: "1.2.0"))
+        XCTAssertEqual(ClientPolicy.decode(policyJSON()), makePolicy())
+    }
+
+    func testEveryMissingKeyClosesPurchases() {
+        for key in ClientPolicy.requiredKeys {
+            XCTAssertNil(ClientPolicy.decode(policyJSON(removing: [key])), "missing \(key)")
+        }
+    }
+
+    func testUnknownSchemaVersionOrEnumValuesClosePurchases() {
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["schemaVersion": 2])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["schemaVersion": 0])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["schemaVersion": "1"])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["schemaVersion": true])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["economyMode": "open"])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["economyMode": "Authoritative"])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["accountStatus": "pending"])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["accountStatus": NSNull()])))
+    }
+
+    func testWrongJSONTypesClosePurchases() {
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["cosmeticPurchasesEnabled": 1])), "a number is not a bool")
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["cosmeticPurchasesEnabled": "true"])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["fulfillmentHold": 0])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["minSupportedBuild": true])), "a bool is not a build")
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["minSupportedBuild": "7"])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["minSupportedBuild": 7.5])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["minSupportedBuild": -1])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["minSupportedVersionLabel": 12])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["serverTime": 0])))
+        XCTAssertNil(ClientPolicy.decode(policyJSON(["serverTime": ""])))
+    }
+
+    func testUndecodableBodiesClosePurchases() {
+        XCTAssertNil(ClientPolicy.decode(Data()))
+        XCTAssertNil(ClientPolicy.decode(Data("not json".utf8)))
+        XCTAssertNil(ClientPolicy.decode(Data("[]".utf8)))
+        XCTAssertNil(ClientPolicy.decode(Data("null".utf8)))
+        XCTAssertNil(ClientPolicy.decode(Data(#"{"policy":{}}"#.utf8)))
+    }
+
+    func testExtraKeysAreIgnored() {
+        XCTAssertEqual(ClientPolicy.decode(policyJSON(["futureKey": "x"])), makePolicy())
+    }
+
+    func testUpdateRequirementComparesWithBundleBuild() {
+        XCTAssertEqual(AppUpdateRequirement.evaluate(policy: makePolicy(minBuild: 8, label: "1.2.1"), bundleBuild: 7),
+                       .updateRequired(versionLabel: "1.2.1"))
+        XCTAssertEqual(AppUpdateRequirement.evaluate(policy: makePolicy(minBuild: 7), bundleBuild: 7), .none)
+        XCTAssertEqual(AppUpdateRequirement.evaluate(policy: makePolicy(minBuild: 6), bundleBuild: 7), .none)
+        XCTAssertEqual(AppUpdateRequirement.evaluate(policy: makePolicy(minBuild: nil), bundleBuild: 7), .none)
+        XCTAssertEqual(AppUpdateRequirement.evaluate(policy: makePolicy(minBuild: 8, label: "  "), bundleBuild: 7),
+                       .updateRequired(versionLabel: nil))
+        XCTAssertEqual(AppUpdateRequirement.evaluate(policy: makePolicy(minBuild: 8), bundleBuild: nil), .none,
+                       "an unreadable build never shows the notice (UX only)")
+        XCTAssertEqual(AppUpdateRequirement.evaluate(policy: nil, bundleBuild: 7), .none)
+        XCTAssertTrue(AppUpdateRequirement.updateRequired(versionLabel: "1.2.1").message.contains("1.2.1"))
+        XCTAssertEqual(AppUpdateRequirement.appStoreURL.absoluteString, "https://apps.apple.com/app/id6760975737")
+    }
+}
+
+/// One test per row of the fail-closed table (contract §1).
+@MainActor
+final class CommercePolicyFailClosedTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_795_000_000)
+
+    private func snapshot(_ policy: ClientPolicy = makePolicy(), uid: String = policyUserA,
+                          age: TimeInterval = 0) -> ClientPolicySnapshot {
+        ClientPolicySnapshot(uid: uid, policy: policy, fetchedAt: now.addingTimeInterval(-age))
+    }
+
+    private func cosmetic(studio: Bool = true, capability: Bool = true, uid: String? = policyUserA,
+                          _ snap: ClientPolicySnapshot?) -> CommerceGateDecision {
+        CommercePolicy.cosmeticPurchase(studioCompiled: studio, authoritativeCompiled: capability,
+                                        uid: uid, snapshot: snap, now: now)
+    }
+
+    func testAllConditionsHoldOpensPurchases() {
+        XCTAssertEqual(cosmetic(snapshot()), .open)
+    }
+
+    func testCompiledStudioFlagOffCloses() {
+        XCTAssertEqual(cosmetic(studio: false, snapshot()), .closed(.studioDisabled))
+    }
+
+    func testCompiledAuthoritativeCapabilityOffCloses() {
+        XCTAssertEqual(cosmetic(capability: false, snapshot()), .closed(.capabilityMissing))
+    }
+
+    func testNoAccountCloses() {
+        XCTAssertEqual(cosmetic(uid: nil, snapshot()), .closed(.noAccount))
+        XCTAssertEqual(cosmetic(uid: "", snapshot()), .closed(.noAccount))
+    }
+
+    func testNoPolicyCloses() {
+        XCTAssertEqual(cosmetic(nil), .closed(.policyUnavailable))
+    }
+
+    func testStalePolicyCloses() {
+        XCTAssertEqual(cosmetic(snapshot(age: 9 * 60 + 59)), .open)
+        XCTAssertEqual(cosmetic(snapshot(age: 10 * 60)), .closed(.policyUnavailable), "10 minutes is stale")
+        XCTAssertEqual(cosmetic(snapshot(age: 3_600)), .closed(.policyUnavailable))
+        XCTAssertEqual(cosmetic(snapshot(age: -120)), .closed(.policyUnavailable), "clock moved back")
+    }
+
+    func testPolicyOfAnotherAccountCloses() {
+        XCTAssertEqual(cosmetic(snapshot(uid: policyUserB)), .closed(.policyUnavailable))
+        XCTAssertEqual(cosmetic(uid: policyUserA.uppercased(), snapshot()), .open, "uids compare case-insensitively")
+    }
+
+    func testEveryNonAuthoritativeModeCloses() {
+        XCTAssertEqual(cosmetic(snapshot(makePolicy(mode: .legacy))), .closed(.economyNotActive))
+        XCTAssertEqual(cosmetic(snapshot(makePolicy(mode: .activating))), .closed(.economyTransition))
+        XCTAssertEqual(cosmetic(snapshot(makePolicy(mode: .contained))), .closed(.economyContained))
+    }
+
+    func testCosmeticSwitchOffCloses() {
+        XCTAssertEqual(cosmetic(snapshot(makePolicy(cosmetic: false))), .closed(.cosmeticPurchasesDisabled))
+    }
+
+    func testEveryNonAcceptedAccountCloses() {
+        for status in [EconomyAccountStatus.review, .rejected, .unreconciled] {
+            XCTAssertEqual(cosmetic(snapshot(makePolicy(status: status))), .closed(.accountUnderReview), "\(status)")
+        }
+    }
+
+    func testAuthoritativeShopPurchaseIgnoresOnlyTheCosmeticSwitch() {
+        let off = snapshot(makePolicy(cosmetic: false))
+        XCTAssertEqual(CommercePolicy.authoritativeShopPurchase(authoritativeCompiled: true, uid: policyUserA,
+                                                                snapshot: off, now: now), .open)
+        XCTAssertEqual(CommercePolicy.authoritativeShopPurchase(authoritativeCompiled: true, uid: policyUserA,
+                                                                snapshot: snapshot(age: 700), now: now),
+                       .closed(.policyUnavailable))
+    }
+
+    func testLegacyShopRules() {
+        func legacy(capability: Bool = true, seen: Bool = false, _ snap: ClientPolicySnapshot?) -> CommerceGateDecision {
+            CommercePolicy.legacyShopPurchase(authoritativeCompiled: capability, uid: policyUserA,
+                                              hasSeenAuthoritative: seen, snapshot: snap, now: now)
+        }
+        XCTAssertEqual(legacy(capability: false, nil), .open, "pre-1.2.0 binaries unchanged, no network")
+        XCTAssertEqual(legacy(snapshot(makePolicy(mode: .legacy))), .open)
+        XCTAssertEqual(legacy(seen: true, snapshot(makePolicy(mode: .legacy))), .closed(.legacyEconomyRetired))
+        XCTAssertEqual(legacy(snapshot(makePolicy(mode: .authoritative))), .closed(.legacyEconomyRetired))
+        XCTAssertEqual(legacy(snapshot(makePolicy(mode: .activating))), .closed(.economyTransition))
+        XCTAssertEqual(legacy(snapshot(makePolicy(mode: .contained))), .closed(.economyContained))
+        XCTAssertEqual(legacy(nil), .closed(.policyUnavailable))
+        XCTAssertEqual(legacy(snapshot(makePolicy(mode: .legacy), age: 700)), .closed(.policyUnavailable))
+    }
+
+    func testCoinPathSelection() {
+        func path(capability: Bool = true, seen: Bool = false, _ snap: ClientPolicySnapshot?) -> Bool {
+            CommercePolicy.usesAuthoritativePath(authoritativeCompiled: capability, hasSeenAuthoritative: seen,
+                                                 snapshot: snap, uid: policyUserA)
+        }
+        XCTAssertFalse(path(capability: false, seen: true, snapshot()))
+        XCTAssertTrue(path(seen: true, nil), "sticky marker: authoritative path even offline")
+        XCTAssertTrue(path(seen: true, snapshot(makePolicy(mode: .legacy))), "sticky marker survives a rollback")
+        XCTAssertTrue(path(snapshot(makePolicy(mode: .authoritative))))
+        XCTAssertTrue(path(snapshot(makePolicy(mode: .contained))))
+        XCTAssertFalse(path(snapshot(makePolicy(mode: .activating))))
+        XCTAssertFalse(path(snapshot(makePolicy(mode: .legacy))))
+        XCTAssertFalse(path(nil))
+        XCTAssertFalse(path(snapshot(uid: policyUserB)))
+    }
+
+    func testServerCodesMapToClosedReasons() {
+        XCTAssertEqual(CommerceClosedReason(serverCode: "economy_disabled"), .economyNotActive)
+        XCTAssertEqual(CommerceClosedReason(serverCode: "economy_transition"), .economyTransition)
+        XCTAssertEqual(CommerceClosedReason(serverCode: "economy_contained"), .economyContained)
+        XCTAssertEqual(CommerceClosedReason(serverCode: "cosmetic_purchases_disabled"), .cosmeticPurchasesDisabled)
+        XCTAssertEqual(CommerceClosedReason(serverCode: "account_under_review"), .accountUnderReview)
+        XCTAssertEqual(CommerceClosedReason(serverCode: "legacy_review_required"), .accountUnderReview)
+        XCTAssertNil(CommerceClosedReason(serverCode: "item_unavailable"))
+        XCTAssertNil(CommerceClosedReason(serverCode: "insufficient_coins"))
+    }
+
+    func testOutboxKeepsEventsOnNewRuntimeCodes() {
+        XCTAssertEqual(EconomyErrorPolicy.disposition(for: .server("economy_transition")), .retry)
+        XCTAssertEqual(EconomyErrorPolicy.disposition(for: .server("economy_contained")), .retry)
+        XCTAssertEqual(EconomyErrorPolicy.disposition(for: .server("economy_disabled")), .retry)
+        XCTAssertEqual(EconomyErrorPolicy.disposition(for: .server("account_under_review")), .retryNonBlocking)
+    }
+}
+
+@MainActor
+final class EconomyRuntimeTests: XCTestCase {
+    var uid: String? = policyUserA
+    var clock = Date(timeIntervalSince1970: 1_795_000_000)
+    var build: Int? = 7
+    let provider = FakePolicyProvider()
+    let markers = InMemoryMarkers()
+    var capability = true
+
+    private func makeRuntime() -> EconomyRuntime {
+        EconomyRuntime(authoritativeCompiled: { [unowned self] in self.capability }, studioCompiled: { true },
+                       currentUserID: { [unowned self] in self.uid }, provider: provider, markers: markers,
+                       now: { [unowned self] in self.clock }, bundleBuild: { [unowned self] in self.build },
+                       observeForeground: false)
+    }
+
+    func testRefreshCachesThePolicyPerUidAndSetsTheStickyMarker() async {
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        XCTAssertEqual(runtime.snapshot?.uid, policyUserA)
+        XCTAssertEqual(runtime.cachedDecision(for: .cosmetic), .open)
+        XCTAssertTrue(markers.hasSeenAuthoritative(uid: policyUserA))
+        XCTAssertFalse(markers.hasSeenAuthoritative(uid: policyUserB), "per uid")
+        XCTAssertTrue(runtime.usesAuthoritativePath)
+    }
+
+    func testLegacyAndActivatingNeverSetTheMarker() async {
+        provider.answers = [makePolicy(mode: .legacy), makePolicy(mode: .activating)]
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        await runtime.refresh()
+        XCTAssertTrue(markers.seen.isEmpty)
+        XCTAssertFalse(runtime.usesAuthoritativePath)
+    }
+
+    func testCapabilityOffNeverSetsTheMarker() async {
+        capability = false
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        XCTAssertTrue(markers.seen.isEmpty)
+        XCTAssertFalse(runtime.usesAuthoritativePath)
+        XCTAssertEqual(runtime.cachedDecision(for: .cosmetic), .closed(.capabilityMissing))
+        let legacy = await runtime.prepare(.legacyShop)
+        XCTAssertEqual(legacy, .open)
+    }
+
+    func testAnyFetchFailureClosesPurchases() async {
+        provider.answers = [makePolicy(), nil]
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        XCTAssertEqual(runtime.cachedDecision(for: .cosmetic), .open)
+        await runtime.refresh()   // network / RPC / decode failure
+        XCTAssertNil(runtime.snapshot)
+        XCTAssertEqual(runtime.cachedDecision(for: .cosmetic), .closed(.policyUnavailable))
+    }
+
+    func testStaleCacheClosesPurchasesUntilRefetched() async {
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        clock = clock.addingTimeInterval(11 * 60)
+        XCTAssertEqual(runtime.cachedDecision(for: .cosmetic), .closed(.policyUnavailable))
+        XCTAssertNil(runtime.currentPolicy)
+        let decision = await runtime.prepare(.cosmetic)
+        XCTAssertEqual(decision, .open, "the purchase re-fetch makes it fresh again")
+    }
+
+    func testPrepareAlwaysRefetchesImmediatelyBeforeThePurchase() async {
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        XCTAssertEqual(provider.calls, 1)
+        provider.answers = [makePolicy(cosmetic: false)]
+        let decision = await runtime.prepare(.cosmetic)
+        XCTAssertEqual(provider.calls, 2, "a fresh cache is not enough")
+        XCTAssertEqual(decision, .closed(.cosmeticPurchasesDisabled))
+    }
+
+    func testRefetchFailureBeforeThePurchaseCloses() async {
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        provider.answers = [nil]
+        let decision = await runtime.prepare(.cosmetic)
+        XCTAssertEqual(decision, .closed(.policyUnavailable))
+    }
+
+    func testAccountSwitchClearsTheCacheAndRefetchesForTheNewUid() async {
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        uid = policyUserB
+        XCTAssertEqual(runtime.cachedDecision(for: .cosmetic), .closed(.policyUnavailable),
+                       "account A's policy never opens purchases for account B")
+        provider.answers = [makePolicy(mode: .legacy)]
+        runtime.accountDidChange()
+        XCTAssertNil(runtime.snapshot)
+        await runtime.refresh()
+        XCTAssertEqual(runtime.snapshot?.uid, policyUserB)
+        XCTAssertFalse(runtime.usesAuthoritativePath, "B never saw the authoritative economy")
+        uid = policyUserA
+        XCTAssertTrue(runtime.usesAuthoritativePath, "A's marker is kept")
+    }
+
+    func testAccountSwitchDuringTheFetchDiscardsTheAnswer() async {
+        let runtime = makeRuntime()
+        provider.onFetch = { [unowned self] in self.uid = policyUserB }
+        let decision = await runtime.prepare(.cosmetic)
+        XCTAssertEqual(decision, .closed(.policyUnavailable))
+        XCTAssertNil(runtime.snapshot, "never stored for the wrong account")
+        XCTAssertFalse(markers.hasSeenAuthoritative(uid: policyUserB))
+    }
+
+    func testStickyMarkerRetiresTheLegacyPathWithoutNetwork() async {
+        markers.markSeenAuthoritative(uid: policyUserA)
+        provider.answers = [makePolicy(mode: .legacy)]
+        let runtime = makeRuntime()
+        XCTAssertTrue(runtime.usesAuthoritativePath, "before any fetch (offline launch)")
+        let legacy = await runtime.prepare(.legacyShop)
+        XCTAssertEqual(legacy, .closed(.legacyEconomyRetired))
+        XCTAssertEqual(provider.calls, 0)
+        await runtime.refresh()
+        XCTAssertTrue(runtime.usesAuthoritativePath, "economy rolled back to legacy: still never legacy")
+        let cosmetic = await runtime.prepare(.cosmetic)
+        XCTAssertEqual(cosmetic, .closed(.economyNotActive))
+    }
+
+    func testUpdateRequirementFollowsThePolicy() async {
+        provider.answers = [makePolicy(minBuild: 9, label: "1.2.1")]
+        let runtime = makeRuntime()
+        await runtime.refresh()
+        XCTAssertEqual(runtime.updateRequirement, .updateRequired(versionLabel: "1.2.1"))
+    }
+
+    func testConcurrentRefreshesShareOneRequest() async {
+        let runtime = makeRuntime()
+        async let a = runtime.refresh()
+        async let b = runtime.refresh()
+        _ = await (a, b)
+        XCTAssertEqual(provider.calls, 1)
+    }
+}
+
+/// LedgerEconomyService driven by a real EconomyRuntime (fake policy + marker).
+@MainActor
+final class StickyAuthoritativeServiceTests: XCTestCase {
+    var uid: String? = policyUserA
+    let provider = FakePolicyProvider()
+    let markers = InMemoryMarkers()
+    let remote = FakeEconomyRemote()
+    var profile = PlayerProfile()
+    var legacyPersists = 0
+    var directory: URL!
+    var runtime: EconomyRuntime!
+    var service: LedgerEconomyService!
+
+    override func setUp() async throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("sticky-\(UUID().uuidString)")
+        profile.coins = 1_000
+        remote.state.confirmedBalance = 1_000
+        runtime = EconomyRuntime(authoritativeCompiled: { true }, studioCompiled: { true },
+                                 currentUserID: { [unowned self] in self.uid }, provider: provider, markers: markers,
+                                 observeForeground: false)
+        let runtime = self.runtime!
+        service = LedgerEconomyService(
+            authoritative: { runtime.usesAuthoritativePath },
+            currentUserID: { [unowned self] in self.uid },
+            remote: remote, outboxDirectory: directory,
+            loadProfile: { [unowned self] in self.profile },
+            saveProfile: { [unowned self] in self.profile = $0 },
+            persistLegacy: { [unowned self] in self.profile = $0; self.legacyPersists += 1 },
+            defaults: UserDefaults(suiteName: "sticky-\(UUID().uuidString)")!,
+            rewardedPollDelays: [],
+            commerceGate: { await runtime.prepare($0) },
+            onCommerceClosed: { runtime.invalidate() },
+            observeForeground: false)
+    }
+
+    override func tearDown() async throws {
+        service.cancelPendingWork()
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func assertNoLegacyOperation(file: StaticString = #filePath, line: UInt = #line) async {
+        XCTAssertTrue(service.isAuthoritative, file: file, line: line)
+        var p = profile
+        service.recordGrant(.legacy(.gameplay), legacyCoins: 50, countsTowardTotalEarned: true, profile: &p)
+        profile = p
+        XCTAssertEqual(profile.coins, 1_000, "no local grant", file: file, line: line)
+        XCTAssertEqual(service.currentOutbox()?.events.count ?? 0, 0,
+                       "legacy-sourced grant has no outbox source (unchanged contract)", file: file, line: line)
+        service.applyPurchasedCoins(500)
+        service.applyPurchasedCoins(-500)
+        XCTAssertEqual(profile.coins, 1_000, "no local IAP credit or refund debit", file: file, line: line)
+        let theme = ShopItem.allItems.first { !$0.isFree && !$0.isPremium && $0.category == .themes }!
+        let bought = await service.purchaseItem(theme)
+        XCTAssertFalse(bought, file: file, line: line)
+        XCTAssertFalse(profile.ownedItems.contains(theme.id), file: file, line: line)
+        let cosmetic = await service.purchaseCosmetic(.item("quack_attack.tapButton"))
+        XCTAssertTrue(cosmetic.isUnavailable, "\(cosmetic)", file: file, line: line)
+        XCTAssertEqual(legacyPersists, 0, "nothing ran on the legacy path", file: file, line: line)
+        XCTAssertTrue(remote.purchases.isEmpty && remote.bundlePurchases.isEmpty, file: file, line: line)
+    }
+
+    func testMarkerPlusEconomyDisabledNeverRunsALegacyOperation() async {
+        markers.markSeenAuthoritative(uid: policyUserA)
+        provider.answers = [makePolicy(mode: .legacy)]   // server rolled back / economy_disabled
+        await runtime.refresh()
+        await assertNoLegacyOperation()
+    }
+
+    func testMarkerPlusNetworkFailureNeverRunsALegacyOperation() async {
+        markers.markSeenAuthoritative(uid: policyUserA)
+        provider.answers = [nil]
+        await runtime.refresh()
+        await assertNoLegacyOperation()
+    }
+
+    func testFirstAuthoritativePolicySwitchesTheAccountForGood() async {
+        XCTAssertFalse(service.isAuthoritative)
+        await runtime.refresh()                         // authoritative
+        provider.answers = [nil]
+        await runtime.refresh()                         // then offline
+        await assertNoLegacyOperation()
+    }
+
+    func testEarningsStayInTheOutboxWhileTheEconomyIsDisabled() async {
+        markers.markSeenAuthoritative(uid: policyUserA)
+        remote.submitResponses = [.failure(.server("economy_disabled"))]
+        var p = profile
+        let facts = GameplayFacts(mode: .classic, score: 900, maxCombo: 5, perfects: 10, taps: 30, durationMs: 30_000,
+                                  playedAt: Date(), sessionID: "s1")
+        service.recordGrant(.gameplay(facts), legacyCoins: 40, countsTowardTotalEarned: true, profile: &p)
+        profile = p
+        XCTAssertEqual(profile.coins, 1_000)
+        await service.flush(reason: .manual)
+        XCTAssertEqual(service.currentOutbox()?.events.count, 1, "kept for later, never self-granted")
+        XCTAssertTrue(service.status.serverEconomyDisabled)
+    }
+
+    func testLegacyServerWithoutMarkerKeepsThePre120LegacyShop() async {
+        provider.answers = [makePolicy(mode: .legacy)]
+        await runtime.refresh()
+        XCTAssertFalse(service.isAuthoritative)
+        let theme = ShopItem.allItems.first { !$0.isFree && !$0.isPremium && $0.category == .themes && $0.price <= 1_000 }!
+        let bought = await service.purchaseItem(theme)
+        XCTAssertTrue(bought, "legacy economy, legacy shop item: unchanged")
+        XCTAssertEqual(legacyPersists, 1)
+        XCTAssertEqual(provider.calls, 2, "re-fetched immediately before the coin purchase")
+    }
+
+    func testLegacyShopIsRefusedWhenThePrePurchaseFetchFails() async {
+        provider.answers = [makePolicy(mode: .legacy), nil]
+        await runtime.refresh()
+        let theme = ShopItem.allItems.first { !$0.isFree && !$0.isPremium && $0.category == .themes && $0.price <= 1_000 }!
+        let bought = await service.purchaseItem(theme)
+        XCTAssertFalse(bought)
+        XCTAssertEqual(profile.coins, 1_000)
+    }
+
+    func testLegacyShopRefusedWhenThePrePurchaseFetchRevealsAuthoritative() async {
+        provider.answers = [makePolicy(mode: .legacy), makePolicy(mode: .authoritative)]
+        await runtime.refresh()
+        let theme = ShopItem.allItems.first { !$0.isFree && !$0.isPremium && $0.category == .themes && $0.price <= 1_000 }!
+        let bought = await service.purchaseItem(theme)
+        XCTAssertFalse(bought, "the fetch set the marker: no local purchase")
+        XCTAssertEqual(legacyPersists, 0)
+        XCTAssertTrue(markers.hasSeenAuthoritative(uid: policyUserA))
+    }
+}
+
+/// Contract §3 codes → result → accessible copy; account switch mid-purchase.
+@MainActor
+final class CosmeticServerPurchaseErrorTests: XCTestCase {
+    private let duck = "quack_attack.tapButton"
+
+    func testEveryServerCodeMapsToAClearState() async {
+        let cases: [(String, CosmeticPurchaseResult)] = [
+            ("economy_disabled", .unavailable(.economyNotActive)),
+            ("economy_transition", .unavailable(.economyTransition)),
+            ("economy_contained", .unavailable(.economyContained)),
+            ("cosmetic_purchases_disabled", .unavailable(.cosmeticPurchasesDisabled)),
+            ("account_under_review", .unavailable(.accountUnderReview)),
+            ("legacy_review_required", .unavailable(.accountUnderReview)),
+            ("item_unavailable", .failed("item_unavailable")),
+            ("insufficient_coins", .insufficientCoins(needed: nil)),
+            ("insufficient_funds", .insufficientCoins(needed: nil)),
+            ("rate_limited", .failed("rate_limited")),
+            ("invalid_payload", .failed("invalid_payload")),
+            ("already_owned", .alreadyOwned),
+        ]
+        for (code, expected) in cases {
+            let h = EconomyHarness(authoritative: true)
+            h.profile.coins = 900
+            h.remote.purchaseResponse = .failure(.server(code))
+            let result = await h.service.purchaseCosmetic(.item(duck))
+            XCTAssertEqual(result, expected, code)
+            let message = result.failureMessage ?? ""
+            XCTAssertFalse(message.isEmpty, code)
+            XCTAssertFalse(message.lowercased().contains("coming soon"), code)
+            XCTAssertEqual(h.profile.coins, 900, "\(code): the balance never moves on a refusal")
+            XCTAssertEqual(h.profile.ownedItems.contains(duck), code == "already_owned", code)
+            let closes = CommerceClosedReason(serverCode: code) != nil
+            XCTAssertEqual(h.commerceClosedCalls, closes ? 1 : 0, "\(code): cached policy dropped")
+            XCTAssertEqual(h.service.status.serverEconomyDisabled, code == "economy_disabled", code)
+            h.cleanUp()
+        }
+    }
+
+    func testNetworkFailureChargesNothing() async {
+        let h = EconomyHarness(authoritative: true)
+        defer { h.cleanUp() }
+        h.remote.bundleResponse = .failure(.network)
+        let result = await h.service.purchaseCosmetic(.bundle("bundle.quack_attack"))
+        XCTAssertEqual(result, .failed("network"))
+        XCTAssertTrue(result.failureMessage!.contains("Nothing was charged"))
+        XCTAssertTrue(h.profile.ownedItems.isEmpty)
+    }
+
+    func testUnexpectedStatusIsNotTreatedAsSuccess() async {
+        let h = EconomyHarness(authoritative: true)
+        defer { h.cleanUp() }
+        h.remote.purchaseResponse = .success(.init(status: "weird", balance: 0, itemID: duck))
+        let result = await h.service.purchaseCosmetic(.item(duck))
+        XCTAssertEqual(result, .failed("weird"))
+        XCTAssertTrue(h.profile.ownedItems.isEmpty)
+    }
+
+    func testClosedGateSendsNothing() async {
+        let h = EconomyHarness(authoritative: true)
+        defer { h.cleanUp() }
+        h.commerceGate = .closed(.policyUnavailable)
+        let result = await h.service.purchaseCosmetic(.item(duck))
+        XCTAssertEqual(result, .unavailable(.policyUnavailable))
+        XCTAssertEqual(h.remote.totalCalls, 0)
+        XCTAssertEqual(h.gateChecks, [.cosmetic])
+    }
+
+    func testNoAccountSendsNothing() async {
+        let h = EconomyHarness(authoritative: true, userID: nil)
+        defer { h.cleanUp() }
+        let result = await h.service.purchaseCosmetic(.item(duck))
+        XCTAssertEqual(result, .unavailable(.noAccount))
+        XCTAssertTrue(h.gateChecks.isEmpty)
+    }
+
+    func testAccountSwitchMidPurchaseAppliesNothingLocally() async {
+        let h = EconomyHarness(authoritative: true)
+        defer { h.cleanUp() }
+        h.profile.coins = 900
+        h.remote.purchaseResponse = .success(.init(status: "applied", balance: 600, itemID: duck))
+        h.remote.onPurchase = { h.userID = policyUserB }
+        let result = await h.service.purchaseCosmetic(.item(duck))
+        XCTAssertEqual(result, .failed("account_changed"))
+        XCTAssertEqual(h.profile.coins, 900, "account A's result is never written to account B")
+        XCTAssertFalse(h.profile.ownedItems.contains(duck))
+        XCTAssertNil(h.service.status.confirmedBalance)
+    }
+
+    func testAccountSwitchDuringThePolicyCheckSendsNothing() async {
+        let h = EconomyHarness(authoritative: true)
+        defer { h.cleanUp() }
+        let service = LedgerEconomyService(
+            authoritative: { true }, currentUserID: { h.userID }, remote: h.remote,
+            outboxDirectory: h.directory, loadProfile: { h.profile }, saveProfile: { h.profile = $0 },
+            persistLegacy: { h.profile = $0 }, defaults: h.defaults, rewardedPollDelays: [],
+            commerceGate: { _ in h.userID = policyUserB; return .open },
+            onCommerceClosed: {}, observeForeground: false)
+        let result = await service.purchaseCosmetic(.item(duck))
+        XCTAssertEqual(result, .failed("account_changed"))
+        XCTAssertEqual(h.remote.totalCalls, 0)
+    }
+
+    func testBundleTargetsNeverGrantForeignIds() {
+        let target = CosmeticPurchaseTarget.bundle("bundle.quack_attack")
+        XCTAssertEqual(target.allItemIDs.count, 9)
+        XCTAssertEqual(target.grantedItemIDs(serverItemIDs: ["quack_attack.haptics", "theme_fire"]),
+                       ["quack_attack.haptics"])
+        XCTAssertEqual(CosmeticPurchaseTarget.bundle("bundle.forged").allItemIDs, [])
+        XCTAssertEqual(CosmeticPurchaseTarget.item("theme_fire").allItemIDs, [], "only Studio catalog ids")
+    }
+}
+
+/// C2: verify-purchase 503 fulfillment_held ⇒ no credit, no finish().
+@MainActor
+final class FulfillmentHoldTests: XCTestCase {
+
+    private struct FixedVerifier: PurchaseVerifying {
+        let answer: PurchaseVerification
+        func verify(jws: String) async -> PurchaseVerification { answer }
+    }
+
+    private struct NoSales: SalesStatusProviding {
+        func fetchSalesStatus() async -> ServerSalesStatus? { nil }
+    }
+
+    private var savedProfile: PlayerProfile?
+    private var savedUID: String?
+
+    override func setUp() async throws {
+        savedProfile = PlayerProfile.load()
+        var p = PlayerProfile()
+        p.coins = 100
+        p.save()
+        savedUID = OfflineBackend.shared.uid
+        OfflineBackend.shared.uid = policyUserA
+    }
+
+    override func tearDown() async throws {
+        OfflineBackend.shared.uid = savedUID
+        if let savedProfile { savedProfile.save() } else { PlayerProfile.clearSaved() }
+    }
+
+    func testHeldReplyMapsToRetryNotRejection() {
+        let hold = Data(#"{"status":"fulfillment_held","retryable":true}"#.utf8)
+        XCTAssertEqual(SupabaseService.purchaseVerification(httpStatus: 503, body: hold), .unavailable)
+        XCTAssertEqual(SupabaseService.purchaseVerification(httpStatus: 503, body: Data()), .unavailable)
+        XCTAssertEqual(SupabaseService.purchaseVerification(status: "fulfillment_held", reason: nil), .unavailable,
+                       "even on a 2xx, a hold must never finish the transaction")
+        XCTAssertEqual(SupabaseService.purchaseVerification(status: "received_pending_fulfillment", reason: nil),
+                       .unavailable)
+        XCTAssertEqual(SupabaseService.purchaseVerification(
+            httpStatus: 400, body: Data(#"{"error":"invalid_signature"}"#.utf8)), .rejected("invalid_signature"))
+        XCTAssertEqual(SupabaseService.purchaseVerification(
+            httpStatus: 409, body: Data(#"{"error":"account_mismatch"}"#.utf8)), .unavailable)
+    }
+
+    func testHeldConsumableIsNeitherCreditedNorFinished() async {
+        let defaults = UserDefaults(suiteName: "hold-\(UUID().uuidString)")!
+        let pm = PurchaseManager(defaults: defaults, verifier: FixedVerifier(answer: .unavailable),
+                                 salesStatusProvider: NoSales())
+        pm.automaticRetryEnabled = false
+        let event = PurchaseEvent(transactionID: 77, productID: CoinPackID.small.rawValue, isRevoked: false,
+                                  appAccountToken: UUID(uuidString: policyUserA))
+        let outcome = await pm.deliver(event, jws: "jws")
+        XCTAssertEqual(outcome, .deferred, ".deferred = keep unfinished (finish() only on delivered/rejected)")
+        XCTAssertEqual(EconomyManager.shared.currentProfile().coins, 100)
+        XCTAssertFalse(pm.ledgerSnapshot.hasProcessed(77), "retried later, credited exactly once then")
+
+        pm.verifier = FixedVerifier(answer: .verified)
+        let lifted = await pm.deliver(event, jws: "jws")
+        XCTAssertEqual(lifted, .delivered([.creditCoins(500)]))
+        let again = await pm.deliver(event, jws: "jws")
+        XCTAssertEqual(again, .delivered([]), "exactly once")
+    }
+
+    func testRefundsAreNeverBlockedByAHold() async {
+        let defaults = UserDefaults(suiteName: "hold-\(UUID().uuidString)")!
+        let pm = PurchaseManager(defaults: defaults, verifier: FixedVerifier(answer: .verified),
+                                 salesStatusProvider: NoSales())
+        pm.automaticRetryEnabled = false
+        let buy = PurchaseEvent(transactionID: 78, productID: SpecialProductID.removeAds.rawValue, isRevoked: false)
+        _ = await pm.deliver(buy, jws: "jws")
+        pm.verifier = FixedVerifier(answer: .unavailable)   // hold on
+        let refund = PurchaseEvent(transactionID: 78, productID: SpecialProductID.removeAds.rawValue, isRevoked: true)
+        let outcome = await pm.deliver(refund, jws: "jws")
+        XCTAssertEqual(outcome, .delivered([.revokeNoAds]))
+    }
+}
+
+/// LOADOUT_SYNC_CONTRACT wiring: pending slots, merge, revocation, accounts.
+@MainActor
+final class CosmeticLoadoutSyncWiringTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private var profile = PlayerProfile()
+    private var persisted: [PlayerProfile] = []
+    private let duck = "quack_attack.tapButton"
+    private let duckSound = "quack_attack.tapSound"
+    private let boomButton = "boom_mode.tapButton"
+
+    override func setUp() async throws {
+        defaults = UserDefaults(suiteName: "loadout-sync-\(UUID().uuidString)")
+        profile = PlayerProfile()
+        profile.uid = policyUserA
+        profile.ownedItems = [duck, duckSound, boomButton]
+        persisted = []
+    }
+
+    private func makeStore() -> CosmeticLoadoutStore {
+        CosmeticLoadoutStore(defaults: defaults, loadProfile: { [unowned self] in self.profile },
+                             isEnabled: { true }, persistProfile: { [unowned self] in self.persisted.append($0) })
+    }
+
+    private func item(_ id: String) -> CosmeticItem { CosmeticCatalog.item(id: id)! }
+
+    func testLocalEquipIsPendingAndCarriedByTheProfile() {
+        let store = makeStore()
+        XCTAssertTrue(store.equip(item(duck)))
+        XCTAssertEqual(store.pendingSlots, [.tapButton])
+        XCTAssertEqual(persisted.last?.equippedCosmetics, ["tapButton": duck], "local save + cloud sync of the field")
+    }
+
+    func testSuccessfulSaveAcknowledgesOnlyWhatItCarried() {
+        let store = makeStore()
+        store.equip(item(duck))
+        let sent = persisted.last?.equippedCosmetics
+        store.equip(item(duckSound))                      // changed after that save started
+        store.acknowledgeSavedLoadout(sent, forUID: policyUserA)
+        XCTAssertEqual(store.pendingSlots, [.tapSound])
+        store.acknowledgeSavedLoadout(persisted.last?.equippedCosmetics, forUID: policyUserA)
+        XCTAssertTrue(store.pendingSlots.isEmpty)
+    }
+
+    func testServerWinsExceptUnacknowledgedLocalEdits() {
+        let store = makeStore()
+        store.equip(item(duckSound))                      // pending, offline
+        store.acknowledgeSavedLoadout(nil, forUID: policyUserA)
+        store.applyServerLoadout(["tapButton": boomButton, "tapSound": "boom_mode.tapSound"], profile: profile)
+        XCTAssertEqual(store.loadout.itemID(for: .tapButton), boomButton, "server wins")
+        XCTAssertEqual(store.loadout.itemID(for: .tapSound), duckSound, "pending local edit wins")
+        XCTAssertEqual(store.pendingSlots, [.tapSound])
+    }
+
+    func testServerWithoutTheKeyKeepsTheLocalLoadoutAndUploadsIt() {
+        defaults.set(try! JSONEncoder().encode(CosmeticLoadout(selections: [.tapButton: duck])),
+                     forKey: CosmeticLoadoutStore.storageKey(forUID: policyUserA))
+        let store = makeStore()
+        store.applyServerLoadout(nil, profile: profile)
+        XCTAssertEqual(store.loadout.itemID(for: .tapButton), duck)
+        XCTAssertEqual(store.pendingSlots, [.tapButton])
+    }
+
+    func testRevokedOrStrippedItemsFallBackToClassic() {
+        let store = makeStore()
+        store.equip(item(duck))
+        store.equip(item(duckSound))
+        // The server stripped the button (no ledger backing) and the sound was revoked.
+        let serverOwned = [boomButton]
+        profile.ownedItems = EconomyManager.reconcileStudioOwnership(local: profile.ownedItems, server: serverOwned)
+        XCTAssertEqual(profile.ownedItems, [boomButton])
+        store.applyServerLoadout(["tapButton": duck], profile: profile)
+        XCTAssertEqual(store.loadout.itemID(for: .tapButton), CosmeticCatalog.defaultItemID(for: .tapButton))
+        XCTAssertEqual(store.loadout.itemID(for: .tapSound), CosmeticCatalog.defaultItemID(for: .tapSound))
+        XCTAssertTrue(store.pendingSlots.isEmpty, "a dropped selection no longer needs uploading")
+        XCTAssertEqual(store.resolved.item(for: .tapButton).id, CosmeticCatalog.defaultItemID(for: .tapButton))
+    }
+
+    func testUnknownOrForeignServerIdsResolveToClassic() {
+        let store = makeStore()
+        store.applyServerLoadout(["tapButton": "future_pack.tapButton", "lifeIcon": duck, "newSlot": duck],
+                                 profile: profile)
+        XCTAssertTrue(store.loadout.selections.isEmpty)
+        XCTAssertEqual(store.resolved, ResolvedCosmetics.resolve(.default, isOwned: { _ in true }))
+    }
+
+    func testOtherAccountsLoadoutIsNeverApplied() {
+        let store = makeStore()
+        store.equip(item(duck))
+        var other = profile
+        other.uid = policyUserB
+        store.applyServerLoadout(["tapButton": boomButton], profile: other)
+        XCTAssertEqual(store.loadout.itemID(for: .tapButton), duck)
+        store.acknowledgeSavedLoadout(["tapButton": duck], forUID: policyUserB)
+        XCTAssertEqual(store.pendingSlots, [.tapButton], "B's save never acknowledges A's edit")
+    }
+
+    func testAccountSwitchLoadsThatAccountsLoadoutAndPendingSet() {
+        let store = makeStore()
+        store.equip(item(duck))
+        profile.uid = policyUserB
+        profile.ownedItems = []
+        store.refresh()
+        XCTAssertTrue(store.loadout.selections.isEmpty)
+        XCTAssertTrue(store.pendingSlots.isEmpty)
+        profile.uid = policyUserA
+        profile.ownedItems = [duck]
+        store.refresh()
+        XCTAssertEqual(store.loadout.itemID(for: .tapButton), duck)
+        XCTAssertEqual(store.pendingSlots, [.tapButton])
+    }
+
+    func testCodecRoundTripAndAbsentKeySemantics() {
+        XCTAssertNil(BackendCodec.decodeProfile([:])?.equippedCosmetics, "missing key = no server value")
+        XCTAssertNil(BackendCodec.decodeProfile(["equipped_cosmetics": NSNull()])?.equippedCosmetics)
+        XCTAssertEqual(BackendCodec.decodeProfile(["equipped_cosmetics": [String: Any]()])?.equippedCosmetics, [:])
+        let decoded = BackendCodec.decodeProfile(["equipped_cosmetics": [
+            "tapButton": duck, "tapSound": 3, "unknown": duck, "lifeIcon": boomButton,
+            "haptics": "default.haptics",
+        ]])
+        XCTAssertEqual(decoded?.equippedCosmetics, ["tapButton": duck])
+        var p = PlayerProfile()
+        XCTAssertNil(BackendCodec.encodeProfile(p)["equipped_cosmetics"], "absent = keep the stored server value")
+        p.equippedCosmetics = ["tapButton": duck, "lifeIcon": duck]
+        XCTAssertEqual(BackendCodec.encodeProfile(p)["equipped_cosmetics"] as? [String: String], ["tapButton": duck])
+    }
+
+    func testOldLocalProfilesStillDecode() throws {
+        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PlayerProfile())) as! [String: Any]
+        old.removeValue(forKey: "equippedCosmetics")
+        let data = try JSONSerialization.data(withJSONObject: old)
+        let decoded = try JSONDecoder().decode(PlayerProfile.self, from: data)
+        XCTAssertNil(decoded.equippedCosmetics)
+    }
+
+    func testStudioIdsAreServerOwnedInEveryMergeMode() {
+        let local = ["theme_fire", duck, "bundle.quack_attack", "default.tapButton"]
+        let cloud = ["theme_neon", boomButton]
+        XCTAssertEqual(AuthViewModel.mergedOwnedItems(local: local, cloud: cloud, authoritative: false),
+                       ["theme_fire", "default.tapButton", "theme_neon", boomButton])
+        XCTAssertFalse(AuthViewModel.mergedOwnedItems(local: local, cloud: cloud, authoritative: true).contains(duck))
+        XCTAssertEqual(EconomyManager.reconcileStudioOwnership(local: local, server: cloud),
+                       ["theme_fire", "default.tapButton", boomButton])
+        XCTAssertTrue(EconomyManager.isProtectedStudioID("bundle.boom_mode"))
+        XCTAssertFalse(EconomyManager.isProtectedStudioID(CosmeticCatalog.defaultItemID(for: .haptics)))
+        XCTAssertFalse(EconomyManager.isProtectedStudioID("theme_fire"))
+    }
+}
+
+/// QA-24 / QA-25 geometry.
+final class CosmeticEffectPlacementTests: XCTestCase {
+
+    func testLifeLostBurstStaysInsideTheSafeAreaOnIPad() {
+        let size = CGSize(width: 1032, height: 1376)          // iPad Pro 13" portrait
+        let lives = CGPoint(x: 990, y: 30)                    // top-right HUD under the clock
+        let p = CosmeticEffectBounds.clampedOrigin(lives, in: size, safeTop: 24, safeLeading: 0,
+                                                   safeBottom: 20, safeTrailing: 0)
+        let r = CosmeticEffectBounds.radius(for: size)
+        XCTAssertEqual(r, CosmeticEffectBounds.maxRadius)
+        XCTAssertLessThanOrEqual(p.x + r, size.width, "not cut by the right edge")
+        XCTAssertGreaterThanOrEqual(p.y - r, 24, "never over the status bar / clock")
+        XCTAssertEqual(p.x, size.width - r, accuracy: 0.001, "moved only as far as needed")
+    }
+
+    func testOriginAlreadyInsideIsUnchangedAndTinyLayersCentre() {
+        let size = CGSize(width: 402, height: 874)
+        let inside = CGPoint(x: 200, y: 400)
+        XCTAssertEqual(CosmeticEffectBounds.clampedOrigin(inside, in: size, safeTop: 62, safeLeading: 0,
+                                                          safeBottom: 34, safeTrailing: 0), inside)
+        let tiny = CGSize(width: 400, height: 60)
+        let p = CosmeticEffectBounds.clampedOrigin(CGPoint(x: 10, y: 5), in: tiny, safeTop: 0, safeLeading: 0,
+                                                   safeBottom: 0, safeTrailing: 0)
+        XCTAssertEqual(p.y, 30, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testPreviewAccuracyBurstsStayInTheButtonBand() {
+        for event in [CosmeticEvent.tap, .good, .great, .perfect, .miss] {
+            XCTAssertFalse(CosmeticPreviewStudioView.playsOnStage(event), "\(event) plays over the button band")
+        }
+        XCTAssertTrue(CosmeticPreviewStudioView.playsOnStage(.lifeLost))
+        XCTAssertTrue(CosmeticPreviewStudioView.playsOnStage(.gameOver))
+        XCTAssertLessThan(CosmeticPreviewStudioView.accuracyEffectHeadroom, 14,
+                          "ends below the zone bar (stage spacing 14 pt)")
+    }
+}
+
+@MainActor
+final class AuthoritativeMarkerStoreTests: XCTestCase {
+    func testMarkerIsStickyPerUidAcrossInstances() {
+        let service = "com.perfecttap.tests.marker.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: service)!
+        let store = KeychainAuthoritativeMarkerStore(service: service, defaults: defaults)
+        XCTAssertFalse(store.hasSeenAuthoritative(uid: policyUserA))
+        store.markSeenAuthoritative(uid: policyUserA.uppercased())
+        XCTAssertTrue(store.hasSeenAuthoritative(uid: policyUserA))
+        XCTAssertFalse(store.hasSeenAuthoritative(uid: policyUserB))
+        XCTAssertFalse(store.hasSeenAuthoritative(uid: ""))
+        let relaunched = KeychainAuthoritativeMarkerStore(service: service, defaults: defaults)
+        XCTAssertTrue(relaunched.hasSeenAuthoritative(uid: policyUserA), "survives a relaunch")
+        // Clean up the Keychain item when the host can write one.
+        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
     }
 }

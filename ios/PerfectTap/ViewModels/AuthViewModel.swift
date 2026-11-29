@@ -70,7 +70,7 @@ final class AuthViewModel: ObservableObject {
         currentUID = uid
         await Backend.shared.saveProfile(profile)
         await reconcileOwnedEntitlements()
-        EconomyManager.shared.service.accountDidChange()
+        EconomyManager.shared.accountDidChange()
     }
 
     // MARK: - Identity bootstrap (Anonymous Auth)
@@ -96,7 +96,7 @@ final class AuthViewModel: ObservableObject {
                     currentUID = firebaseUID ?? profile.uid
                 }
                 authState = profile.username.isEmpty ? .needsUsername : .authenticated
-                EconomyManager.shared.service.accountDidChange()
+                EconomyManager.shared.accountDidChange()
             } else if firebaseUID != nil,
                       let cloudProfile = await Backend.shared.loadProfile(),
                       !cloudProfile.username.isEmpty {
@@ -113,6 +113,7 @@ final class AuthViewModel: ObservableObject {
                 authState = .authenticated
                 // The cloud copy replaced local entitlements: re-apply StoreKit.
                 await reconcileOwnedEntitlements()
+                EconomyManager.shared.accountDidChange()
             } else {
                 // First launch — create guest profile with Firebase UID
                 let uid = firebaseUID ?? getOrCreateDeviceUID()
@@ -122,6 +123,7 @@ final class AuthViewModel: ObservableObject {
                 profile.friendCode = generateFriendCode()
                 profile.save()
                 authState = .needsUsername
+                if firebaseUID != nil { EconomyManager.shared.accountDidChange() }
             }
         }
     }
@@ -296,7 +298,7 @@ final class AuthViewModel: ObservableObject {
                 local.save()
                 currentUID = firebaseUID
                 await Backend.shared.saveProfile(local)
-                EconomyManager.shared.service.accountDidChange()
+                EconomyManager.shared.accountDidChange()
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -313,8 +315,11 @@ final class AuthViewModel: ObservableObject {
             currentUID = uid
             var profile = PlayerProfile.load() ?? PlayerProfile()
             profile.uid = uid
+            // The previous account's synced loadout never travels to the next
+            // account (its own per-account loadout is used instead).
+            profile.equippedCosmetics = nil
             profile.save()
-            EconomyManager.shared.service.accountDidChange()
+            EconomyManager.shared.accountDidChange()
             // Stay authenticated — user still has their username
         }
     }
@@ -568,6 +573,11 @@ final class AuthViewModel: ObservableObject {
             isValid: { isValidBadge($0, owned: owned) }
         )
 
+        // 9b) Cosmetic Studio loadout: always the server copy of the account
+        // being adopted (LOADOUT_SYNC_CONTRACT §3: nothing is pending on an
+        // account switch). Never another account's selection.
+        merged.equippedCosmetics = cloud.equippedCosmetics
+
         // 10) Active challenge
         merged.activeChallenge = cloud.activeChallenge.isEmpty ? local.activeChallenge : cloud.activeChallenge
 
@@ -599,10 +609,12 @@ final class AuthViewModel: ObservableObject {
     /// economy: the server list plus only local items with StoreKit evidence
     /// (premium skins, re-verified from Apple's signed entitlements). Coin-sold
     /// items owned only locally have no server evidence and are not merged in.
+    /// Cosmetic Studio ids are never carried from local data in any mode: the
+    /// server is their only source (ECONOMY_RUNTIME_CONTRACT §7).
     nonisolated static func mergedOwnedItems(local: [String], cloud: [String], authoritative: Bool) -> [String] {
-        let candidates = authoritative
+        let candidates = (authoritative
             ? local.filter { ShopItem.item(id: $0)?.isPremium == true }
-            : local
+            : local).filter { !EconomyManager.isProtectedStudioID($0) }
         var out: [String] = []
         var seen = Set<String>()
         for value in candidates + cloud where seen.insert(value).inserted {

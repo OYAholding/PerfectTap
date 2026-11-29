@@ -3,8 +3,8 @@ import XCTest
 @testable import PerfectTap
 #endif
 
-/// Cosmetic Studio shop: ShopItem bridge, fair bundle pricing, legacy bundle
-/// purchase, authoritative "preview only", Studio flag, legacy categories
+/// Cosmetic Studio shop: ShopItem bridge, fair bundle pricing, server-only
+/// purchases (no legacy Studio purchase), closed-policy state, Studio flag, legacy categories
 /// unchanged, StoreKit ids unchanged, Preview Studio isolation.
 @MainActor
 final class CosmeticShopTests: XCTestCase {
@@ -25,7 +25,7 @@ final class CosmeticShopTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        EconomyManager.shared.service = originalService
+        StudioServerHarness.restore(service: originalService)
         if let savedProfile { savedProfile.save() } else { PlayerProfile.clearSaved() }
     }
 
@@ -96,126 +96,220 @@ final class CosmeticShopTests: XCTestCase {
         }
     }
 
-    // MARK: Legacy bundle purchase
+    // MARK: No legacy Studio purchase (plan V3 §3)
 
-    func testLegacyBundlePurchaseDeductsOnceAndGrantsAll() {
+    /// Without the authoritative economy there is no way to buy a Studio item
+    /// with local coins: single item, bundle, multi-item, legacy direct buy.
+    func testStudioPurchasesNeverUseLegacyCoins() async {
         XCTAssertFalse(economy.service.isAuthoritative)
-        let result = economy.buyCosmeticBundle(quack, expectedPrice: 1_100)
+        XCTAssertFalse(economy.cosmeticPurchasesAvailable)
+        XCTAssertFalse(economy.canPurchaseCosmetic(item(duckButtonID)))
+        XCTAssertFalse(economy.canPurchaseCosmeticBundle(quack))
+        let bundle = await economy.buyCosmeticBundle(quack, expectedPrice: 1_100)
+        XCTAssertTrue(bundle.isUnavailable, "\(bundle)")
+        let single = await economy.buyCosmeticItem(item(duckButtonID), expectedPrice: 300)
+        XCTAssertTrue(single.isUnavailable, "\(single)")
+        let batch = await economy.buyCosmeticItems([item(duckButtonID), item(pawLivesID)])
+        XCTAssertTrue(batch.granted.isEmpty)
+        XCTAssertTrue(batch.stoppedBy?.isUnavailable ?? false)
+        let rollout = await economy.buyItemForCurrentRollout(ShopItem.cosmetic(item(duckButtonID))!)
+        XCTAssertFalse(rollout)
+        XCTAssertFalse(economy.buyItem(ShopItem.cosmetic(item(duckButtonID))!), "legacy direct buy refuses Studio items")
+        let viaService = await economy.service.purchaseItem(ShopItem.cosmetic(item(duckButtonID))!)
+        XCTAssertFalse(viaService, "the service's legacy purchase refuses Studio items")
+        XCTAssertEqual(coins(), 5_000)
+        XCTAssertFalse(profile().ownedItems.contains { CosmeticCatalog.item(id: $0) != nil })
+    }
+
+    /// Even with the authoritative path active, `purchaseItem` (pre-1.2.0 shop)
+    /// never sells a Studio item: only `purchaseCosmetic` does.
+    func testServicePurchaseItemRefusesStudioItemsOnEveryPath() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        let bought = await h.service.purchaseItem(ShopItem.cosmetic(item(duckButtonID))!)
+        XCTAssertFalse(bought)
+        XCTAssertTrue(h.remote.purchases.isEmpty)
+        h.authoritative = false
+        let legacy = await h.service.purchaseItem(ShopItem.cosmetic(item(duckButtonID))!)
+        XCTAssertFalse(legacy)
+        XCTAssertEqual(coins(), 5_000)
+    }
+
+    // MARK: Authoritative Studio purchases (server only)
+
+    func testServerBundlePurchaseAppliesTheServerResult() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        h.remote.bundleResponse = .success(.init(status: "applied", balance: 3_900, itemIDs: quack.itemIDs, charged: 1_100))
+        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 1_100)
         XCTAssertEqual(result, .purchased(granted: quack.itemIDs, charged: 1_100))
-        XCTAssertEqual(coins(), 3_900)
+        XCTAssertEqual(h.remote.bundlePurchases.map(\.bundleID), [quack.id], "one request, bundle id only")
+        XCTAssertEqual(h.gateChecks, [.cosmetic], "policy re-checked immediately before the purchase")
+        XCTAssertEqual(coins(), 3_900, "the balance is the server's")
         for id in quack.itemIDs {
-            XCTAssertTrue(economy.ownsItem(id), id)
-            XCTAssertEqual(profile().ownedItems.filter { $0 == id }.count, 1, "no duplicates for \(id)")
+            XCTAssertEqual(profile().ownedItems.filter { $0 == id }.count, 1, id)
         }
         XCTAssertFalse(profile().ownedItems.contains(quack.id), "a bundle id is never stored as owned")
+        XCTAssertEqual(h.legacyPersists, 0, "no legacy persistence")
     }
 
-    func testLegacyBundlePurchaseIsIdempotent() {
-        _ = economy.buyCosmeticBundle(quack)
-        let afterFirst = coins()
-        XCTAssertEqual(economy.buyCosmeticBundle(quack), .alreadyOwned)
-        XCTAssertEqual(economy.buyCosmeticBundle(quack, expectedPrice: 1_100), .alreadyOwned)
-        XCTAssertEqual(coins(), afterFirst, "a repeated / double-tapped bundle is never charged twice")
-        XCTAssertEqual(profile().ownedItems.count, quack.itemIDs.count)
-    }
-
-    func testBundleNeverChargesAlreadyOwnedItems() {
+    func testServerBundleGrantsOnlyItsOwnCatalogIds() async {
         setOwned([duckButtonID])
-        let result = economy.buyCosmeticBundle(quack)
-        XCTAssertEqual(result, .purchased(granted: quack.itemIDs.filter { $0 != duckButtonID }, charged: 896))
-        XCTAssertEqual(coins(), 5_000 - 896)
-        XCTAssertEqual(profile().ownedItems.filter { $0 == duckButtonID }.count, 1)
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        let missing = quack.itemIDs.filter { $0 != duckButtonID }
+        h.remote.bundleResponse = .success(.init(status: "applied", balance: 4_104,
+                                                 itemIDs: missing + ["theme_fire", "boom_mode.tapButton"], charged: 896))
+        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 896)
+        XCTAssertEqual(result, .purchased(granted: missing, charged: 896))
+        XCTAssertFalse(profile().ownedItems.contains("theme_fire"))
+        XCTAssertFalse(profile().ownedItems.contains("boom_mode.tapButton"))
     }
 
-    func testBundleWithInsufficientCoinsChangesNothing() {
-        setOwned(["theme_fire"], coins: 100)
-        XCTAssertEqual(economy.buyCosmeticBundle(quack), .insufficientCoins(needed: 1_000))
-        XCTAssertEqual(coins(), 100)
-        XCTAssertEqual(profile().ownedItems, ["theme_fire"])
-    }
-
-    func testBundleRefusesAPriceThePlayerDidNotConfirm() {
+    func testBundleRefusesAPriceThePlayerDidNotConfirm() async {
         setOwned([duckButtonID])
-        XCTAssertEqual(economy.buyCosmeticBundle(quack, expectedPrice: 1_100), .priceChanged(current: 896))
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 1_100)
+        XCTAssertEqual(result, .priceChanged(current: 896))
+        XCTAssertTrue(h.remote.bundlePurchases.isEmpty, "nothing is sent")
         XCTAssertEqual(coins(), 5_000)
-        XCTAssertEqual(profile().ownedItems, [duckButtonID])
     }
 
-    // MARK: Single / multi item purchases (legacy)
+    func testOwnedBundleAndItemSendNothing() async {
+        setOwned(quack.itemIDs)
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        let bundle = await economy.buyCosmeticBundle(quack)
+        XCTAssertEqual(bundle, .alreadyOwned)
+        let single = await economy.buyCosmeticItem(item(duckButtonID))
+        XCTAssertEqual(single, .alreadyOwned)
+        XCTAssertEqual(h.remote.totalCalls, 0)
+    }
 
-    func testSingleCosmeticPurchaseUsesLegacyPath() async {
+    func testSingleCosmeticPurchaseGoesToTheServer() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_700, itemID: duckButtonID))
         let shopItem = ShopItem.cosmetic(item(duckButtonID))!
-        XCTAssertEqual(shopItem.category, .cosmetics)
-        XCTAssertEqual(shopItem.price, 300)
         let bought = await economy.buyItemForCurrentRollout(shopItem)
         XCTAssertTrue(bought)
+        XCTAssertEqual(h.remote.purchases.map(\.itemID), [duckButtonID])
         XCTAssertEqual(coins(), 4_700)
         XCTAssertTrue(economy.ownsItem(duckButtonID))
     }
 
-    func testAlreadyOwnedCosmeticIsNotCharged() async {
-        setOwned([duckButtonID])
-        let again = await economy.buyItemForCurrentRollout(ShopItem.cosmetic(item(duckButtonID))!)
-        XCTAssertFalse(again)
-        XCTAssertFalse(economy.buyItem(ShopItem.cosmetic(item(duckButtonID))!))
-        XCTAssertEqual(economy.buyCosmeticItems([item(duckButtonID)]), .alreadyOwned)
+    func testServerAlreadyOwnedGrantsTheItemWithoutCharging() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        h.remote.purchaseResponse = .failure(.server("already_owned"))
+        let result = await economy.buyCosmeticItem(item(duckButtonID))
+        XCTAssertEqual(result, .alreadyOwned)
+        XCTAssertTrue(economy.ownsItem(duckButtonID), "the server says it is owned")
         XCTAssertEqual(coins(), 5_000)
     }
 
-    func testMultiItemUnlockChargesOnlyMissingItemsOnce() {
+    func testMultiItemUnlockBuysOnlyMissingItemsOncePerItem() async {
         setOwned([duckButtonID])
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_000))
         let items = [item(duckButtonID), item(pawLivesID), item("boom_mode.tapSound"), item(pawLivesID)]
         XCTAssertEqual(economy.cosmeticItemsPrice(items, in: profile()), 200 + 250)
-        let result = economy.buyCosmeticItems(items, expectedPrice: 450)
-        XCTAssertEqual(result, .purchased(granted: [pawLivesID, "boom_mode.tapSound"], charged: 450))
-        XCTAssertEqual(coins(), 4_550)
+        let batch = await economy.buyCosmeticItems(items, expectedPrice: 450)
+        XCTAssertEqual(batch.granted, [pawLivesID, "boom_mode.tapSound"])
+        XCTAssertNil(batch.stoppedBy)
+        XCTAssertEqual(h.remote.purchases.map(\.itemID), [pawLivesID, "boom_mode.tapSound"])
         XCTAssertEqual(profile().ownedItems.filter { $0 == pawLivesID }.count, 1)
     }
 
-    func testDefaultsAreFreeAndNeverSold() {
+    func testMultiItemUnlockStopsAtTheFirstRefusal() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        h.remote.purchaseResponse = .failure(.server("insufficient_coins"))
+        let batch = await economy.buyCosmeticItems([item(pawLivesID), item("boom_mode.tapSound")])
+        XCTAssertTrue(batch.granted.isEmpty)
+        XCTAssertEqual(batch.stoppedBy, .insufficientCoins(needed: nil))
+        XCTAssertEqual(h.remote.purchases.count, 1, "stopped after the first refusal")
+    }
+
+    func testDefaultsAreFreeAndNeverSold() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         for item in CosmeticCatalog.items where item.isDefault {
             XCTAssertTrue(ShopItem.item(id: item.id)!.isFree)
             XCTAssertTrue(economy.ownsItem(item.id), "Classic \(item.slot) is always owned")
             XCTAssertFalse(economy.canPurchaseCosmetic(item))
         }
-        XCTAssertEqual(economy.buyCosmeticItems([CosmeticCatalog.defaultItem(for: .tapButton)]), .unavailable)
+        let batch = await economy.buyCosmeticItems([CosmeticCatalog.defaultItem(for: .tapButton)])
+        XCTAssertEqual(batch.stoppedBy, .unavailable(.notForSale))
+        XCTAssertEqual(h.remote.totalCalls, 0)
         XCTAssertEqual(coins(), 5_000)
     }
 
-    // MARK: Authoritative economy ⇒ preview only
+    // MARK: Policy closed ⇒ no purchase offered, neutral copy (guideline 2.5.19)
 
-    func testAuthoritativeModeOffersNoCosmeticPurchase() async {
-        let h = EconomyHarness(authoritative: true)
+    func testClosedPolicyOffersNoCosmeticPurchase() async {
+        let h = StudioServerHarness.install(gate: .closed(.economyNotActive))
         defer { h.cleanUp() }
-        h.profile.coins = 5_000
-        economy.service = h.service
-
         XCTAssertFalse(economy.cosmeticPurchasesAvailable)
         XCTAssertFalse(economy.canPurchaseCosmetic(item(duckButtonID)))
         XCTAssertFalse(economy.canPurchaseCosmeticBundle(quack))
-        XCTAssertEqual(economy.buyCosmeticBundle(quack), .unavailable)
-        XCTAssertEqual(economy.buyCosmeticItems([item(duckButtonID)]), .unavailable)
+        let bundle = await economy.buyCosmeticBundle(quack)
+        XCTAssertEqual(bundle, .unavailable(.economyNotActive))
         let bought = await economy.buyItemForCurrentRollout(ShopItem.cosmetic(item(duckButtonID))!)
         XCTAssertFalse(bought)
-        XCTAssertTrue(h.remote.purchases.isEmpty, "cosmetic ids are never sent to the server catalog")
+        XCTAssertEqual(h.remote.totalCalls, 0, "nothing reaches the server")
         XCTAssertEqual(coins(), 5_000)
-        XCTAssertTrue(profile().ownedItems.isEmpty)
 
         let flow = CosmeticPurchaseFlow()
         XCTAssertFalse(flow.purchasesAvailable)
         flow.requestItem(item(duckButtonID), spendable: 5_000)
         flow.requestBundle(quack, profile: profile(), spendable: 5_000)
         XCTAssertNil(flow.pending, "no purchase confirmation is offered")
-        XCTAssertEqual(flow.message, "Preview only — these cosmetics are coming soon.")
+        XCTAssertEqual(flow.message, CommerceClosedReason.economyNotActive.message)
+        XCTAssertNotNil(flow.closedBannerText)
+    }
+
+    func testOpenPolicyShowsBuyUIAndNoBanner() {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        let flow = CosmeticPurchaseFlow()
+        XCTAssertTrue(flow.purchasesAvailable)
+        XCTAssertNil(flow.closedBannerText)
+        XCTAssertTrue(economy.canPurchaseCosmetic(item(duckButtonID)))
+    }
+
+    /// App Review guideline 2.5.19: no "coming soon" copy in any state.
+    func testNoStudioCopySaysComingSoon() throws {
+        let reasons: [CommerceClosedReason] = [.studioDisabled, .capabilityMissing, .noAccount, .policyUnavailable,
+                                               .economyNotActive, .economyTransition, .economyContained,
+                                               .cosmeticPurchasesDisabled, .accountUnderReview,
+                                               .legacyEconomyRetired, .notForSale]
+        for reason in reasons {
+            XCTAssertFalse(reason.message.lowercased().contains("coming soon"), "\(reason)")
+            XCTAssertFalse(reason.bannerText.lowercased().contains("coming soon"), "\(reason)")
+        }
+        let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Views/Profile/CosmeticStudio")
+        for name in try FileManager.default.contentsOfDirectory(atPath: dir.path) where name.hasSuffix(".swift") {
+            let source = try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
+            let lines = source.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            XCTAssertFalse(lines.contains { $0.contains("\"") && $0.lowercased().contains("coming soon") },
+                           "\(name) shows \"coming soon\"")
+        }
     }
 
     func testPurchaseFlowAsksForConfirmationWithExactPrice() {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         let flow = CosmeticPurchaseFlow()
         setOwned([duckButtonID])
         flow.requestBundle(quack, profile: profile(), spendable: 5_000)
         guard case .bundle(let quote, _)? = flow.pending else { return XCTFail("expected bundle confirmation") }
         XCTAssertEqual(quote.completionPrice, 896)
         XCTAssertEqual(coins(), 5_000, "requesting never charges")
+        XCTAssertEqual(h.remote.totalCalls, 0)
 
         flow.pending = nil
         flow.requestItem(item(pawLivesID), spendable: 10)
@@ -383,6 +477,8 @@ final class CosmeticShopTests: XCTestCase {
 
     func testPreviewEquipOwnedAppliesOnlyOwnedDraftItems() {
         setOwned([duckButtonID])
+        let h = StudioServerHarness.install()   // purchases open (bundle-rate offer below)
+        defer { h.cleanUp() }
         let model = CosmeticPreviewModel(start: .default, playSound: { _, _ in }, stopSound: {})
         model.tryCollection(CosmeticCatalog.collection(id: "quack_attack")!)
         let isOwned: (CosmeticItem) -> Bool = { self.economy.isCosmeticOwned($0, in: self.profile()) }

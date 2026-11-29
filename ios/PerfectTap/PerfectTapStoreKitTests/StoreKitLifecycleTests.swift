@@ -194,6 +194,35 @@ final class StoreKitLifecycleTests: XCTestCase {
         XCTAssertEqual(verifier.calls, callsBefore)
     }
 
+    /// C2 fulfilment hold (ECONOMY_RUNTIME_CONTRACT §4): verify-purchase
+    /// answers HTTP 503 {"status":"fulfillment_held","retryable":true}. The
+    /// real reply mapping is used. Nothing is credited, the transaction stays
+    /// unfinished; after the hold is lifted the retry credits exactly once.
+    func testFulfillmentHoldNeitherCreditsNorFinishesUntilLifted() async throws {
+        guard #available(iOS 17.0, *) else { return }
+        let held = SupabaseService.purchaseVerification(
+            httpStatus: 503, body: Data(#"{"status":"fulfillment_held","retryable":true}"#.utf8))
+        XCTAssertEqual(held, .unavailable)
+        let verifier = SwitchableVerifier(held)
+        let pm = manager(verifier)
+        let id = try await buy(CoinPackID.small.rawValue, token: accountToken)
+
+        for _ in 0..<2 {   // launch + foreground retries while the hold lasts
+            let outcome = await pm.handleForTesting(try await signed(id))
+            XCTAssertEqual(outcome, .deferred)
+        }
+        XCTAssertEqual(coins(), 100, "never credited while held")
+        let unfinished = await isUnfinished(id)
+        XCTAssertTrue(unfinished, "a held transaction is never finished")
+
+        verifier.answer = .verified   // hold lifted: normal success
+        let lifted = await pm.handleForTesting(try await signed(id))
+        XCTAssertEqual(lifted, .delivered([.creditCoins(500)]))
+        XCTAssertEqual(coins(), 600)
+        let finished = await isUnfinished(id)
+        XCTAssertFalse(finished)
+    }
+
     func testConsumableNeverCreditsAnotherAccount() async throws {
         guard #available(iOS 17.0, *) else { return }
         let verifier = SwitchableVerifier(.verified)

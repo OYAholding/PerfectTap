@@ -21,7 +21,7 @@ final class CosmeticQATests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        EconomyManager.shared.service = originalService
+        StudioServerHarness.restore(service: originalService)
         if let savedProfile { savedProfile.save() } else { PlayerProfile.clearSaved() }
         CosmeticLoadoutStore.shared.refresh()
     }
@@ -144,23 +144,35 @@ final class CosmeticQATests: XCTestCase {
     /// Two confirmations of the same single-item request (double tap on the
     /// alert button, two Tasks) charge once.
     func testDoubleConfirmOfSingleItemChargesOnce() async {
-        XCTAssertFalse(economy.service.isAuthoritative)
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_700, itemID: duckButtonID))
         let item = CosmeticCatalog.item(id: duckButtonID)!
         let flow = CosmeticPurchaseFlow()
         let request = CosmeticPurchaseFlow.Request.item(item, price: 300)
         async let a: Void = flow.confirm(request)
         async let b: Void = flow.confirm(request)
         _ = await (a, b)
-        XCTAssertEqual(coins(), 4_700, "charged exactly once")
+        XCTAssertEqual(h.remote.purchases.count, 1, "one server purchase")
+        XCTAssertEqual(coins(), 4_700)
         XCTAssertEqual(economy.currentProfile().ownedItems.filter { $0 == duckButtonID }.count, 1)
     }
 
     /// A caller-built CosmeticItem cannot lower the price or pose as a free default.
-    func testForgedCosmeticItemCannotChangePriceOrBeEquippedUnowned() {
+    func testForgedCosmeticItemCannotChangePriceOrBeEquippedUnowned() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         let forgedCheap = CosmeticItem(id: duckButtonID, slot: .tapButton, collectionID: "quack_attack",
                                        name: "Forged", proposedPrice: 1)
-        XCTAssertEqual(economy.buyCosmeticItems([forgedCheap]), .purchased(granted: [duckButtonID], charged: 300),
-                       "price always comes from the catalog/config, never from the item value")
+        // The confirmed price is the catalog's; the request carries the id only
+        // (the server prices it).
+        let cheap = await economy.buyCosmeticItem(forgedCheap, expectedPrice: 1)
+        XCTAssertEqual(cheap, .priceChanged(current: 300), "a forged price is never accepted as confirmed")
+        XCTAssertTrue(h.remote.purchases.isEmpty)
+        h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_700, itemID: duckButtonID))
+        let batch = await economy.buyCosmeticItems([forgedCheap])
+        XCTAssertEqual(batch.granted, [duckButtonID])
+        XCTAssertEqual(h.remote.purchases.map(\.itemID), [duckButtonID])
 
         economy.updateProfile(syncCloud: false) { $0.ownedItems = []; $0.coins = 5_000 }
         let forgedDefault = CosmeticItem(id: duckButtonID, slot: .tapButton, collectionID: CosmeticCatalog.defaultCollectionID,
@@ -200,25 +212,34 @@ final class CosmeticQATests: XCTestCase {
 
     /// QA-21 (fixed): `buyCosmeticBundle` uses the catalog's copy of the bundle,
     /// so a caller-built value can set neither its price nor its contents.
-    func testForgedBundleCannotSetItsOwnPriceOrContents() {
+    func testForgedBundleCannotSetItsOwnPriceOrContents() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         let quack = CosmeticCatalog.bundle(collectionID: "quack_attack")!
         let canonicalPrice = ShopItem.cosmeticBundlePrice(quack)
         let cheap = CosmeticBundle(id: quack.id, collectionID: quack.collectionID,
                                    itemIDs: quack.itemIDs, proposedPrice: 1)
-        let r1 = economy.buyCosmeticBundle(cheap)
-        XCTAssertTrue(r1 == .unavailable || r1 == .purchased(granted: quack.itemIDs, charged: canonicalPrice),
-                      "a forged proposedPrice must not set the bundle price (got \(r1))")
+        let r0 = await economy.buyCosmeticBundle(cheap, expectedPrice: 1)
+        XCTAssertEqual(r0, .priceChanged(current: canonicalPrice), "a forged proposedPrice is never the confirmed price")
+        h.remote.bundleResponse = .success(.init(status: "applied", balance: 5_000 - canonicalPrice,
+                                                 itemIDs: quack.itemIDs, charged: canonicalPrice))
+        let r1 = await economy.buyCosmeticBundle(cheap)
+        XCTAssertEqual(r1, .purchased(granted: quack.itemIDs, charged: canonicalPrice))
+        XCTAssertEqual(h.remote.bundlePurchases.map(\.bundleID), [quack.id], "only the canonical id is sent")
 
         economy.updateProfile(syncCloud: false) { $0.ownedItems = []; $0.coins = 5_000 }
         let everything = CosmeticCatalog.bundles.flatMap(\.itemIDs)
         let invented = CosmeticBundle(id: "bundle.forged", collectionID: quack.collectionID,
                                       itemIDs: everything, proposedPrice: 1)
-        XCTAssertEqual(economy.buyCosmeticBundle(invented), .unavailable,
+        let invitedResult = await economy.buyCosmeticBundle(invented)
+        XCTAssertEqual(invitedResult, .unavailable(.notForSale),
                        "a bundle id the catalog does not know must be refused")
         let stuffed = CosmeticBundle(id: quack.id, collectionID: quack.collectionID,
                                      itemIDs: everything, proposedPrice: 1)
-        XCTAssertEqual(economy.buyCosmeticBundle(stuffed), .unavailable,
+        let stuffedResult = await economy.buyCosmeticBundle(stuffed)
+        XCTAssertEqual(stuffedResult, .unavailable(.notForSale),
                        "a known bundle id with other contents must be refused")
+        XCTAssertEqual(h.remote.bundlePurchases.count, 1, "the refused values sent nothing")
         XCTAssertEqual(economy.currentProfile().coins, 5_000)
     }
 
@@ -259,30 +280,35 @@ final class CosmeticQATests: XCTestCase {
         XCTAssertEqual(off.resolved, .defaults)
     }
 
-    /// A confirmation prepared on the legacy economy, confirmed after the economy
-    /// switched to authoritative, charges nothing and never reaches the server.
-    func testConfirmationPreparedBeforeAuthoritativeSwitchChargesNothing() async {
+    /// A confirmation prepared while the cached policy was open, confirmed
+    /// after the server closed purchases: the re-fetch before the purchase
+    /// refuses it, nothing reaches the purchase RPCs, nothing is charged.
+    func testConfirmationAfterPolicyClosedSendsNothing() async {
         let duck = CosmeticCatalog.item(id: duckButtonID)!
         let quack = CosmeticCatalog.bundle(collectionID: "quack_attack")!
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
         let flow = CosmeticPurchaseFlow()
         flow.requestItem(duck, spendable: 5_000)
         let itemRequest = flow.pending
-        XCTAssertNotNil(itemRequest, "legacy economy offers the purchase")
+        XCTAssertNotNil(itemRequest, "an open policy offers the purchase")
         let bundleRequest = CosmeticPurchaseFlow.Request.bundle(economy.bundleQuote(quack), name: "Quack Attack")
         let itemsRequest = CosmeticPurchaseFlow.Request.items([duck, CosmeticCatalog.item(id: "quack_attack.haptics")!],
                                                               price: 300 + ShopItem.cosmeticPrice("quack_attack.haptics"))
-
-        let h = EconomyHarness(authoritative: true)
-        defer { h.cleanUp() }
-        h.profile.coins = 5_000
-        economy.service = h.service
+        // The cached (UI) decision is still open; the fresh re-fetch before the
+        // purchase now says contained.
+        economy.cosmeticGateProvider = { .open }
+        h.commerceGate = .closed(.economyContained)
         for request in [itemRequest!, bundleRequest, itemsRequest] {
             await flow.confirm(request)
+            XCTAssertEqual(flow.message, CommerceClosedReason.economyContained.message)
         }
-        XCTAssertTrue(h.remote.purchases.isEmpty, "cosmetic ids never reach the server catalog")
-        XCTAssertEqual(h.profile.coins, 5_000)
-        XCTAssertFalse(h.profile.ownedItems.contains { CosmeticCatalog.item(id: $0) != nil })
-        XCTAssertFalse(economy.buyItem(ShopItem.cosmetic(duck)!), "legacy direct buy refused when authoritative")
+        XCTAssertEqual(h.gateChecks.count, 3, "the policy is re-checked for every confirmation")
+        XCTAssertTrue(h.remote.purchases.isEmpty)
+        XCTAssertTrue(h.remote.bundlePurchases.isEmpty)
+        XCTAssertEqual(coins(), 5_000)
+        XCTAssertFalse(economy.currentProfile().ownedItems.contains { CosmeticCatalog.item(id: $0) != nil })
+        XCTAssertFalse(economy.buyItem(ShopItem.cosmetic(duck)!), "legacy direct buy refused")
     }
 
     // MARK: Audio

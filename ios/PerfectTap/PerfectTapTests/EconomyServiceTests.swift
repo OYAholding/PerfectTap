@@ -9,6 +9,10 @@ import XCTest
 final class FakeEconomyRemote: EconomyRemote {
     var submitted: [EconomyEvent] = []
     var purchases: [(itemID: String, eventKey: UUID)] = []
+    var bundlePurchases: [(bundleID: String, eventKey: UUID)] = []
+    var bundleResponse: Result<EconomyRPCResult, EconomyRemoteFailure> = .success(.init(status: "applied"))
+    /// Runs while a purchase request is "in flight" (account switch tests).
+    var onPurchase: (() -> Void)?
     var stateLoads = 0
     var profileLoads = 0
     /// Responses consumed in order; the last one repeats.
@@ -19,7 +23,7 @@ final class FakeEconomyRemote: EconomyRemote {
     var serverProfile: PlayerProfile? = nil
     var onSubmit: ((EconomyEvent) -> Void)?
 
-    var totalCalls: Int { submitted.count + purchases.count + stateLoads + profileLoads }
+    var totalCalls: Int { submitted.count + purchases.count + bundlePurchases.count + stateLoads + profileLoads }
 
     func submit(_ event: EconomyEvent) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
         submitted.append(event)
@@ -30,7 +34,14 @@ final class FakeEconomyRemote: EconomyRemote {
 
     func purchaseItem(_ itemID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
         purchases.append((itemID, eventKey))
+        onPurchase?()
         return purchaseResponse
+    }
+
+    func purchaseBundle(_ bundleID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
+        bundlePurchases.append((bundleID, eventKey))
+        onPurchase?()
+        return bundleResponse
     }
 
     func loadState() async -> Result<EconomyStateSnapshot, EconomyRemoteFailure> {
@@ -56,11 +67,20 @@ final class EconomyHarness {
     let remote = FakeEconomyRemote()
     let directory: URL
     let defaults: UserDefaults
+    /// Fresh client-policy decision returned before every coin purchase.
+    var commerceGate: CommerceGateDecision = .open
+    var gateChecks: [CommerceKind] = []
+    var commerceClosedCalls = 0
+    /// true: the service reads/writes the real `PlayerProfile` store (what
+    /// `EconomyManager` reads), for tests that go through EconomyManager.
+    let sharedProfile: Bool
     lazy var service: LedgerEconomyService = makeService()
 
-    init(authoritative: Bool, userID: String? = "11111111-1111-1111-1111-111111111111") {
+    init(authoritative: Bool, userID: String? = "11111111-1111-1111-1111-111111111111",
+         sharedProfile: Bool = false) {
         self.authoritative = authoritative
         self.userID = userID
+        self.sharedProfile = sharedProfile
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("economy-tests-\(UUID().uuidString)", isDirectory: true)
         defaults = UserDefaults(suiteName: "economy-tests-\(UUID().uuidString)")!
@@ -72,12 +92,26 @@ final class EconomyHarness {
             currentUserID: { [weak self] in self?.userID },
             remote: remote,
             outboxDirectory: directory,
-            loadProfile: { [weak self] in self?.profile ?? PlayerProfile() },
-            saveProfile: { [weak self] in self?.profile = $0; self?.serverSaves += 1 },
-            persistLegacy: { [weak self] in self?.profile = $0; self?.legacyPersists += 1 },
+            loadProfile: { [weak self] in
+                guard let self else { return PlayerProfile() }
+                return self.sharedProfile ? (PlayerProfile.load() ?? PlayerProfile()) : self.profile
+            },
+            saveProfile: { [weak self] in
+                if self?.sharedProfile == true { $0.save() } else { self?.profile = $0 }
+                self?.serverSaves += 1
+            },
+            persistLegacy: { [weak self] in
+                if self?.sharedProfile == true { $0.save() } else { self?.profile = $0 }
+                self?.legacyPersists += 1
+            },
             defaults: defaults,
             now: { [weak self] in self?.clock ?? Date() },
             rewardedPollDelays: [],
+            commerceGate: { [weak self] kind in
+                self?.gateChecks.append(kind)
+                return self?.commerceGate ?? .closed(.policyUnavailable)
+            },
+            onCommerceClosed: { [weak self] in self?.commerceClosedCalls += 1 },
             observeForeground: false)
     }
 
@@ -975,5 +1009,33 @@ final class EconomyHardeningTests: XCTestCase {
         let refund = PurchaseEvent(transactionID: 903, productID: "com.perfecttap.removeads", isRevoked: true,
                                    signedDate: Date())
         XCTAssertEqual(ledger.process(refund), [.revokeNoAds])
+    }
+}
+
+// MARK: - Cosmetic Studio server-purchase helpers (shared by the cosmetic suites)
+
+@MainActor
+enum StudioServerHarness {
+    /// Authoritative service on the real profile store, policy gate open,
+    /// installed on `EconomyManager.shared`. Callers restore in tearDown with
+    /// `restore(service:)`.
+    static func install(gate: CommerceGateDecision = .open) -> EconomyHarness {
+        let h = EconomyHarness(authoritative: true, sharedProfile: true)
+        h.commerceGate = gate
+        EconomyManager.shared.service = h.service
+        EconomyManager.shared.cosmeticGateProvider = { [weak h] in h?.commerceGate ?? .closed(.policyUnavailable) }
+        return h
+    }
+
+    static func restore(service: EconomyService) {
+        EconomyManager.shared.service = service
+        EconomyManager.shared.cosmeticGateProvider = { EconomyRuntime.shared.cachedDecision(for: .cosmetic) }
+    }
+}
+
+extension CosmeticPurchaseResult {
+    var isUnavailable: Bool {
+        if case .unavailable = self { return true }
+        return false
     }
 }

@@ -213,6 +213,8 @@ struct CosmeticPreviewStudioView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var model: CosmeticPreviewModel
     @StateObject private var flow = CosmeticPurchaseFlow()
+    /// Re-renders the Unlock button when the client policy changes.
+    @ObservedObject private var runtime = EconomyRuntime.shared
     @State private var profile: PlayerProfile = EconomyManager.shared.currentProfile()
     @State private var equipNote: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -317,6 +319,10 @@ struct CosmeticPreviewStudioView: View {
                 .accessibilityHidden(true)
             Button { model.tap() } label: { EmptyView() }
                 .buttonStyle(SkinPressStyle(item: resolved.item(for: .tapButton), colors: fallbackColors))
+                // QA-25: accuracy bursts play over the button band only (a few
+                // points above it, still below the zone bar), so sparks never
+                // reach the GREAT / PERFECT labels in this compact stage.
+                .overlay(accuracyEffectOverlay)
                 .accessibilityLabel("Tap button preview")
                 .accessibilityHint("Plays what a GOOD tap plays in a game: effect, sound and haptic")
         }
@@ -327,9 +333,36 @@ struct CosmeticPreviewStudioView: View {
         .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
+    /// Life lost / game over: the whole stage (lives HUD / centre).
+    private var stageTrigger: CosmeticEffectTrigger? {
+        guard let trigger = model.trigger, Self.playsOnStage(trigger.event) else { return nil }
+        return trigger
+    }
+
+    /// Tap accuracy events: the button band.
+    private var accuracyTrigger: CosmeticEffectTrigger? {
+        guard let trigger = model.trigger, !Self.playsOnStage(trigger.event) else { return nil }
+        return trigger
+    }
+
+    static func playsOnStage(_ event: CosmeticEvent) -> Bool { event == .lifeLost || event == .gameOver }
+
+    /// Clipped to the button plus `accuracyEffectHeadroom` above it (less than
+    /// the 14 pt stage spacing, so it ends below the zone bar).
+    static let accuracyEffectHeadroom: CGFloat = 10
+
+    private var accuracyEffectOverlay: some View {
+        CosmeticEffectLayer(resolved: model.resolved, trigger: accuracyTrigger,
+                            origin: UnitPoint(x: 0.5, y: 0.55))
+            .padding(.top, -Self.accuracyEffectHeadroom)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
     private var effectOverlay: some View {
         ZStack {
-            CosmeticEffectLayer(resolved: model.resolved, trigger: model.trigger,
+            CosmeticEffectLayer(resolved: model.resolved, trigger: stageTrigger,
                                 origin: origin(for: model.trigger?.event))
             if effects.showsParticles {
                 ParticleEffectView(accuracy: model.legacyParticleAccuracy, trigger: model.legacyParticleTrigger,

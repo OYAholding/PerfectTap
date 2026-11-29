@@ -11,7 +11,15 @@ import Combine
 // Storage: UserDefaults `pt_cosmetic_loadout.<uid|anon>` = JSON `CosmeticLoadout`.
 // Keyed by account so signing into another account shows that account's
 // selection, and the selection of a signed-out account never leaks into the
-// next one. (Cross-device sync is a follow-up: contract §6.)
+// next one. This is the cache and the offline copy.
+//
+// Cross-device sync (docs/cosmetics/LOADOUT_SYNC_CONTRACT.md): each local equip
+// writes `PlayerProfile.equippedCosmetics` and adds the changed slots to the
+// account's pending set (`pt_cosmetic_loadout_pending.<uid>`), cleared when a
+// cloud save that carried the value succeeds. When a server profile arrives,
+// the server wins per slot except pending slots; selections the profile does
+// not own (revoked / stripped by the server) drop back to Classic. Nothing
+// here runs during gameplay or makes a network request of its own.
 //
 // Performance: everything here is O(slots) on in-memory data (PlayerProfile is
 // cached; UserDefaults is in-memory after first read). Gameplay reads
@@ -19,9 +27,10 @@ import Combine
 
 @MainActor
 final class CosmeticLoadoutStore: ObservableObject {
-    static let shared = CosmeticLoadoutStore()
+    static let shared = CosmeticLoadoutStore(persistProfile: { EconomyManager.shared.persistProfile($0) })
 
     static let storageKeyPrefix = "pt_cosmetic_loadout."
+    static let pendingKeyPrefix = "pt_cosmetic_loadout_pending."
 
     @Published private(set) var loadout: CosmeticLoadout = .default
     @Published private(set) var resolved: ResolvedCosmetics = .defaults
@@ -32,6 +41,9 @@ final class CosmeticLoadoutStore: ObservableObject {
     private let defaults: UserDefaults
     private let loadProfile: () -> PlayerProfile
     private let isEnabled: () -> Bool
+    /// Local save + cloud sync of the profile carrying `equippedCosmetics`.
+    /// nil (tests) ⇒ the profile is not written; the loadout cache still is.
+    private let persistProfile: ((PlayerProfile) -> Void)?
     /// Ownership snapshot taken at the last refresh/equip.
     private var profile: PlayerProfile
 
@@ -41,10 +53,12 @@ final class CosmeticLoadoutStore: ObservableObject {
     ///   - isEnabled: Cosmetic Studio flag. OFF ⇒ `resolved` is always `.defaults`.
     init(defaults: UserDefaults = .standard,
          loadProfile: @escaping () -> PlayerProfile = { PlayerProfile.load() ?? PlayerProfile() },
-         isEnabled: @escaping () -> Bool = { CosmeticStudioFlag.isEnabled }) {
+         isEnabled: @escaping () -> Bool = { CosmeticStudioFlag.isEnabled },
+         persistProfile: ((PlayerProfile) -> Void)? = nil) {
         self.defaults = defaults
         self.loadProfile = loadProfile
         self.isEnabled = isEnabled
+        self.persistProfile = persistProfile
         let profile = loadProfile()
         self.profile = profile
         self.storageKey = Self.storageKey(forUID: profile.uid)
@@ -55,6 +69,76 @@ final class CosmeticLoadoutStore: ObservableObject {
 
     static func storageKey(forUID uid: String) -> String {
         storageKeyPrefix + (uid.isEmpty ? "anon" : uid)
+    }
+
+    static func pendingKey(forUID uid: String) -> String {
+        pendingKeyPrefix + (uid.isEmpty ? "anon" : uid)
+    }
+
+    private var pendingKey: String {
+        Self.pendingKeyPrefix + String(storageKey.dropFirst(Self.storageKeyPrefix.count))
+    }
+
+    /// Slots equipped on this device that no successful cloud save has carried yet.
+    var pendingSlots: Set<CosmeticSlot> { Self.readPending(defaults: defaults, key: pendingKey) }
+
+    // MARK: Server sync
+
+    /// A server copy of the signed-in profile arrived (sign-in merge, launch /
+    /// account-change refresh). `server.equippedCosmetics` nil = the server has
+    /// no loadout yet: the local one is kept and every local selection becomes
+    /// pending so the next save uploads it. Otherwise: server wins per slot,
+    /// pending local slots win, and every selection `profile` does not own
+    /// drops back to Classic (revoked, or stripped by the server).
+    /// `profile` is the local profile after the server's ownership was applied.
+    func applyServerLoadout(_ serverValue: [String: String]?, profile: PlayerProfile) {
+        reloadProfile()
+        guard Self.storageKey(forUID: profile.uid) == storageKey else { return }   // another account
+        self.profile = profile
+        let local = loadout
+        var pending = pendingSlots
+        let merged: CosmeticLoadout
+        if let serverValue {
+            merged = CosmeticLoadoutSync.merge(server: CosmeticLoadoutSync.decode(serverValue), local: local,
+                                               pendingLocalSlots: pending)
+        } else {
+            merged = local
+            pending.formUnion(CosmeticLoadoutSync.changedSlots(from: .default, to: local))
+        }
+        let owned = Self.droppingUnowned(merged, profile: profile)
+        // A pending slot whose item is no longer owned is now "default"; the
+        // server drops it as well, so it no longer needs uploading.
+        pending.subtract(CosmeticLoadoutSync.changedSlots(from: merged, to: owned))
+        writePending(pending)
+        if owned != loadout {
+            loadout = owned
+            Self.writeLoadout(owned, defaults: defaults, key: storageKey)
+        }
+        publishResolved()
+        syncProfileField(cloud: false)
+    }
+
+    /// A cloud save that carried `sent` succeeded for `uid`: its slots whose
+    /// value is still the local one are no longer pending.
+    func acknowledgeSavedLoadout(_ sent: [String: String]?, forUID uid: String) {
+        guard let sent else { return }
+        let key = Self.pendingKey(forUID: uid)
+        var pending = Self.readPending(defaults: defaults, key: key)
+        guard !pending.isEmpty else { return }
+        let stored = Self.readLoadout(defaults: defaults, key: Self.storageKey(forUID: uid))
+        let acknowledged = CosmeticLoadoutSync.decode(sent)
+        for slot in pending where acknowledged.itemID(for: slot) == stored.itemID(for: slot) {
+            pending.remove(slot)
+        }
+        Self.writePending(pending, defaults: defaults, key: key)
+    }
+
+    /// Selections that are not owned by `profile` removed (Classic for that slot).
+    static func droppingUnowned(_ loadout: CosmeticLoadout, profile: PlayerProfile) -> CosmeticLoadout {
+        CosmeticLoadout(selections: loadout.selections.filter { slot, id in
+            guard let item = CosmeticCatalog.item(id: id), item.slot == slot else { return false }
+            return isOwned(id, profile: profile)
+        })
     }
 
     // MARK: Ownership
@@ -131,10 +215,46 @@ final class CosmeticLoadoutStore: ObservableObject {
 
     private func commit(_ next: CosmeticLoadout) {
         if next != loadout {
+            var pending = pendingSlots
+            pending.formUnion(CosmeticLoadoutSync.changedSlots(from: loadout, to: next))
+            writePending(pending)
             loadout = next
             Self.writeLoadout(next, defaults: defaults, key: storageKey)
+            syncProfileField(cloud: true)
         }
         publishResolved()
+    }
+
+    /// Mirrors the loadout into `PlayerProfile.equippedCosmetics` (local save,
+    /// plus a cloud save after a player equip). Never touches anything else.
+    private func syncProfileField(cloud: Bool) {
+        guard let persistProfile else { return }
+        var current = loadProfile()
+        guard Self.storageKey(forUID: current.uid) == storageKey else { return }
+        let wire = CosmeticLoadoutSync.encode(loadout)
+        guard current.equippedCosmetics != wire || cloud else { return }
+        current.equippedCosmetics = wire
+        if cloud {
+            persistProfile(current)
+        } else {
+            current.save()
+        }
+    }
+
+    private func writePending(_ pending: Set<CosmeticSlot>) {
+        Self.writePending(pending, defaults: defaults, key: pendingKey)
+    }
+
+    private static func readPending(defaults: UserDefaults, key: String) -> Set<CosmeticSlot> {
+        Set((defaults.stringArray(forKey: key) ?? []).compactMap(CosmeticSlot.init(rawValue:)))
+    }
+
+    private static func writePending(_ pending: Set<CosmeticSlot>, defaults: UserDefaults, key: String) {
+        if pending.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(pending.map(\.rawValue).sorted(), forKey: key)
+        }
     }
 
     /// Picks up the current profile; on an account switch, loads that account's loadout.
