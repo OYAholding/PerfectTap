@@ -39,7 +39,8 @@ revoke all on function private.sanitize_loadout(jsonb, jsonb) from public, anon,
 create or replace function private.profile_data_ownership_guard()
 returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare backed text[]; kept jsonb; removed jsonb; ec jsonb;
+declare backed text[]; kept jsonb; removed jsonb;
+        prev_loadout jsonb; ec jsonb;
 begin
   -- 0. A non-array owned_items is never stored.
   if new.data ? 'owned_items' and jsonb_typeof(new.data->'owned_items') <> 'array' then
@@ -73,7 +74,13 @@ begin
     end if;
     if ec is not null and jsonb_typeof(ec) = 'object' and (select count(*) from jsonb_object_keys(ec)) <= 32 then
       kept := private.sanitize_loadout(ec, new.data->'owned_items');
-      if kept <> ec then
+      -- Logged only when the STORED loadout changes, so re-sending entries that
+      -- were already stripped cannot create one event per save.
+      -- INSERT ... ON CONFLICT DO UPDATE sanitizes in the INSERT phase (the UPDATE
+      -- phase then sees clean data), so compare against the row actually stored.
+      prev_loadout := case when tg_op = 'UPDATE' then old.data->'equipped_cosmetics'
+                           else (select p.data->'equipped_cosmetics' from private.profile_data p where p.id = new.id) end;
+      if kept <> ec and kept is distinct from prev_loadout then
         insert into private.economy_events (user_id, kind, detail)
         values (new.id, 'loadout_sanitized', jsonb_build_object('sent', ec, 'kept', kept, 'op', tg_op,
                 'reason', coalesce(nullif(current_setting('perfecttap.strip_reason', true), ''), 'write')));

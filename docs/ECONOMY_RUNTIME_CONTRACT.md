@@ -188,16 +188,13 @@ p_ticket => …, p_reason => …)`. In these post-activation runs:
   a support resolution, plus every paid, earned or spent delta since. The
   floor is never `confirmed_balance`, which can hold a client-supplied number.
   The rest of the candidate becomes `disputed_balance`.
-- A legacy claim adds `confirmed_balance` to the claimed coins only when it is
-  ledger truth: the account has a snapshot, or its status is accepted or
-  review. A `pending` row is not ledger truth. That includes the row the
-  capture trigger just created from the claimed document, so there is no
-  double count; its `confirmed_balance` is reset to the ledger balance. A claim
-  never erases paid or earned coins and never makes a client number
-  spendable. That function now
-runs only in `authoritative` / `contained` mode, writes snapshots, and is
-refused in `legacy` and `activating`. `reconcile_legacy_economy(true)` is the
-dry run: it can run in any mode and writes nothing.
+- On every claim path, the candidate = the legacy coins read from the legacy
+  source (`legacy.players`, refreshed from the signed-in Firestore document)
+  plus `ledger_balance(user)`. `profile_data` is never read after the insert
+  triggers. Paid and earned coins are counted exactly once, including a coin
+  pack bought before the first profile save. A client-supplied number never
+  counts. `confirmed_balance` is set to the ledger balance, and the reconcile
+  classifies the sum; any excess becomes disputed.
 
 **Thresholds** (awaiting owner approval; these are the defaults from
 `private.legacy_reconcile_default_params()`):
@@ -298,8 +295,9 @@ in every mode, after protected ids were filtered:
   is kept);
 - **Δ** key absent → the stored value is kept (re-validated).
 
-It never adds anything to `owned_items`. Every dropped entry is logged
-(`economy_events.kind = 'loadout_sanitized'`). Migration `20261129120000`
+It never adds anything to `owned_items`. Dropped entries are logged
+(`economy_events.kind = 'loadout_sanitized'`) only when the stored loadout
+actually changes, so re-sending already stripped entries logs nothing. Migration `20261129120000`
 re-validates every stored loadout once at deploy, with
 `reason = 'deploy_cleanup'`.
 

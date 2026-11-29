@@ -10,7 +10,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(125);
+select plan(132);
 
 insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000001', 'rt1@test.local', 'authenticated', 'authenticated'),
@@ -23,7 +23,9 @@ insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000008', 'rt8@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000009', 'rt9@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000010', 'rt10@test.local', 'authenticated', 'authenticated'),
-  ('b0b0b0b0-0000-0000-0000-000000000011', 'rt11@test.local', 'authenticated', 'authenticated');
+  ('b0b0b0b0-0000-0000-0000-000000000011', 'rt11@test.local', 'authenticated', 'authenticated'),
+  ('b0b0b0b0-0000-0000-0000-000000000012', 'rt12@test.local', 'authenticated', 'authenticated'),
+  ('b0b0b0b0-0000-0000-0000-000000000013', 'rt13@test.local', 'authenticated', 'authenticated');
 
 create function pg_temp.as_user(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -299,7 +301,10 @@ insert into legacy.players (firebase_uid, username, friend_code, data) values
 insert into legacy.players (firebase_uid, username, friend_code, data) values
   ('fb_n1_acc', 'n1accepted', null, '{"coins": 1500}'::jsonb),
   ('fb_n1_rev', 'n1review', null, '{"coins": 10000}'::jsonb);
-insert into private.legacy_snapshot_uids values ('fb_h1_7'), ('fb_h1_8'), ('fb_n1_acc'), ('fb_n1_rev');
+insert into legacy.players (firebase_uid, username, friend_code, data) values
+  ('fb_n2_acc', 'n2accepted', null, '{"coins": 1000}'::jsonb),
+  ('fb_n2_rev', 'n2review', null, '{"coins": 10000}'::jsonb);
+insert into private.legacy_snapshot_uids values ('fb_h1_7'), ('fb_h1_8'), ('fb_n1_acc'), ('fb_n1_rev'), ('fb_n2_acc'), ('fb_n2_rev');
 select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000007', 'h1-7', 'com.perfecttap.coins.3000'), 'granted',
   'a review account buys 3,000 coins after the cutover');
 select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000007'), 3000::bigint, 'the paid coins are on its ledger balance');
@@ -322,6 +327,17 @@ select is((select legacy_status || ':' || legacy_opening_balance || ':' || confi
 select is((select legacy_status || ':' || legacy_opening_balance || ':' || confirmed_balance from private.economy
            where user_id = 'b0b0b0b0-0000-0000-0000-000000000011') || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000011'),
   'review:2000:0:2000', 'N1: JIT claim goes to review, candidate not doubled, nothing spendable');
+-- N2: a coin pack bought BEFORE the first profile save, then a legacy claim.
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000012', 'n2-12', 'com.perfecttap.coins.500'), 'granted',
+  'N2: fresh user (no profile) buys 500 coins');
+select pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000013', 'n2-13', 'com.perfecttap.coins.500');
+select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000012', 'fb_n2_acc')->>'status', 'claimed',
+  'N2: then claims a 1,000-coin legacy profile');
+select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000013', 'fb_n2_rev')->>'status', 'claimed',
+  'N2: another claims a 10,000-coin legacy profile');
+select is((select legacy_status || ':' || legacy_opening_balance || ':' || confirmed_balance from private.economy
+           where user_id = 'b0b0b0b0-0000-0000-0000-000000000012'), 'pending:1500:500',
+  'N2: candidate = legacy coins (from the legacy source) + paid coins, counted once');
 select throws_like($$ select * from private.reconcile_legacy_economy(false) $$, '%operator%',
   'a write reconcile needs operator, ticket and reason');
 create temp table h1_recon on commit drop as select * from private.reconcile_legacy_economy(false, p_operator => 'pgtap',
@@ -342,6 +358,16 @@ select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000010') || ':' || pg_te
   'N1: fresh review claim opens at the verified floor (0); the client number never becomes spendable');
 select is((select verified_floor || ':' || disputed_balance from private.legacy_economy_reviews
            where user_id = 'b0b0b0b0-0000-0000-0000-000000000010'), '0:10000', 'N1: review gap kept as disputed');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000012') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000012')
+  || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000012'), 'accepted:1500:1500',
+  'N2 accepted: legacy coins preserved, paid coins counted exactly once');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000013') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000013')
+  || ':' || (select disputed_balance from private.legacy_economy_reviews where user_id = 'b0b0b0b0-0000-0000-0000-000000000013'),
+  'review:500:10000', 'N2 review: opens at the paid coins (once); the legacy coins are disputed, not discarded');
+select is((select count(*)::int from private.economy_events where source = 'iap_coins'
+           and event_key in (private.iap_event_key('iap_coins', 'Production', 'n2-12'),
+                             private.iap_event_key('iap_coins', 'Production', 'n2-13'))), 2,
+  'N2: one ledger credit per pack');
 select is((select count(*)::int from private.support_actions where action = 'economy_reconcile' and ticket = 'H1-RECON'), 1,
   'post-activation reconcile is audited');
 

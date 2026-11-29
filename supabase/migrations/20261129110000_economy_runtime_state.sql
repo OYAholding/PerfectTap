@@ -955,7 +955,7 @@ returns void
 language plpgsql security definer set search_path = '' as $$
 declare rt private.economy_runtime; cfg private.economy_configs; pd private.profile_data; e private.economy;
         jit boolean; claimed bigint; server_items text[]; premium_ids text[]; v_data jsonb;
-        new_status text; candidate bigint; ledger_truth boolean;
+        new_status text; candidate bigint; v_ledger bigint;
 begin
   rt := private.economy_runtime_share();
   if rt.mode = 'legacy' then return; end if;      -- before activation: unchanged 1.1 behaviour
@@ -968,7 +968,15 @@ begin
   if not found then return; end if;
 
   v_data := pd.data;
-  claimed := case when v_data->>'coins' ~ '^[0-9]{1,15}$' then (v_data->>'coins')::bigint else 0 end;
+  -- Claimed coins come from the legacy source itself (legacy.players, already
+  -- refreshed from p_fresh by the claim), never from profile_data after the
+  -- insert triggers (prepare_new_economy_profile may have replaced them).
+  -- Same clamp as claim_legacy_profile.
+  select case when jsonb_typeof(lp.data->'coins') = 'number'
+              then least(greatest((lp.data->>'coins')::numeric, 0), 100000000)::bigint else 0 end
+    into claimed
+  from legacy.players lp where lp.firebase_uid = p_firebase_uid;
+  claimed := coalesce(claimed, 0);
   v_data := v_data - array['daily_reward_last_claim', 'daily_reward_streak']
                || jsonb_build_object('no_ads', e.no_ads, 'season_premium', false);
   if jit then
@@ -981,19 +989,16 @@ begin
     end if;
   end if;
 
-  -- confirmed_balance joins the candidate only when it is ledger truth (the
-  -- account was reconciled, or is accepted / review): a claim can never erase
-  -- paid or earned coins. A `pending` row (e.g. just created by the capture
-  -- trigger from the claimed document itself) holds a client-supplied number:
-  -- it is not added (no double count) and is replaced by the ledger balance.
-  ledger_truth := e.legacy_status in ('accepted', 'review')
-                  or exists (select 1 from private.legacy_economy_snapshots s where s.user_id = p_user);
-  candidate := claimed + case when ledger_truth then coalesce(e.confirmed_balance, 0) else 0 end;
+  -- Candidate = legacy coins + the ledger-derived balance (paid / earned coins,
+  -- or the verified floor of a reconciled account), on every claim path: paid
+  -- coins are counted exactly once, a client-supplied number never counts, and
+  -- the post-activation reconcile classifies the sum (excess → disputed).
+  v_ledger := private.ledger_balance(p_user);
+  candidate := claimed + v_ledger;
   new_status := case when jit then 'review' else 'pending' end;
   update private.economy
   set legacy_status = new_status, legacy_opening_balance = candidate,
-      confirmed_balance = case when ledger_truth then coalesce(confirmed_balance, 0)
-                               else private.ledger_balance(p_user) end,
+      confirmed_balance = v_ledger,
       updated_at = now()
   where user_id = p_user;
   update private.profile_data set data = jsonb_set(v_data, '{coins}', to_jsonb(candidate)), updated_at = now()

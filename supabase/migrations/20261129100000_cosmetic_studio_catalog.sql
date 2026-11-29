@@ -345,6 +345,7 @@ create or replace function private.profile_data_ownership_guard()
 returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare backed text[]; kept jsonb; removed jsonb;
+        prev_loadout jsonb;
 begin
   -- A non-array owned_items is never stored (it would hide ids from this guard).
   if new.data ? 'owned_items' and jsonb_typeof(new.data->'owned_items') <> 'array' then

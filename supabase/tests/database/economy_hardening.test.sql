@@ -139,7 +139,9 @@ insert into private.legacy_snapshot_uids values ('fb_snapshot');
 select pg_temp.as_user('ffffffff-0000-0000-0000-000000000002');
 select lives_ok($$ select save_profile('{"username":"","coins":0}'::jsonb) $$, 'empty profile first');
 select pg_temp.as_admin();
-update private.economy set legacy_status = 'accepted', confirmed_balance = 300 where user_id = 'ffffffff-0000-0000-0000-000000000002';
+-- 300 ledger coins through the audited ledger (a claim counts ledger coins, never a raw column).
+select private.support_adjust_balance('ffffffff-0000-0000-0000-000000000002', 300, 'pgtap', 'H1-FIXTURE',
+  'fixture balance through the ledger');
 select is(public.claim_legacy_profile_fresh('ffffffff-0000-0000-0000-000000000002', 'fb_snapshot')->>'status', 'claimed', 'claim');
 select is((pg_temp.econ('ffffffff-0000-0000-0000-000000000002')).legacy_opening_balance, 1100::bigint,
   'H1: claimed coins join the balance as a reviewed candidate (800 + 300), not lost');
