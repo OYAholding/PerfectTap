@@ -10,15 +10,15 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | Field | Value |
 |---|---|
 | Integration branch | `integration/unified-1.2.0` (worktree `Xcode/perfect-tap-unified`) |
-| Integration HEAD | `f90c141` (merge of `9f3f0ea` into `724d5f3`, clean, no file changed on both sides) |
-| release/1.2.0 | `724d5f3` (PR #14 → main, CI green) |
-| feature/modular-cosmetic-studio | `9f3f0ea` (PR #15 → release/1.2.0, draft, CI 7/7 green) |
+| Integration HEAD | `aa7f2e0` (= release/1.2.0) |
+| release/1.2.0 | `aa7f2e0` (fast-forward from `724d5f3`; PR #14 → main, unified scope) |
+| feature/modular-cosmetic-studio | `9f3f0ea`; PR #15 auto-marked **MERGED** (contained in release/1.2.0) |
 | main | `8defb4f` (ancestor of release; PR #12 and #13 already in release) |
 | Marketing version / build | 1.2.0 / 6 in `project.yml`; highest uploaded build is 4 (ASC, 2026-11-29), so 6 is valid |
 | Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
 | ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
-| Stage | Wave 1: agents B/C/D running, E done and merged; Lead flag policy `e61425c` |
-| Next authorized action | Baseline tests on `f90c141`, then Wave 1 agents |
+| Stage | Engineering gates passed; integrated into `release/1.2.0` at `aa7f2e0`; CI on PR #14 running; owner decisions pending |
+| Next authorized action | CI green on PR #14, then **owner G1** (merge PR #14 into main). In parallel, the owner does agreements/banking/tax and the approvals in `docs/OWNER_APPROVAL_PACKET_1.2.0.he.md` |
 
 ## Architecture decisions (plan V3)
 
@@ -71,10 +71,10 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 |---|---|---|
 | Integration merge | PR #15 merged into integration branch | Passed (`f90c141`) |
 | Baseline tests | unit / StoreKit on the merged tree | Passed (unit 275/0 failures, StoreKit 26/26). 15 modes are pending the QA-15 fix (C); pgTAP/Deno are with B |
-| Engineering (B, C, D) | plan V3 §2–7 | Not run |
-| F review | independent review of every security change | Not run |
-| Full regression + perf 4×3 | on one SHA | Not run |
-| release/1.2.0 merge | integration → release | Not run |
+| Engineering (B, C, D) | plan V3 §2–7 | Passed (merged) |
+| F review | independent review of every security change | Passed (client 3 rounds, server 4 rounds, SIGN-OFF) |
+| Full regression + perf 4×3 | on one SHA | Passed (`9d13c27`: 20/20 suites; perf 12/12) |
+| release/1.2.0 merge | integration → release | Passed (`aa7f2e0`, fast-forward) |
 | G1 | PR #14 → main | Awaiting owner (after the gates above) |
 | Final art and audio | owner approval | Awaiting owner |
 | RC tag | `v1.2.0-rcN` | Not run |
@@ -125,3 +125,5 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 
 Not run in this pass: `IAPReviewScreenshotTests` (screenshots to be re-captured from the RC), device tests (owner), and the simulator perf gate, which ran separately (next row).
 | 2026-11-29 | `9d13c27` | **Simulator perf gate 4 × 3** (`scripts/perf-run.sh` + `perf-gate.py`, baseline `after-1.2.0-default-run2.json`; iPhone 16e sim 911E86AC) | **12/12 PASS** — hitch 0.17–0.28 % (≤0.6), p99 16.67 ms (≤25), round-end→Game Over avg 44–98 ms (≤150), max 95–212 ms (≤250), memory 99–103 MB (≤150). Conditions in `docs/perf/unified-9d13c27-conditions.txt`: **battery power** (Low Power Mode off), load avg 4–16 (another project's Docker job running). Watch item: Quack Attack runs 1–2 and Purrfect run 2 had round-end→Game Over >50 % over baseline, still within limits; confirm on the physical device (QA-02). Simulator figures only; they do not measure touch-to-display or touch-to-audio latency. |
+| 2026-11-29 | `aa7f2e0` | `release/1.2.0` fast-forwarded to the verified integration HEAD; PR #14 description updated to the unified scope; PR #15 auto-merged; PR #14 CI triggered | Done |
+| 2026-11-29 | — | Cleanup: worktrees wt-b/c/d/e and perfect-tap-cosmetics removed with `git worktree remove` (no force) after checking they were clean and merged; ignored ASC review-contact files moved into the Lead worktree (still git-ignored); agent branches kept on origin as backups; scratch DerivedData removed | ~20 GB recovered (53 GB free) |
