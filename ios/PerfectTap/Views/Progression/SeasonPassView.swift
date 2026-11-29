@@ -281,7 +281,7 @@ struct SeasonPassView: View {
                     // Replaying the tier after the unlock pays only the item (server).
                     EconomyManager.shared.service.recordGrant(
                         .seasonTier(seasonID: season.id, tier: tier.id), legacyCoins: 0,
-                        countsTowardTotalEarned: false, profile: &profile)
+                        countsTowardTotalEarned: false, profile: &profile, decidedPath: .authoritative)
                     profile.ownedItems.append(marker)
                 } else if !profile.ownedItems.contains(marker) {
                     let granted = grantReward(reward, tierID: tier.id, authoritative: authoritative, profile: &profile)
@@ -304,10 +304,11 @@ struct SeasonPassView: View {
         }
         switch reward.type {
         case .coins(let amount):
-            // Flag OFF: local credit as before. Flag ON: `season_tier` event.
+            // Same path as the item grants of this claim (decided before it).
             EconomyManager.shared.service.recordGrant(
                 .seasonTier(seasonID: season.id, tier: tierID), legacyCoins: amount,
-                countsTowardTotalEarned: true, profile: &profile)
+                countsTowardTotalEarned: true, profile: &profile,
+                decidedPath: authoritative ? .authoritative : .legacy)
             return true
         case .avatar(let id):
             guard knownAvatarRewardIDs.contains(id) else {

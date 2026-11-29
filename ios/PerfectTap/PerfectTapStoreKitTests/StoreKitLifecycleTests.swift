@@ -93,6 +93,9 @@ final class StoreKitLifecycleTests: XCTestCase {
         let pm = PurchaseManager(defaults: defaults ?? self.defaults, verifier: verifier,
                                  salesStatusProvider: CountingProvider(answer: nil))
         pm.automaticRetryEnabled = false
+        // These tests switch the verifier's answer and retry at once; the
+        // per-transaction backoff is unit-tested in FulfillmentHoldTests.
+        pm.verificationBackoffEnabled = false
         return pm
     }
 

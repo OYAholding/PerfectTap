@@ -519,7 +519,8 @@ final class PurchaseManager: ObservableObject {
                                   isRevoked: transaction.revocationDate != nil,
                                   appAccountToken: transaction.appAccountToken,
                                   signedDate: transaction.signedDate)
-        let outcome = await deliver(event, jws: jws, reapplyOwned: origin != .purchaseFlow)
+        let outcome = await deliver(event, jws: jws, reapplyOwned: origin != .purchaseFlow,
+                                    bypassBackoff: origin != .transactionListener)
         switch outcome {
         case .delivered, .rejected:
             await transaction.finish()
@@ -538,7 +539,8 @@ final class PurchaseManager: ObservableObject {
     /// StoreKit-free core of the pipeline (unit-tested with a fake verifier).
     /// `reapplyOwned`: re-grant an already-recorded active non-consumable to
     /// the current account (restore / launch reconcile), idempotently.
-    func deliver(_ event: PurchaseEvent, jws: String, reapplyOwned: Bool = false) async -> DeliveryOutcome {
+    func deliver(_ event: PurchaseEvent, jws: String, reapplyOwned: Bool = false,
+                 bypassBackoff: Bool = false) async -> DeliveryOutcome {
         guard let kind = PurchaseProductKind.kind(for: event.productID) else { return .deferred }
         // Effects are applied to the signed-in profile: if the account
         // changes while the server verifies, apply nothing (StoreKit
@@ -558,7 +560,9 @@ final class PurchaseManager: ObservableObject {
         }
         if ledger.hasProcessed(event.transactionID) {
             if ledger.needsServerAcknowledgement(event.transactionID) {
-                let verification = await verifier.verify(jws: jws)
+                guard let verification = await verifyWithBackoff(event, jws: jws, bypass: bypassBackoff) else {
+                    return .provisional(commit(reapplyOwned ? ownedEffects(for: event) : []))
+                }
                 if accountChanged() { return .deferred }
                 switch verification {
                 case .verified:
@@ -575,7 +579,9 @@ final class PurchaseManager: ObservableObject {
             return .delivered(commit(reapplyOwned ? ownedEffects(for: event) : []))
         }
 
-        let verification = await verifier.verify(jws: jws)
+        guard let verification = await verifyWithBackoff(event, jws: jws, bypass: bypassBackoff) else {
+            return .deferred   // backing off: unfinished, nothing granted, retried later
+        }
         if accountChanged() { return .deferred }
         switch verification {
         case .verified:
@@ -623,6 +629,50 @@ final class PurchaseManager: ObservableObject {
 
     /// Tests switch the backoff timer off to stay deterministic.
     var automaticRetryEnabled = true
+
+    // MARK: Per-transaction verification backoff
+    //
+    // A transaction the server did not settle (outage, C2 fulfilment hold,
+    // invalid_environment, unknown status) is otherwise re-sent on every
+    // trigger: launch, foreground (`resume`), account change, Transaction.updates
+    // and the retry timer. Each failed attempt now waits 30 s × 2^(n-1), capped
+    // at 1 h, before that transaction is sent to verify-purchase again.
+    // In memory only: a relaunch retries immediately. The purchase flow and
+    // Restore Purchases (explicit player actions) always send.
+
+    var verificationBackoffEnabled = true
+    var now: () -> Date = Date.init
+    static let verificationBackoffBase: TimeInterval = 30
+    static let verificationBackoffCap: TimeInterval = 3_600
+    private var verificationBackoff: [UInt64: (failures: Int, nextAttempt: Date)] = [:]
+
+    nonisolated static func verificationDelay(failures: Int) -> TimeInterval {
+        guard failures > 0 else { return 0 }
+        return min(verificationBackoffCap, verificationBackoffBase * pow(2, Double(min(failures - 1, 20))))
+    }
+
+    private func isBackingOff(_ transactionID: UInt64) -> Bool {
+        guard verificationBackoffEnabled, let entry = verificationBackoff[transactionID] else { return false }
+        return entry.nextAttempt > now()
+    }
+
+    private func recordVerification(_ result: PurchaseVerification, transactionID: UInt64) {
+        switch result {
+        case .verified, .rejected:
+            verificationBackoff[transactionID] = nil
+        case .unavailable, .invalidEnvironment:
+            let failures = (verificationBackoff[transactionID]?.failures ?? 0) + 1
+            verificationBackoff[transactionID] = (failures, now().addingTimeInterval(Self.verificationDelay(failures: failures)))
+        }
+    }
+
+    /// Server verification with the per-transaction backoff. nil = skipped.
+    private func verifyWithBackoff(_ event: PurchaseEvent, jws: String, bypass: Bool) async -> PurchaseVerification? {
+        if !bypass, isBackingOff(event.transactionID) { return nil }
+        let result = await verifier.verify(jws: jws)
+        recordVerification(result, transactionID: event.transactionID)
+        return result
+    }
 
     private func scheduleRetry() {
         guard automaticRetryEnabled, retryTask == nil else { return }

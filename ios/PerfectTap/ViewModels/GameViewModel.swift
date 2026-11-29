@@ -485,13 +485,6 @@ final class GameViewModel: ObservableObject {
     /// Applied per frame it made difficulty depend on frame rate (120 Hz =
     /// twice the flips; a dropped frame = fewer). Convert to the equivalent
     /// probability for the real elapsed time: identical at exactly 60 fps.
-    /// N2: a challenge whose reward includes a theme is completed only on a
-    /// known coin path. While undetermined it stays active (retried in a
-    /// later game, online), so the item is never lost to a wrong guess.
-    nonisolated static func canCompleteChallenge(rewardTheme: String?, path: EconomyCoinPath) -> Bool {
-        rewardTheme == nil || path != .undetermined
-    }
-
     nonisolated static func mirrorFlipProbability(perFrameAt60Hz p: Double, delta: Double) -> Double {
         guard p > 0, delta > 0 else { return 0 }
         return 1 - pow(1 - min(p, 1), delta * 60)
@@ -706,6 +699,13 @@ final class GameViewModel: ObservableObject {
         lastTapPoints = finalPoints
         if mode == .practice { lastTapErrorMs = errorMs }
         tapSequence &+= 1
+    }
+
+    /// N2: a challenge whose reward includes a theme is completed only on a
+    /// known coin path. While undetermined it stays active (retried in a
+    /// later game, online), so the item is never lost to a wrong guess.
+    nonisolated static func canCompleteChallenge(rewardTheme: String?, path: EconomyCoinPath) -> Bool {
+        rewardTheme == nil || path != .undetermined
     }
 
     /// Feedback classification of a scored tap. Pure, so the mapping is unit-

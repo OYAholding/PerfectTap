@@ -976,6 +976,7 @@ final class FulfillmentHoldTests: XCTestCase {
         let pm = PurchaseManager(defaults: defaults, verifier: FixedVerifier(answer: .unavailable),
                                  salesStatusProvider: NoSales())
         pm.automaticRetryEnabled = false
+        pm.verificationBackoffEnabled = false   // retried at once below; backoff tested separately
         let event = PurchaseEvent(transactionID: 77, productID: CoinPackID.small.rawValue, isRevoked: false,
                                   appAccountToken: UUID(uuidString: policyUserA))
         let outcome = await pm.deliver(event, jws: "jws")
@@ -1035,6 +1036,50 @@ final class FulfillmentHoldTests: XCTestCase {
     func testUnknownSuccessStatusesNeverFinish() {
         for status in ["weird", "pending", "rejected_later", ""] {
             XCTAssertEqual(SupabaseService.purchaseVerification(status: status, reason: nil), .unavailable, status)
+        }
+    }
+
+    private final class CountingVerifier: PurchaseVerifying {
+        var answer: PurchaseVerification
+        var calls = 0
+        init(_ answer: PurchaseVerification) { self.answer = answer }
+        func verify(jws: String) async -> PurchaseVerification { calls += 1; return answer }
+    }
+
+    /// Held / unknown / invalid_environment transactions back off per
+    /// transaction (30 s × 2^(n-1), cap 1 h) instead of hitting verify-purchase
+    /// on every foreground or account change. Explicit actions bypass it.
+    func testUnsettledTransactionsBackOffPerTransaction() async {
+        XCTAssertEqual(PurchaseManager.verificationDelay(failures: 1), 30)
+        XCTAssertEqual(PurchaseManager.verificationDelay(failures: 2), 60)
+        XCTAssertEqual(PurchaseManager.verificationDelay(failures: 30), 3_600)
+        for answer in [PurchaseVerification.unavailable, .invalidEnvironment] {
+            let verifier = CountingVerifier(answer)
+            let pm = PurchaseManager(defaults: UserDefaults(suiteName: "backoff-\(UUID().uuidString)")!,
+                                     verifier: verifier, salesStatusProvider: NoSales())
+            pm.automaticRetryEnabled = false
+            var clock = Date(timeIntervalSince1970: 1_795_000_000)
+            pm.now = { clock }
+            let coins = PurchaseEvent(transactionID: 95, productID: CoinPackID.small.rawValue, isRevoked: false,
+                                      appAccountToken: UUID(uuidString: policyUserA))
+            _ = await pm.deliver(coins, jws: "jws")
+            _ = await pm.deliver(coins, jws: "jws")                 // foreground right after
+            XCTAssertEqual(verifier.calls, 1, "\(answer): not re-sent while backing off")
+            let other = PurchaseEvent(transactionID: 96, productID: CoinPackID.small.rawValue, isRevoked: false,
+                                      appAccountToken: UUID(uuidString: policyUserA))
+            _ = await pm.deliver(other, jws: "jws")
+            XCTAssertEqual(verifier.calls, 2, "per transaction")
+            let bypass = await pm.deliver(coins, jws: "jws", bypassBackoff: true)
+            XCTAssertEqual(verifier.calls, 3, "purchase flow / restore always send")
+            XCTAssertEqual(bypass, .deferred)
+            clock = clock.addingTimeInterval(59)
+            _ = await pm.deliver(coins, jws: "jws")
+            XCTAssertEqual(verifier.calls, 3, "second failure doubled the wait to 60 s")
+            clock = clock.addingTimeInterval(2)
+            verifier.answer = .verified
+            let delivered = await pm.deliver(coins, jws: "jws")
+            XCTAssertEqual(verifier.calls, 4)
+            XCTAssertEqual(delivered, .delivered([.creditCoins(500)]))
         }
     }
 
@@ -1345,5 +1390,39 @@ final class CosmeticFollowupReviewTests: XCTestCase {
         }
         let forged = CosmeticBundle(id: "bundle.forged", collectionID: "quack_attack", itemIDs: [], proposedPrice: 1)
         XCTAssertEqual(ShopItem.cosmeticBundlePrice(forged), 0)
+    }
+}
+
+
+/// Season Pass: the coin grant uses the path decided before the claim.
+@MainActor
+final class DecidedPathGrantTests: XCTestCase {
+    func testDecidedPathDrivesTheGrantButNeverUndoesAuthoritative() {
+        var live: EconomyCoinPath = .undetermined
+        var profile = PlayerProfile()
+        profile.coins = 100
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("decided-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let service = LedgerEconomyService(
+            coinPath: { live }, currentUserID: { policyUserA }, remote: FakeEconomyRemote(), outboxDirectory: dir,
+            loadProfile: { profile }, saveProfile: { profile = $0 }, persistLegacy: { profile = $0 },
+            defaults: UserDefaults(suiteName: "decided-\(UUID().uuidString)")!, rewardedPollDelays: [],
+            requestPolicyRefresh: {}, requestCosmeticSync: {}, awaitPolicyRefresh: {},
+            commerceGate: { _ in .open }, onCommerceClosed: {}, observeForeground: false)
+        let tier = EconomyGrant.seasonTier(seasonID: "s1", tier: 3)
+
+        service.recordGrant(tier, legacyCoins: 50, countsTowardTotalEarned: true, profile: &profile, decidedPath: .legacy)
+        XCTAssertEqual(profile.coins, 150, "decided legacy ⇒ credited locally like the item grant")
+        XCTAssertEqual(service.currentOutbox()?.events.count ?? 0, 0)
+
+        service.recordGrant(tier, legacyCoins: 50, countsTowardTotalEarned: true, profile: &profile,
+                            decidedPath: .authoritative)
+        XCTAssertEqual(profile.coins, 150)
+        XCTAssertEqual(service.currentOutbox()?.events.count, 1, "decided authoritative ⇒ season_tier event")
+
+        live = .authoritative
+        service.recordGrant(tier, legacyCoins: 50, countsTowardTotalEarned: true, profile: &profile, decidedPath: .legacy)
+        XCTAssertEqual(profile.coins, 150, "the sticky authoritative path is never overridden by a stale decision")
+        XCTAssertEqual(service.currentOutbox()?.events.count, 2)
     }
 }

@@ -144,6 +144,13 @@ protocol EconomyService: AnyObject {
     func recordGrant(_ grant: EconomyGrant, legacyCoins: Int, countsTowardTotalEarned: Bool,
                      profile: inout PlayerProfile) -> UUID?
 
+    /// Same, on a coin path the caller already decided (e.g. a Season Pass
+    /// claim that also grants an item on that path). The live path still
+    /// wins when it is `.authoritative` (the sticky marker is never undone).
+    @discardableResult
+    func recordGrant(_ grant: EconomyGrant, legacyCoins: Int, countsTowardTotalEarned: Bool,
+                     profile: inout PlayerProfile, decidedPath: EconomyCoinPath) -> UUID?
+
     /// Coins the player may spend now (flag ON: confirmed balance only).
     func spendableBalance(profile: PlayerProfile) -> Int
 
@@ -447,7 +454,15 @@ final class LedgerEconomyService: EconomyService {
     @discardableResult
     func recordGrant(_ grant: EconomyGrant, legacyCoins: Int, countsTowardTotalEarned: Bool,
                      profile: inout PlayerProfile) -> UUID? {
-        guard isAuthoritative else {
+        recordGrant(grant, legacyCoins: legacyCoins, countsTowardTotalEarned: countsTowardTotalEarned,
+                    profile: &profile, decidedPath: coinPath)
+    }
+
+    @discardableResult
+    func recordGrant(_ grant: EconomyGrant, legacyCoins: Int, countsTowardTotalEarned: Bool,
+                     profile: inout PlayerProfile, decidedPath: EconomyCoinPath) -> UUID? {
+        let path = coinPath == .authoritative ? .authoritative : decidedPath
+        guard path != .legacy else {
             // Legacy path, byte-for-byte the pre-1.2.0 arithmetic.
             guard legacyCoins > 0 else { return nil }
             profile.coins += legacyCoins
@@ -456,7 +471,7 @@ final class LedgerEconomyService: EconomyService {
         }
         // Earned-coins statistic stays a local stat; the balance does not move.
         if countsTowardTotalEarned, legacyCoins > 0 { profile.stats.totalCoinsEarned += legacyCoins }
-        let undetermined = coinPath == .undetermined
+        let undetermined = path == .undetermined
         if undetermined { requestPolicyRefresh() }
         guard let source = grant.outboxSource else {
             // M1: no outbox source (legacy entry point). While the server's
