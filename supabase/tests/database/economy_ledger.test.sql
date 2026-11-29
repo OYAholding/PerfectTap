@@ -20,6 +20,27 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('role', 'postgres', true);
   select set_config('request.jwt.claims', '', true);
 $$;
+create function pg_temp.sv() returns bigint language sql security definer as $$
+  select state_version from private.economy_runtime
+$$;
+-- Owner activation through the audited runtime path (legacy → activating →
+-- reconcile batches → authoritative). Test database only.
+create function pg_temp.activate(v text) returns void language plpgsql as $$
+declare run uuid; n int;
+begin
+  update private.economy_configs set approved_by = coalesce(approved_by, 'pgtap'), approved_at = coalesce(approved_at, now())
+  where version = v;
+  perform private.economy_transition('activating', pg_temp.sv(), 'pgtap activation', v);
+  select reconcile_run_id into run from private.economy_runtime;
+  loop
+    select count(*) into n from private.economy_reconcile_batch(run, 1000);
+    exit when n = 0;
+  end loop;
+  perform private.economy_transition('authoritative', pg_temp.sv(), 'pgtap cutover');
+end $$;
+create function pg_temp.transition(t text, cfg text default null) returns jsonb language sql as $$
+  select private.economy_transition(t, pg_temp.sv(), 'pgtap transition', cfg)
+$$;
 
 select pg_temp.as_admin();
 select ok((select bool_and(not active) from private.economy_configs), 'economy config disabled by default');
@@ -48,9 +69,7 @@ select throws_ok($$ select claim_daily_economy_reward('10000000-0000-0000-0000-0
   'P0001', 'economy_disabled', 'claims fail closed before owner activation');
 
 select pg_temp.as_admin();
-update private.economy_configs
-set active = true, approved_by = 'pgtap', approved_at = now()
-where version = 'balanced-premium-rc1';
+select pg_temp.activate('balanced-premium-rc1');
 update private.economy_shop_items set enabled = true where config_version = 'balanced-premium-rc1';
 update private.economy
 set confirmed_balance = 0, legacy_status = 'accepted'

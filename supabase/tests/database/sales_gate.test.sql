@@ -7,7 +7,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(30);
+select plan(32);
 
 insert into auth.users (id, email, aud, role) values
   ('dddddddd-0000-0000-0000-000000000001', 'gate@test.local', 'authenticated', 'authenticated');
@@ -24,6 +24,22 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('role', 'postgres', true);
   select set_config('request.jwt.claims', '', true);
 $$;
+create function pg_temp.sv() returns bigint language sql security definer as $$
+  select state_version from private.economy_runtime
+$$;
+create function pg_temp.activate(v text) returns void language plpgsql as $$
+declare run uuid; n int;
+begin
+  update private.economy_configs set approved_by = coalesce(approved_by, 'pgtap'), approved_at = coalesce(approved_at, now())
+  where version = v;
+  perform private.economy_transition('activating', pg_temp.sv(), 'pgtap activation', v);
+  select reconcile_run_id into run from private.economy_runtime;
+  loop
+    select count(*) into n from private.economy_reconcile_batch(run, 1000);
+    exit when n = 0;
+  end loop;
+  perform private.economy_transition('authoritative', pg_temp.sv(), 'pgtap cutover');
+end $$;
 
 -- ---------- defaults ----------
 select pg_temp.as_admin();
@@ -95,65 +111,68 @@ select is(public.record_verified_purchase('dddddddd-0000-0000-0000-000000000001'
 -- ---------- purchase containment (rollback/20261122120000) effects ----------
 update private.iap_sales_control set sales_enabled = true;
 update private.iap_products set enabled = true;
--- statements of supabase/rollback/20261122120000_purchase_containment.sql (without begin/commit)
+-- body of supabase/rollback/20261122120000_purchase_containment.sql (psql variables inlined, no begin/commit)
+select set_config('pt.operator', 'pgtap', true), set_config('pt.ticket', 'INC-1', true),
+       set_config('pt.reason', 'pgtap purchase containment drill', true);
 do $$
+declare sv bigint; ctl text;
 begin
-  if to_regclass('private.iap_sales_control') is not null then
-    update private.iap_sales_control
-    set sales_enabled = false, updated_by = 'containment', note = 'purchase_containment';
-  end if;
+  foreach ctl in array array['sales_enabled_production', 'sales_enabled_sandbox'] loop
+    select state_version into sv from private.economy_runtime where id for update;
+    perform private.set_economy_control(ctl, 'false'::jsonb, sv, current_setting('pt.reason'),
+                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':' || ctl);
+  end loop;
 end $$;
-update private.iap_products set enabled = false;
-revoke execute on function public.record_verified_purchase(uuid, text, text, text, text, timestamptz, timestamptz)
-  from service_role;
-revoke execute on function public.revoke_purchase(text, timestamptz, text, text, text, uuid)
-  from service_role;
-revoke execute on function public.process_app_store_notification(text, text, text, timestamptz, text, text, text, text, uuid, timestamptz)
-  from service_role;
-insert into private.economy_events (user_id, kind, detail)
-values (null, 'purchase_backend_contained', jsonb_build_object('at', now()));
 
-select is(public.get_iap_sales_status(),
-  '{"schemaVersion":1,"sandbox":{"salesEnabled":false},"production":{"salesEnabled":false},"enabledProducts":[]}'::jsonb,
-  'purchase containment closes sales and empties enabledProducts');
-select ok(not has_function_privilege('service_role',
-  'public.record_verified_purchase(uuid,text,text,text,text,timestamptz,timestamptz)', 'EXECUTE'),
-  'purchase containment revokes purchase recording');
+select is(public.get_iap_sales_status()->'sandbox' || public.get_iap_sales_status()->'production',
+  '{"salesEnabled":false}'::jsonb, 'purchase containment closes both sales switches');
+select ok(has_function_privilege('service_role',
+  'public.record_verified_purchase(uuid,text,text,text,text,timestamptz,timestamptz)', 'EXECUTE')
+  and has_function_privilege('service_role',
+  'public.process_app_store_notification(text,text,text,timestamptz,text,text,text,text,uuid,timestamptz)', 'EXECUTE'),
+  'C1: purchase containment never revokes purchase / refund recording');
+select is(public.record_verified_purchase('dddddddd-0000-0000-0000-000000000001', 'tg-2', 'tg-2',
+  'com.perfecttap.removeads', 'Production', now()), 'granted', 'C1: a paid transaction is still processed');
 
 -- ---------- economy containment (rollback/20261125200000) effects ----------
-update private.economy_configs set active = true, approved_by = 'pgtap', approved_at = now()
-where version = 'balanced-premium-rc1';
-update private.economy_shop_items set enabled = true;
--- statements of supabase/rollback/20261125200000_economy_containment.sql (without begin/commit)
-update private.economy_configs set active = false where active;
-update private.economy_shop_items set enabled = false where enabled;
-revoke execute on function public.record_verified_rewarded_claim(uuid, uuid, text, text, uuid, smallint)
-  from service_role;
-revoke execute on function public.submit_economy_event(uuid, text, jsonb)
-  from authenticated;
-revoke execute on function private.record_verified_rewarded_claim(uuid, uuid, text, text, uuid, smallint)
-  from service_role;
-revoke execute on function private.submit_economy_event(uuid, text, jsonb)
-  from authenticated;
-insert into private.economy_events (user_id, kind, detail)
-values (null, 'economy_backend_contained', jsonb_build_object('at', now()));
+select pg_temp.activate('balanced-premium-rc1');
+update private.economy_shop_items set enabled = true where config_version = 'balanced-premium-rc1';
+select set_config('pt.ticket', 'INC-2', true), set_config('pt.reason', 'pgtap economy containment drill', true);
+-- body of supabase/rollback/20261125200000_economy_containment.sql (psql variables inlined, no begin/commit)
+do $$
+declare rt private.economy_runtime; ctl text;
+begin
+  select * into rt from private.economy_runtime where id for update;
+  if rt.mode = 'authoritative' then
+    perform private.economy_transition('contained', rt.state_version, current_setting('pt.reason'), null, null,
+                                       current_setting('pt.operator'), current_setting('pt.ticket') || ':contain');
+  elsif rt.mode <> 'contained' then
+    raise exception 'economy containment applies to an activated economy (mode %); use the purchase containment', rt.mode;
+  end if;
+  foreach ctl in array array['cosmetic_purchases_enabled', 'sales_enabled_production', 'sales_enabled_sandbox'] loop
+    select * into rt from private.economy_runtime where id for update;
+    perform private.set_economy_control(ctl, 'false'::jsonb, rt.state_version, current_setting('pt.reason'),
+                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':' || ctl);
+  end loop;
+end $$;
 
-select ok(not exists (select 1 from private.economy_configs where active), 'economy containment: no active config');
-select ok(not exists (select 1 from private.economy_shop_items where enabled), 'economy containment: shop disabled');
-select ok(not has_function_privilege('service_role', 'public.record_verified_rewarded_claim(uuid,uuid,text,text,uuid,smallint)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'private.record_verified_rewarded_claim(uuid,uuid,text,text,uuid,smallint)', 'EXECUTE'),
-  'economy containment: rewarded-ad grants revoked');
-select ok(not has_function_privilege('authenticated', 'public.submit_economy_event(uuid,text,jsonb)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'private.submit_economy_event(uuid,text,jsonb)', 'EXECUTE'),
-  'economy containment: client economy events revoked');
-select is((select count(*)::int from private.economy_events
-  where kind in ('purchase_backend_contained', 'economy_backend_contained') and user_id is null), 2,
-  'containment leaves audit rows');
+select is((select mode from private.economy_runtime), 'contained', 'economy containment: mode contained');
+select ok((select active from private.economy_configs where version = 'balanced-premium-rc1'),
+  'economy containment keeps the approved config (coins stay pinned)');
+select is((select count(*)::int from private.support_actions where ticket like 'INC-2:%'), 4,
+  'containment transition and switches are audited');
+select throws_like($$ select private.economy_transition('legacy', pg_temp.sv(), 'never back to legacy') $$,
+  '%illegal transition contained -> legacy%', 'containment can never fall back to legacy');
 select pg_temp.as_user('dddddddd-0000-0000-0000-000000000001');
-select throws_ok($$ select public.submit_economy_event(gen_random_uuid(), 'wheel', '{}'::jsonb) $$, '42501', null,
-  'contained: submit_economy_event refused');
-select throws_ok($$ select public.claim_daily_economy_reward(gen_random_uuid()) $$, 'P0001', 'economy_disabled',
-  'contained: remaining economy RPCs fail economy_disabled');
+select throws_ok($$ select public.submit_economy_event(gen_random_uuid(), 'wheel', '{}'::jsonb) $$, 'P0001', 'economy_contained',
+  'contained: submit_economy_event refused (retryable)');
+select throws_ok($$ select public.claim_daily_economy_reward(gen_random_uuid()) $$, 'P0001', 'economy_contained',
+  'contained: remaining economy RPCs fail economy_contained');
+select throws_ok($$ select public.purchase_economy_item(gen_random_uuid(), 'theme_neon') $$, 'P0001', 'economy_contained',
+  'contained: coin purchases refused');
+select pg_temp.as_admin();
+select is(public.record_verified_purchase('dddddddd-0000-0000-0000-000000000001', 'tg-3', 'tg-3',
+  'com.perfecttap.removeads', 'Production', now()), 'granted', 'contained: StoreKit purchases are still processed (C1)');
 
 select * from finish();
 rollback;
