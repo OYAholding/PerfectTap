@@ -1,0 +1,8 @@
+# Contact and demo-login fields pulled by `metadata_pull`. The repository is public,
+# so these stay local only. deliver skips files that are absent.
+review_information/email_address.txt
+review_information/phone_number.txt
+review_information/first_name.txt
+review_information/last_name.txt
+review_information/demo_user.txt
+review_information/demo_password.txt

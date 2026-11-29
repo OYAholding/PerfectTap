@@ -1,0 +1,8 @@
+PerfectTap 1.2.0 — Make It Yours
+
+• Cosmetic Studio: three new collections — Quack Attack, Purrfect Tap and Boom Mode. Customize your tap button, sounds, life icons, tap, perfect, miss, life-lost and game-over effects, and haptics.
+• Preview Studio: try any item or a whole collection for free before you decide. Nothing changes until you equip or unlock.
+• Practice Session: a fixed pace and length every time, so you can compare your sessions.
+• Progress and stats: follow your timing, best scores and recent sessions.
+• Shop: coin packs, Remove Forced Ads and four premium skins. Cosmetics change how the game looks, sounds and feels — never timing, scoring, lives or speed.
+• Gameplay improvements, better performance and stability fixes.

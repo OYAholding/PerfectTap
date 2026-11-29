@@ -1,17 +1,20 @@
-PerfectTap offers four consumable coin packs and five non-consumables: Remove Forced Ads and four cosmetic skins. There are no subscriptions, no loot boxes and no random rewards for money.
+PerfectTap 1.2.0 offers four consumable coin packs and five non-consumables: Remove Forced Ads and four premium skins. There are no subscriptions, no loot boxes and no random rewards for money. Coins are spent only on cosmetic items in the Shop (Studio tab); they never expire.
 
-HOW TO TEST PURCHASES (Sandbox)
-Purchases are enabled for the App Review / TestFlight Sandbox environment of this build. No demo account is needed; use your Sandbox Apple Account when StoreKit asks.
+No demo account is needed. Use your Sandbox Apple Account when StoreKit asks. Purchases are enabled for the Sandbox environment used by App Review.
+
+HOW TO TEST
 1. Launch the app and finish the short username setup if shown.
-2. Remove Forced Ads: tap SHOP, then BUY COINS; Remove Forced Ads is listed below the coin packs. It can be bought as a guest, without creating an account.
-3. Cosmetic skins: tap SHOP, then the PREMIUM tab. Skins can be bought as a guest.
-4. Coin packs: tap SHOP, then BUY COINS. Coin balances are not restored by StoreKit, so before the first coin purchase the app asks you to Sign in with Apple (one tap) so the balance can be recovered on another device. After signing in, the purchase sheet opens and the coins are added once the purchase is confirmed.
-5. Restore Purchases is in the PREMIUM tab and in Settings. After deleting and reinstalling, it restores Remove Forced Ads and skins from Apple's purchase history, also for guests.
+2. Remove Forced Ads (guest OK): SHOP > BUY COINS. It is listed below the coin packs and can be bought without an account.
+3. Premium skins (guest OK): SHOP > Premium tab. Each skin is a separate non-consumable.
+4. Coin packs (Sign in with Apple required): SHOP > BUY COINS, choose a pack. Coin balances are stored on our server and StoreKit cannot restore consumables, so before the first coin purchase the app asks you to Sign in with Apple (one tap) so the balance can be recovered on another device. The purchase sheet then opens; coins are added after Apple's signed transaction is verified by our server.
+5. Spend coins: SHOP > Studio tab. Buy a single item from the Quack Attack, Purrfect Tap or Boom Mode collection, then buy a collection bundle (it unlocks only the items you do not own yet). Coin purchases show a confirmation with the coin price before anything is deducted.
+6. Preview Studio: Studio tab > Open Preview Studio. Every item and collection can be tried for free; previewing never charges coins or money and changes nothing until you equip or unlock.
+7. Restore Purchases: Premium tab or Settings. After deleting and reinstalling, it restores Remove Forced Ads and skins from Apple's purchase history, also for guests. Coin balances are restored by signing in with the same Apple Account.
 
 ADS
-Remove Forced Ads permanently removes automatic interstitial and banner ads. Clearly labeled rewarded ads remain available after the purchase; they are always optional, only shown when the player taps them, have daily limits and are never required to play, progress or finish any mode.
+Remove Forced Ads permanently removes automatic interstitial ads. Clearly labelled rewarded ads remain available after the purchase; they are always optional, shown only when the player taps them, have daily limits and are never required to play, progress or finish any mode.
 
 WHAT EACH PRODUCT DOES
-Coins buy cosmetic items in the in-game shop only. Skins change colors and effects only; timing zones, indicator geometry, scoring and difficulty are unchanged. Every purchase is verified with Apple's signed transaction before it is delivered. Cloud Backup is optional and not required for Remove Forced Ads or skins.
+Coins buy cosmetic items only. Skins and Studio items change how the game looks, sounds and feels; timing zones, indicator geometry, scoring, lives, speed and difficulty are unchanged. Every purchase is verified with Apple's signed transaction before it is delivered. Cloud Backup is optional and not required for Remove Forced Ads or skins.
 
 The attached review screenshot shows the purchase surface for this product.
