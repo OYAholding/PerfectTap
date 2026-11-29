@@ -1,5 +1,11 @@
 # supabase/proposals — NOT migrations
 
+> **PROMOTED (2026-11-29, 1.2.0 unified release).** `2026112800_cosmetic_studio_catalog.sql`
+> is now `supabase/migrations/20261129100000_cosmetic_studio_catalog.sql` (F1–F4 verified,
+> plus protected Studio ids enforced in every economy mode) and its pgTAP is
+> `supabase/tests/database/cosmetic_studio_catalog.test.sql`. The files below are kept only
+> as the review record; edit the migration, not the proposal.
+
 Files in this folder are **proposals for review**. The Supabase CLI never applies
 them (`supabase db reset` / `db push` only read `supabase/migrations/`).
 
