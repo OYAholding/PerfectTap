@@ -1,0 +1,19 @@
+WHAT'S NEW IN 1.2.0 (for review)
+1. In-app purchases (first submission): 4 consumable coin packs (com.perfecttap.coins.500/1200/3000/8000) and 5 non-consumables (com.perfecttap.removeads and skins com.perfecttap.skin.neonpulse/liquidchrome/glitchmode/cosmicgold). All 9 are attached to this version. Purchases are enabled in the Sandbox environment used by App Review.
+2. Cosmetic Studio: SHOP > Studio tab. Three collections (Quack Attack, Purrfect Tap, Boom Mode) with items for the tap button, sounds, life icons, effects and haptics, bought with coins. Cosmetics never change timing, scoring, lives or speed.
+3. Preview Studio: Studio tab > Open Preview Studio. Free try-on of every item and collection; it never charges coins or money.
+4. Practice Session (PRACTICE on the mode screen) and progress/stats screens.
+
+HOW TO TEST PURCHASES (no demo account needed; use your Sandbox Apple Account)
+- Remove Forced Ads: SHOP > BUY COINS (below the coin packs). Works as a guest.
+- Premium skins: SHOP > Premium tab. Work as a guest.
+- Coin packs: SHOP > BUY COINS. The first coin purchase asks you to Sign in with Apple (one tap), because coin balances live on our server and StoreKit cannot restore consumables; signing in lets the balance be recovered. Coins are added after our server verifies Apple's signed transaction.
+- Spend coins: SHOP > Studio tab. Buy one item, then a collection bundle (it unlocks only the items you do not own yet). A confirmation shows the coin price before anything is deducted.
+- Restore Purchases: Premium tab or Settings (restores Remove Forced Ads and skins, also for guests).
+
+OTHER
+No login is required to play: a player account is created automatically after choosing a name. Sign in with Apple is requested only for coin packs and optional Cloud Backup.
+Ads: rewarded ads are optional (revive / double coins), shown only when the player taps them. Remove Forced Ads removes automatic interstitial ads.
+App Tracking Transparency: the system prompt appears on first launch, before the ad SDK starts or any ad is requested. In the EEA, UK and Switzerland, Google's consent message (UMP) is shown first, then the ATT prompt. Denying tracking keeps all features; ads are then non-personalized.
+Privacy choices: Settings > Privacy. Account deletion: Settings > Delete Account.
+Offensive usernames can be reported via Settings > Support (PerfectTap@oyaholding.com).
