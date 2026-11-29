@@ -17,7 +17,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | Marketing version / build | 1.2.0 / 6 in `project.yml`; next upload ≥ 7 (verify against ASC) |
 | Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
 | ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
-| Stage | Wave 0 (integration) in progress |
+| Stage | Wave 1 (agents B/C/D/E running; Lead flag policy committed `e61425c`) |
 | Next authorized action | Baseline tests on `f90c141`, then Wave 1 agents |
 
 ## Architecture decisions (plan V3)
