@@ -179,7 +179,14 @@ struct LuckyWheelView: View {
 
         let winIndex: Int
         let economy = EconomyManager.shared.service
-        if economy.isAuthoritative {
+        let path = await EconomyManager.shared.resolvedCoinPath()
+        if path == .undetermined {
+            isSpinning = false
+            canSpin = true
+            availabilityMessage = "The wheel is temporarily unavailable. Please try again when you're online."
+            return
+        }
+        if path == .authoritative {
             // The server picks the segment; the animation lands on it.
             switch await economy.spinWheel() {
             case .landed(let index, _) where segments.indices.contains(index):

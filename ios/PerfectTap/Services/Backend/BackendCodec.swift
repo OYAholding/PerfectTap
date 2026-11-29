@@ -110,10 +110,11 @@ enum BackendCodec {
         p.equippedTapFX    = data["equipped_tapfx"] as? String ?? "fx_default"
         p.equippedTrail    = data["equipped_trail"] as? String ?? "trail_none"
         p.equippedBadge    = data["equipped_badge"] as? String ?? ""
-        // Missing key / null ⇒ nil (no server value: keep the local loadout).
-        // Anything else keeps only the slots and ids this build understands,
+        // Missing key / null / non-object ⇒ nil (no server value: keep the
+        // local loadout; the server likewise keeps its stored value, contract
+        // §6). An object keeps only the slots and ids this build understands,
         // never throws and never grants ownership.
-        if let raw = data[CosmeticLoadoutSync.wireKey], !(raw is NSNull) {
+        if let raw = data[CosmeticLoadoutSync.wireKey] as? [String: Any] {
             p.equippedCosmetics = CosmeticLoadoutSync.encode(CosmeticLoadoutSync.decode(raw))
         }
         p.dailyRewardStreak    = intValue(data["daily_reward_streak"]) ?? 0

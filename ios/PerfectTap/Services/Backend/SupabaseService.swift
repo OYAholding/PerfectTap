@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import os
 #if canImport(FirebaseAuth)
 import FirebaseAuth
 #endif
@@ -298,8 +299,10 @@ final class SupabaseService: GameBackend {
     /// Sends a StoreKit 2 signed transaction to the `verify-purchase` edge
     /// function, which verifies it with Apple's certificates and records it in
     /// the purchase ledger idempotently (unique transaction ID).
+    /// `invalid_environment` (Xcode / LocalTesting JWS, contract §5) is NOT
+    /// definitive on the client: never credited and never finished, only logged.
     static let definitiveRejections: Set<String> = [
-        "invalid_signature", "wrong_bundle", "invalid_transaction", "invalid_environment", "missing_account_token",
+        "invalid_signature", "wrong_bundle", "invalid_transaction", "missing_account_token",
     ]
 
     /// Maps a `verify-purchase` reply. A refunded/revoked transaction must
@@ -332,6 +335,11 @@ final class SupabaseService: GameBackend {
             return .unavailable
         }
         let code = object?["error"] as? String ?? ""
+        if code == "invalid_environment" {
+            os.Logger(subsystem: "com.perfecttap.app", category: "Purchases")
+                .error("verify-purchase invalid_environment (HTTP \(httpStatus, privacy: .public)): kept unfinished, not credited")
+            return .unavailable
+        }
         return definitiveRejections.contains(code) ? .rejected(code) : .unavailable
     }
 

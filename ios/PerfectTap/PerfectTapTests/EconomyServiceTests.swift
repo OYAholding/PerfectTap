@@ -32,13 +32,25 @@ final class FakeEconomyRemote: EconomyRemote {
         return response
     }
 
-    func purchaseItem(_ itemID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
+    /// Session uid seen by the RPC layer at send time (nil = matches any).
+    var sessionUID: (() -> String?)?
+    var expectedUIDs: [String] = []
+
+    func purchaseItem(_ itemID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
+        expectedUIDs.append(expectedUID)
+        if let session = sessionUID?(), session.lowercased() != expectedUID.lowercased() {
+            return .failure(.server("account_changed"))
+        }
         purchases.append((itemID, eventKey))
         onPurchase?()
         return purchaseResponse
     }
 
-    func purchaseBundle(_ bundleID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
+    func purchaseBundle(_ bundleID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
+        expectedUIDs.append(expectedUID)
+        if let session = sessionUID?(), session.lowercased() != expectedUID.lowercased() {
+            return .failure(.server("account_changed"))
+        }
         bundlePurchases.append((bundleID, eventKey))
         onPurchase?()
         return bundleResponse
@@ -71,6 +83,8 @@ final class EconomyHarness {
     var commerceGate: CommerceGateDecision = .open
     var gateChecks: [CommerceKind] = []
     var commerceClosedCalls = 0
+    var cosmeticSyncRequests = 0
+    var policyRefreshRequests = 0
     /// true: the service reads/writes the real `PlayerProfile` store (what
     /// `EconomyManager` reads), for tests that go through EconomyManager.
     let sharedProfile: Bool
@@ -107,6 +121,8 @@ final class EconomyHarness {
             defaults: defaults,
             now: { [weak self] in self?.clock ?? Date() },
             rewardedPollDelays: [],
+            requestPolicyRefresh: { [weak self] in self?.policyRefreshRequests += 1 },
+            requestCosmeticSync: { [weak self] in self?.cosmeticSyncRequests += 1 },
             commerceGate: { [weak self] kind in
                 self?.gateChecks.append(kind)
                 return self?.commerceGate ?? .closed(.policyUnavailable)

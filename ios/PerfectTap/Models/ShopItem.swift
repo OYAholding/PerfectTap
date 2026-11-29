@@ -180,14 +180,18 @@ extension ShopItem {
 // Every purchasable cosmetic slot item is an ordinary `ShopItem` (category
 // `.cosmetics`, id `<collection>.<slot>`), so ownership (`ownedItems`), the
 // legacy coin buy, restore, account switching and cloud sync work unchanged.
-// Prices: `EconomyConfig.current.shopPrice(itemID:fallback:)` with the catalog's
-// PROPOSED price as fallback (UNAPPROVED — docs/cosmetics/SHOP_CATALOG_PROPOSAL.md).
+// Display prices: ONE table, the `price` / `bundlePrice` fields of the
+// collection specs in Models/Cosmetics/CosmeticCatalog.swift (PROPOSED,
+// UNAPPROVED — docs/cosmetics/SHOP_CATALOG_PROPOSAL.md). They are display only:
+// the server charges its own price (whichever config is active, e.g.
+// `balanced-premium-rc1` or `cosmetic-studio-rc1`) and the client shows what
+// it charged. EconomyConfig is never consulted for Studio ids.
 extension ShopItem {
 
     /// Purchasable cosmetic items (free Classic defaults excluded).
     static let cosmetics: [ShopItem] = CosmeticCatalog.items.filter { !$0.isDefault }.map { item in
         ShopItem(id: item.id, name: item.name, category: .cosmetics,
-                 price: EconomyConfig.current.shopPrice(itemID: item.id, fallback: item.proposedPrice),
+                 price: item.proposedPrice,
                  icon: item.slot.systemImage, rarity: item.rarity)
     }
 
@@ -220,7 +224,7 @@ extension ShopItem {
 
     /// Live price of a full bundle (nothing owned yet).
     static func cosmeticBundlePrice(_ bundle: CosmeticBundle) -> Int {
-        EconomyConfig.current.shopPrice(itemID: bundle.id, fallback: bundle.proposedPrice)
+        CosmeticCatalog.bundles.first { $0.id == bundle.id }?.proposedPrice ?? 0
     }
 }
 

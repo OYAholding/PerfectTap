@@ -280,16 +280,19 @@ struct SeasonPassView: View {
     }
 
     private func grantReward(_ reward: SeasonReward, tierID: Int, profile: inout PlayerProfile) -> Bool {
+        // L4: the authoritative check applies to every item reward (the old
+        // `case .avatar, .theme, .badge where …` bound the `where` to `.badge` only).
+        if Self.itemRewardIsServerGranted(reward.type, authoritative: EconomyManager.shared.service.isAuthoritative) {
+            // `season_tier` grants the premium item server side when the
+            // profile has season_premium; the outbox result adds it locally.
+            return true
+        }
         switch reward.type {
         case .coins(let amount):
             // Flag OFF: local credit as before. Flag ON: `season_tier` event.
             EconomyManager.shared.service.recordGrant(
                 .seasonTier(seasonID: season.id, tier: tierID), legacyCoins: amount,
                 countsTowardTotalEarned: true, profile: &profile)
-            return true
-        case .avatar, .theme, .badge where EconomyManager.shared.service.isAuthoritative:
-            // Flag ON: `season_tier` grants the premium item server side when
-            // the profile has season_premium; the outbox result adds it locally.
             return true
         case .avatar(let id):
             guard knownAvatarRewardIDs.contains(id) else {
@@ -319,6 +322,15 @@ struct SeasonPassView: View {
                 profile.ownedItems.append(id)
             }
             return true
+        }
+    }
+
+    /// Item rewards (avatar, theme, badge) are granted by the server on the
+    /// authoritative path; on the legacy path they are granted locally.
+    static func itemRewardIsServerGranted(_ type: SeasonReward.RewardType, authoritative: Bool) -> Bool {
+        switch type {
+        case .coins: return false
+        case .avatar, .theme, .badge: return authoritative
         }
     }
 

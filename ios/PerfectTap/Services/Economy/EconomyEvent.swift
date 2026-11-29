@@ -584,17 +584,39 @@ enum CommercePolicy {
         }
     }
 
-    /// Which coin path runs grants / spends for this account. The legacy path
-    /// only while nothing says otherwise; once the account has seen the
-    /// authoritative economy (sticky marker) or the current policy says a
-    /// post-cutover mode, always the authoritative one (outbox, server RPCs).
-    static func usesAuthoritativePath(authoritativeCompiled: Bool, hasSeenAuthoritative: Bool,
-                                      snapshot: ClientPolicySnapshot?, uid: String?) -> Bool {
-        guard authoritativeCompiled else { return false }
-        if hasSeenAuthoritative { return true }
-        guard let snapshot, snapshot.belongs(to: uid) else { return false }
-        return snapshot.policy.economyMode.isPostCutover
+    /// Which coin path runs grants / spends for this account (fail closed):
+    /// - no capability compiled in: legacy (pre-1.2.0, unchanged);
+    /// - sticky marker, or a policy for this uid in a post-cutover mode:
+    ///   authoritative (outbox, server RPCs);
+    /// - a FRESH `legacy` policy for this uid and no marker: legacy;
+    /// - anything else (no policy yet, offline launch, stale, `activating`,
+    ///   marker unreadable before first unlock without a fresh legacy answer):
+    ///   undetermined. Nothing is credited locally; grants are queued / held
+    ///   and settled once the server's answer is known.
+    static func coinPath(authoritativeCompiled: Bool, hasSeenAuthoritative: Bool,
+                         snapshot: ClientPolicySnapshot?, uid: String?, now: Date) -> EconomyCoinPath {
+        guard authoritativeCompiled else { return .legacy }
+        if hasSeenAuthoritative { return .authoritative }
+        guard let snapshot, snapshot.belongs(to: uid) else { return .undetermined }
+        if snapshot.policy.economyMode.isPostCutover { return .authoritative }
+        if snapshot.policy.economyMode == .legacy, snapshot.isFresh(now: now) { return .legacy }
+        return .undetermined
     }
+
+    static func usesAuthoritativePath(authoritativeCompiled: Bool, hasSeenAuthoritative: Bool,
+                                      snapshot: ClientPolicySnapshot?, uid: String?,
+                                      now: Date = Date()) -> Bool {
+        coinPath(authoritativeCompiled: authoritativeCompiled, hasSeenAuthoritative: hasSeenAuthoritative,
+                 snapshot: snapshot, uid: uid, now: now) != .legacy
+    }
+}
+
+/// The coin path for the signed-in account (see `CommercePolicy.coinPath`).
+enum EconomyCoinPath: Equatable {
+    case legacy
+    case authoritative
+    /// Server answer unknown: no local credit, no local spend.
+    case undetermined
 }
 
 /// `minSupportedBuild` UX (never a security boundary).

@@ -131,7 +131,9 @@ enum EconomyFlushReason: String {
 
 @MainActor
 protocol EconomyService: AnyObject {
+    /// true unless the coin path is `.legacy` (undetermined is fail closed).
     var isAuthoritative: Bool { get }
+    var coinPath: EconomyCoinPath { get }
     var status: EconomyStatus { get }
 
     /// Records a coin source. Flag OFF: adds `legacyCoins` to `profile` (and to
@@ -177,6 +179,9 @@ protocol EconomyService: AnyObject {
     func refreshConfirmedBalance() async
     /// The signed-in user changed (sign-in, account switch, sign-out).
     func accountDidChange()
+    /// The client policy changed: settle grants held while the coin path was
+    /// undetermined (legacy ⇒ credit locally, authoritative ⇒ server owns them).
+    func settleHeldGrants()
 }
 
 // MARK: - Remote seam (faked in tests)
@@ -184,8 +189,10 @@ protocol EconomyService: AnyObject {
 @MainActor
 protocol EconomyRemote: AnyObject {
     func submit(_ event: EconomyEvent) async -> Result<EconomyRPCResult, EconomyRemoteFailure>
-    func purchaseItem(_ itemID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure>
-    func purchaseBundle(_ bundleID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure>
+    /// `expectedUID`: the account the purchase was confirmed for. The remote
+    /// refuses (`account_changed`) if the session's uid differs at send time.
+    func purchaseItem(_ itemID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure>
+    func purchaseBundle(_ bundleID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure>
     func loadState() async -> Result<EconomyStateSnapshot, EconomyRemoteFailure>
     func loadProfile() async -> PlayerProfile?
 }
@@ -211,8 +218,9 @@ final class SupabaseEconomyRemote: EconomyRemote {
         }
     }
 
-    func purchaseItem(_ itemID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
+    func purchaseItem(_ itemID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
         guard let service else { return .failure(.network) }
+        guard service.currentUID?.lowercased() == expectedUID.lowercased() else { return .failure(.server("account_changed")) }
         do {
             return .success(Self.result(try await service.purchaseEconomyItem(itemID, eventID: eventKey)))
         } catch {
@@ -220,8 +228,9 @@ final class SupabaseEconomyRemote: EconomyRemote {
         }
     }
 
-    func purchaseBundle(_ bundleID: String, eventKey: UUID) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
+    func purchaseBundle(_ bundleID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
         guard let service else { return .failure(.network) }
+        guard service.currentUID?.lowercased() == expectedUID.lowercased() else { return .failure(.server("account_changed")) }
         do {
             return .success(Self.result(try await service.purchaseEconomyBundle(bundleID, eventID: eventKey)))
         } catch {
@@ -261,7 +270,11 @@ final class LedgerEconomyService: EconomyService {
 
     let status = EconomyStatus()
 
-    private let authoritative: () -> Bool
+    private let path: () -> EconomyCoinPath
+    /// Asks for a background policy refresh (path undetermined at grant time).
+    private let requestPolicyRefresh: () -> Void
+    /// Re-reads the server copy of Studio ownership (bundle `already_owned`).
+    private let requestCosmeticSync: () -> Void
     private let currentUserID: () -> String?
     private let remote: EconomyRemote
     private let outboxDirectory: URL
@@ -294,6 +307,7 @@ final class LedgerEconomyService: EconomyService {
     }
 
     init(authoritative: (() -> Bool)? = nil,
+         coinPath: (() -> EconomyCoinPath)? = nil,
          currentUserID: (() -> String?)? = nil,
          remote: EconomyRemote? = nil,
          outboxDirectory: URL = EconomyOutbox.defaultDirectory,
@@ -303,10 +317,24 @@ final class LedgerEconomyService: EconomyService {
          defaults: UserDefaults = .standard,
          now: @escaping () -> Date = Date.init,
          rewardedPollDelays: [TimeInterval] = [2, 6, 15],
+         requestPolicyRefresh: (() -> Void)? = nil,
+         requestCosmeticSync: (() -> Void)? = nil,
          commerceGate: ((CommerceKind) async -> CommerceGateDecision)? = nil,
          onCommerceClosed: (() -> Void)? = nil,
          observeForeground: Bool = true) {
-        self.authoritative = authoritative ?? { EconomyRuntime.shared.usesAuthoritativePath }
+        if let coinPath {
+            self.path = coinPath
+        } else if let authoritative {
+            self.path = { authoritative() ? .authoritative : .legacy }
+        } else {
+            self.path = { EconomyRuntime.shared.coinPath }
+        }
+        self.requestCosmeticSync = requestCosmeticSync ?? {
+            Task { @MainActor in await EconomyManager.shared.syncCosmeticsFromServer() }
+        }
+        self.requestPolicyRefresh = requestPolicyRefresh ?? {
+            Task { @MainActor in await EconomyRuntime.shared.refresh() }
+        }
         self.commerceGate = commerceGate ?? { await EconomyRuntime.shared.prepare($0) }
         self.onCommerceClosed = onCommerceClosed ?? { EconomyRuntime.shared.invalidate() }
         // Defaults resolved here: they touch main-actor singletons.
@@ -328,7 +356,8 @@ final class LedgerEconomyService: EconomyService {
         }
     }
 
-    var isAuthoritative: Bool { authoritative() }
+    var coinPath: EconomyCoinPath { path() }
+    var isAuthoritative: Bool { path() != .legacy }
 
     /// Estimates for "pending" coins use the candidate config while ON.
     private var estimateConfig: EconomyConfig { isAuthoritative ? .balancedPremiumRC1 : .legacy }
@@ -376,7 +405,8 @@ final class LedgerEconomyService: EconomyService {
     private func refreshPending() {
         let queued = isAuthoritative ? (currentOutbox()?.pendingCoins ?? 0) : 0
         let awaiting = awaitingVerification.values.reduce(0, +)
-        let total = queued + awaiting
+        let held = heldGrants().reduce(0) { $0 + max(0, $1.delta) }
+        let total = queued + awaiting + held
         if status.pendingCoins != total { status.pendingCoins = total }
     }
 
@@ -394,7 +424,15 @@ final class LedgerEconomyService: EconomyService {
         }
         // Earned-coins statistic stays a local stat; the balance does not move.
         if countsTowardTotalEarned, legacyCoins > 0 { profile.stats.totalCoinsEarned += legacyCoins }
-        guard let source = grant.outboxSource else { return nil }
+        let undetermined = coinPath == .undetermined
+        if undetermined { requestPolicyRefresh() }
+        guard let source = grant.outboxSource else {
+            // M1: no outbox source (legacy entry point). While the server's
+            // answer is unknown, hold it instead of crediting or losing it.
+            // The stat was counted above, so it is not counted again.
+            if undetermined, legacyCoins > 0 { holdGrant(legacyCoins, countsTowardTotalEarned: false) }
+            return nil
+        }
         let event = EconomyEvent(eventKey: UUID(), source: source, payload: grant.payload,
                                  createdAt: now(), estimatedCoins: max(0, legacyCoins))
         guard let outbox = currentOutbox() else {
@@ -438,7 +476,7 @@ final class LedgerEconomyService: EconomyService {
         let profile = loadProfile()
         guard !EconomyManager.isOwned(item.id, in: profile) else { return true }
         guard spendableBalance(profile: profile) >= item.price else { return false }
-        switch await remote.purchaseItem(item.id, eventKey: UUID()) {
+        switch await remote.purchaseItem(item.id, eventKey: UUID(), expectedUID: uid) {
         case .success(let result):
             guard EconomyErrorPolicy.acceptedStatuses.contains(result.status) else { return false }
             applyServerResult(result, forUser: uid, grantedItems: [item.id])
@@ -470,8 +508,8 @@ final class LedgerEconomyService: EconomyService {
         let balanceBefore = status.confirmedBalance
         let outcome: Result<EconomyRPCResult, EconomyRemoteFailure>
         switch target {
-        case .item(let id):   outcome = await remote.purchaseItem(id, eventKey: UUID())
-        case .bundle(let id): outcome = await remote.purchaseBundle(id, eventKey: UUID())
+        case .item(let id):   outcome = await remote.purchaseItem(id, eventKey: UUID(), expectedUID: uid)
+        case .bundle(let id): outcome = await remote.purchaseBundle(id, eventKey: UUID(), expectedUID: uid)
         }
         // Switched accounts while the request was in flight: the server applied
         // it to the account that sent it; nothing is written to this profile.
@@ -484,7 +522,7 @@ final class LedgerEconomyService: EconomyService {
                 return .failed(result.status)
             }
             if result.status == "already_owned" {
-                applyServerResult(result, forUser: uid, grantedItems: target.allItemIDs)
+                applyOwnershipConfirmation(result, target: target, forUser: uid)
                 return .alreadyOwned
             }
             let granted = target.grantedItemIDs(serverItemIDs: result.itemIDs)
@@ -497,7 +535,7 @@ final class LedgerEconomyService: EconomyService {
             return .purchased(granted: granted, charged: charged)
         case .failure(.server(let code)):
             if code == "already_owned" {
-                applyServerResult(EconomyRPCResult(status: code), forUser: uid, grantedItems: target.allItemIDs)
+                applyOwnershipConfirmation(EconomyRPCResult(status: code), target: target, forUser: uid)
                 return .alreadyOwned
             }
             logDrop(source: "cosmetic_purchase", failure: .server(code))
@@ -513,6 +551,19 @@ final class LedgerEconomyService: EconomyService {
         case .failure(.network):
             logDrop(source: "cosmetic_purchase", failure: .network)
             return .failed("network")
+        }
+    }
+
+    /// `already_owned`: a single item is owned (server said so for that id).
+    /// L1: for a bundle it only says nothing was missing server side; nothing
+    /// is granted locally, the server copy of ownership is re-read instead.
+    private func applyOwnershipConfirmation(_ result: EconomyRPCResult, target: CosmeticPurchaseTarget, forUser uid: String) {
+        switch target {
+        case .item:
+            applyServerResult(result, forUser: uid, grantedItems: target.allItemIDs)
+        case .bundle:
+            applyServerResult(result, forUser: uid, grantedItems: [])
+            requestCosmeticSync()
         }
     }
 
@@ -534,7 +585,7 @@ final class LedgerEconomyService: EconomyService {
     // MARK: Interactive claims (outbox first, then sent immediately)
 
     func claimDailyReward(estimatedCoins: Int) async -> DailyClaimOutcome {
-        guard isAuthoritative, let outbox = currentOutbox() else { return .failed("economy_unavailable") }
+        guard coinPath == .authoritative, let outbox = currentOutbox() else { return .failed("economy_unavailable") }
         let event = EconomyEvent(eventKey: UUID(), source: .dailyReward, payload: [:],
                                  createdAt: now(), estimatedCoins: estimatedCoins)
         outbox.enqueue(event)
@@ -561,7 +612,7 @@ final class LedgerEconomyService: EconomyService {
     }
 
     func spinWheel() async -> WheelSpinOutcome {
-        guard isAuthoritative, let outbox = currentOutbox() else { return .failed("economy_unavailable") }
+        guard coinPath == .authoritative, let outbox = currentOutbox() else { return .failed("economy_unavailable") }
         let event = EconomyEvent(eventKey: UUID(), source: .wheel, payload: [:], createdAt: now())
         outbox.enqueue(event)
         switch await deliverNow(event, outbox: outbox) {
@@ -623,6 +674,13 @@ final class LedgerEconomyService: EconomyService {
     }
 
     func rewardedAdCompleted(_ placement: RewardClaimLimiter.Placement, legacyCoins: Int) {
+        if coinPath == .undetermined {
+            // M1: held until the server's economy is known (legacy ⇒ credited
+            // locally, authoritative ⇒ the SSV callback credits the ledger).
+            if legacyCoins > 0 { holdGrant(legacyCoins, countsTowardTotalEarned: true) }
+            requestPolicyRefresh()
+            return
+        }
         guard isAuthoritative else {
             guard legacyCoins > 0 else { return }
             let source: CoinSource = placement == .doubleCoins ? .gameplay : .rewardedAd
@@ -659,6 +717,15 @@ final class LedgerEconomyService: EconomyService {
 
     func applyPurchasedCoins(_ delta: Int) {
         guard delta != 0 else { return }
+        if coinPath == .undetermined {
+            // M1 / L3 (e.g. Transaction.updates in the background before the
+            // first unlock or before any policy): never credit or debit
+            // locally on a guess. Legacy ⇒ settled locally later; authoritative
+            // ⇒ the server ledger owns the credit / refund.
+            holdGrant(delta, countsTowardTotalEarned: delta > 0)
+            requestPolicyRefresh()
+            return
+        }
         guard isAuthoritative else {
             var profile = loadProfile()
             if delta > 0 {
@@ -816,7 +883,8 @@ final class LedgerEconomyService: EconomyService {
     }
 
     func refreshConfirmedBalance() async {
-        guard isAuthoritative, let uid = currentUserID()?.lowercased() else { return }
+        // Never overwrite the local balance while the path is undetermined.
+        guard coinPath == .authoritative, let uid = currentUserID()?.lowercased() else { return }
         guard case .success(let state) = await remote.loadState() else { return }
         guard currentUserID()?.lowercased() == uid else { return }
         status.legacyStatus = state.legacyStatus
@@ -837,6 +905,78 @@ final class LedgerEconomyService: EconomyService {
         flushTask?.cancel()
         retryTask = nil
         flushTask = nil
+    }
+
+    // MARK: Held grants (M1: coin path undetermined)
+
+    struct HeldGrant: Codable, Equatable {
+        var delta: Int
+        var countsTowardTotalEarned: Bool
+    }
+
+    private func heldKey(_ uid: String) -> String { "perfecttap.economy.heldGrants.\(uid.lowercased())" }
+
+    func heldGrants() -> [HeldGrant] {
+        guard let uid = currentUserID(), !uid.isEmpty, let data = defaults.data(forKey: heldKey(uid)),
+              let held = try? JSONDecoder().decode([HeldGrant].self, from: data) else { return [] }
+        return held
+    }
+
+    private func writeHeld(_ held: [HeldGrant], uid: String) {
+        if held.isEmpty {
+            defaults.removeObject(forKey: heldKey(uid))
+        } else if let data = try? JSONEncoder().encode(held) {
+            defaults.set(data, forKey: heldKey(uid))
+        }
+    }
+
+    private func holdGrant(_ delta: Int, countsTowardTotalEarned: Bool) {
+        guard let uid = currentUserID(), !uid.isEmpty else {
+            // No account: cannot be attributed safely (same rule as the outbox).
+            Self.analytics("economy_event_unattributed", ["source": "held_grant"])
+            return
+        }
+        writeHeld(heldGrants() + [HeldGrant(delta: delta, countsTowardTotalEarned: countsTowardTotalEarned)], uid: uid)
+        refreshPending()
+    }
+
+    func settleHeldGrants() {
+        guard let uid = currentUserID()?.lowercased(), !uid.isEmpty else { return }
+        switch coinPath {
+        case .undetermined:
+            return
+        case .authoritative:
+            // The server owns these (ledger credit, SSV, outbox events).
+            let held = heldGrants()
+            if !held.isEmpty {
+                writeHeld([], uid: uid)
+                Self.analytics("economy_held_grants_server_owned", ["count": "\(held.count)"])
+            }
+            refreshPending()
+            scheduleFlush(reason: .retry)
+        case .legacy:
+            // A fresh `legacy` policy for an account that never saw the
+            // authoritative economy: credit what was held, plus the queued
+            // events' estimates (their stat was already counted), locally.
+            let held = heldGrants()
+            let outbox = currentOutbox()
+            let events = outbox?.events ?? []
+            guard !held.isEmpty || !events.isEmpty else { return }
+            var profile = loadProfile()
+            for grant in held {
+                if grant.delta > 0 {
+                    profile.coins += grant.delta
+                    if grant.countsTowardTotalEarned { profile.stats.totalCoinsEarned += grant.delta }
+                } else {
+                    profile.coins = max(0, profile.coins + grant.delta)
+                }
+            }
+            profile.coins += events.reduce(0) { $0 + max(0, $1.estimatedCoins) }
+            writeHeld([], uid: uid)
+            _ = outbox?.removeAll()
+            persistLegacy(profile)
+            refreshPending()
+        }
     }
 
     func accountDidChange() {
@@ -1000,13 +1140,27 @@ final class EconomyRuntime: ObservableObject {
         return markers.hasSeenAuthoritative(uid: uid)
     }
 
-    /// True ⇒ grants go to the outbox, spending is server side, no local coin
-    /// mutation at all (`LedgerEconomyService.isAuthoritative`).
-    var usesAuthoritativePath: Bool {
+    /// Coin path of the signed-in account (fail closed, see `CommercePolicy.coinPath`).
+    var coinPath: EconomyCoinPath {
         let uid = self.uid
-        return CommercePolicy.usesAuthoritativePath(authoritativeCompiled: authoritativeCompiled(),
-                                                    hasSeenAuthoritative: hasSeenAuthoritative(uid: uid),
-                                                    snapshot: snapshot, uid: uid)
+        return CommercePolicy.coinPath(authoritativeCompiled: authoritativeCompiled(),
+                                       hasSeenAuthoritative: hasSeenAuthoritative(uid: uid),
+                                       snapshot: snapshot, uid: uid, now: now())
+    }
+
+    /// True ⇒ no local coin mutation at all (`LedgerEconomyService.isAuthoritative`).
+    var usesAuthoritativePath: Bool { coinPath != .legacy }
+
+    /// H1: which merge rules an identity merge into the signed-in account
+    /// uses. Capability builds decide fail closed: the legacy rules (max
+    /// coins, unions) only when neither account has the sticky marker AND a
+    /// policy fetched now for the new uid says exactly `legacy`.
+    func authoritativeMergeRules(previousUID: String?) async -> Bool {
+        guard authoritativeCompiled() else { return false }
+        guard let uid else { return true }
+        if hasSeenAuthoritative(uid: previousUID) || hasSeenAuthoritative(uid: uid) { return true }
+        guard let fetched = await fetch(for: uid), self.uid == uid else { return true }
+        return fetched.policy.economyMode != .legacy
     }
 
     /// The cached policy only if it belongs to the signed-in uid and is fresh.

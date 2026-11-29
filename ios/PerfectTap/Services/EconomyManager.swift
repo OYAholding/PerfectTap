@@ -56,7 +56,16 @@ final class EconomyManager {
     /// A fetched policy changed something: deliver queued earnings if the
     /// authoritative path is now active (no-op on the legacy path).
     private func policyDidChange() {
+        service.settleHeldGrants()
         service.scheduleFlush(reason: .retry)
+    }
+
+    /// Interactive claims (daily reward, wheel) decide their path only on a
+    /// known server answer: an undetermined path re-reads the policy first.
+    /// Still undetermined (offline) ⇒ the caller shows "try again later".
+    func resolvedCoinPath() async -> EconomyCoinPath {
+        if service.coinPath == .undetermined { await EconomyRuntime.shared.refresh() }
+        return service.coinPath
     }
 
     /// Pulls the server's Studio ownership and loadout once (launch / account
@@ -65,15 +74,33 @@ final class EconomyManager {
     /// dropped and their slots fall back to Classic.
     func syncCosmeticsFromServer() async {
         guard CosmeticStudioFlag.isEnabled, let uid = Backend.shared.currentUID else { return }
+        let startedAt = Date()
         guard let server = await Backend.shared.loadProfile(), Backend.shared.currentUID == uid else { return }
-        applyServerCosmetics(server)
+        applyServerCosmetics(server, fetchStartedAt: startedAt)
+    }
+
+    // MARK: Stale server copies (M3)
+
+    private static let lastStudioPurchaseKeyPrefix = "perfecttap.cosmetics.lastStudioPurchase."
+
+    /// When this account last changed Studio ownership through a purchase.
+    func lastStudioPurchase(uid: String) -> Date? {
+        UserDefaults.standard.object(forKey: Self.lastStudioPurchaseKeyPrefix + uid.lowercased()) as? Date
+    }
+
+    func recordStudioPurchase(uid: String, at date: Date = Date()) {
+        UserDefaults.standard.set(date, forKey: Self.lastStudioPurchaseKeyPrefix + uid.lowercased())
     }
 
     /// Applies a freshly loaded server copy of the signed-in profile to the
     /// local one: Studio ownership (server only) and the merged loadout.
     /// Touches nothing else (local progress may be newer than the server's).
-    func applyServerCosmetics(_ server: PlayerProfile) {
+    /// `fetchStartedAt`: when the request for `server` was sent. A copy
+    /// requested before this account's last Studio purchase is stale (it may
+    /// not contain the item just bought) and is ignored.
+    func applyServerCosmetics(_ server: PlayerProfile, fetchStartedAt: Date) {
         guard CosmeticStudioFlag.isEnabled, let uid = Backend.shared.currentUID?.lowercased() else { return }
+        if let last = lastStudioPurchase(uid: uid), fetchStartedAt <= last { return }
         var profile = currentProfile()
         guard profile.uid.lowercased() == uid, server.uid.isEmpty || server.uid.lowercased() == uid else { return }
         let reconciled = Self.reconcileStudioOwnership(local: profile.ownedItems, server: server.ownedItems)
@@ -104,7 +131,8 @@ final class EconomyManager {
     /// Add coins from a legacy entry point. Flag OFF: unchanged local credit.
     /// Flag ON: no local mutation (each source has its own server path).
     func addCoins(_ amount: Int, source: CoinSource) {
-        guard amount > 0, !service.isAuthoritative else { return }
+        // Undetermined path: recordGrant holds it (M1) instead of crediting.
+        guard amount > 0, service.coinPath != .authoritative else { return }
         _ = updateProfile { profile in
             self.service.recordGrant(.legacy(source), legacyCoins: amount,
                                      countsTowardTotalEarned: true, profile: &profile)
@@ -433,7 +461,12 @@ final class EconomyManager {
         guard !cosmeticPurchaseInFlight else { return .inProgress }
         cosmeticPurchaseInFlight = true
         defer { cosmeticPurchaseInFlight = false }
+        let uid = Backend.shared.currentUID
+        // Marked before the request: a server copy fetched while it is in
+        // flight must not undo the purchase locally (M3).
+        if let uid { recordStudioPurchase(uid: uid) }
         let result = await service.purchaseCosmetic(target)
+        if let uid { recordStudioPurchase(uid: uid) }
         CosmeticLoadoutStore.shared.refresh()
         return result
     }

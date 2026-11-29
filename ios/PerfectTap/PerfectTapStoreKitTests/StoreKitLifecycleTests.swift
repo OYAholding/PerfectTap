@@ -223,6 +223,22 @@ final class StoreKitLifecycleTests: XCTestCase {
         XCTAssertFalse(finished)
     }
 
+    /// M2 (Lead decision): under the hold a verified non-consumable is
+    /// unlocked from Apple's signed history but NOT finished.
+    func testFulfillmentHoldUnlocksNonConsumableWithoutFinishing() async throws {
+        guard #available(iOS 17.0, *) else { return }
+        let held = SupabaseService.purchaseVerification(
+            httpStatus: 503, body: Data(#"{"status":"fulfillment_held","retryable":true}"#.utf8))
+        let pm = manager(SwitchableVerifier(held))
+        let id = try await buy(SpecialProductID.removeAds.rawValue, token: accountToken)
+        let outcome = await pm.handleForTesting(try await signed(id))
+        XCTAssertEqual(outcome, .provisional([.grantNoAds]))
+        XCTAssertTrue(profile().noAds, "unlocked from Apple's verified history")
+        XCTAssertEqual(coins(), 100, "no coins")
+        let unfinished = await isUnfinished(id)
+        XCTAssertTrue(unfinished, "never finished while the server has not acknowledged it")
+    }
+
     func testConsumableNeverCreditsAnotherAccount() async throws {
         guard #available(iOS 17.0, *) else { return }
         let verifier = SwitchableVerifier(.verified)
