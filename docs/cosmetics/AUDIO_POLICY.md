@@ -58,7 +58,7 @@ Visual effects use the same events: GOOD and GREAT fire the Tap Effect, and the 
 - **Default tones.** These keep the exact pre-Studio round-robin.
 - **Themed priority.** Themed voices use the same round-robin but skip any node that is still playing a *high-priority* sound (perfect, miss, lifeLost, gameOver). A burst of quick taps therefore can't cut a PERFECT tail. If all 8 nodes hold ringing priority sounds, the round-robin node is reused, so voices stay bounded. This can't happen at human tap rates with sounds ≤ 900 ms.
 - **Preview node.** One extra node, separate from the pool, plays Studio previews. `stopPreview()` stops only that node.
-- **Headroom.** Files are loudness-matched to the default tones (see AUDIO_MANIFEST.md). The frequent tap/good/great sounds are soft-limited to ≤ −9 dBFS (0.35), so three overlapping rapid taps sum below full scale. All other sounds peak ≤ −3 dBFS. The mixer and its volume are unchanged, so default output is identical. There is deliberately no output limiter: a look-ahead limiter would add latency to every sound, default included.
+- **Headroom.** Files are loudness-matched to the default tones (see AUDIO_MANIFEST.md). The frequent tap/good/great sounds are soft-limited to ≤ −9 dBFS (0.35), so three overlapping rapid taps sum below full scale. All other sounds peak ≤ −3 dBFS. `python3 scripts/audio/check_loudness.py` verifies this on the committed files (no clipping, ceilings, true peak ≤ −1 dBTP, per-event duration, loudness spread across packs and versus Classic); see AUDIO_MANIFEST.md. The mixer and its volume are unchanged, so default output is identical. There is deliberately no output limiter: a look-ahead limiter would add latency to every sound, default included.
 
 ## 3. Loading, caching, lifecycle
 

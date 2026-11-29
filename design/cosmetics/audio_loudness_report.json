@@ -1,0 +1,541 @@
+{
+  "pass": true,
+  "failures": [],
+  "warnings": [
+    "quack_attack_lifeLost: -2.6 LU vs Classic comboBreak",
+    "quack_attack_perfect: 2.7 LU vs Classic perfect",
+    "purrfect_tap_lifeLost: -3.0 LU vs Classic comboBreak",
+    "boom_mode_miss: -2.7 LU vs Classic miss"
+  ],
+  "classic": {
+    "perfect": {
+      "durationMs": 190.0,
+      "peakDbfs": -10.84,
+      "truePeakDbtp": -10.83,
+      "rmsDbfs": -20.74,
+      "lufsM": -24.0,
+      "clipped": 0
+    },
+    "great": {
+      "durationMs": 160.0,
+      "peakDbfs": -14.92,
+      "truePeakDbtp": -14.92,
+      "rmsDbfs": -22.96,
+      "lufsM": -27.46,
+      "clipped": 0
+    },
+    "good": {
+      "durationMs": 130.0,
+      "peakDbfs": -14.94,
+      "truePeakDbtp": -14.94,
+      "rmsDbfs": -23.02,
+      "lufsM": -28.59,
+      "clipped": 0
+    },
+    "miss": {
+      "durationMs": 230.0,
+      "peakDbfs": -14.89,
+      "truePeakDbtp": -13.99,
+      "rmsDbfs": -24.63,
+      "lufsM": -27.48,
+      "clipped": 0
+    },
+    "comboBreak": {
+      "durationMs": 290.0,
+      "peakDbfs": -12.4,
+      "truePeakDbtp": -11.57,
+      "rmsDbfs": -23.55,
+      "lufsM": -25.42,
+      "clipped": 0
+    }
+  },
+  "sounds": [
+    {
+      "durationMs": 880.0,
+      "peakDbfs": -14.48,
+      "truePeakDbtp": -14.48,
+      "rmsDbfs": -26.4,
+      "lufsM": -25.3,
+      "clipped": 0,
+      "id": "quack_attack_gameOver",
+      "pack": "quack_attack",
+      "event": "gameOver",
+      "classicRef": "comboBreak",
+      "deltaVsClassic": 0.12
+    },
+    {
+      "durationMs": 120.0,
+      "peakDbfs": -11.67,
+      "truePeakDbtp": -11.67,
+      "rmsDbfs": -22.58,
+      "lufsM": -28.27,
+      "clipped": 0,
+      "id": "quack_attack_good_v1",
+      "pack": "quack_attack",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": 0.32
+    },
+    {
+      "durationMs": 120.0,
+      "peakDbfs": -11.92,
+      "truePeakDbtp": -11.92,
+      "rmsDbfs": -22.67,
+      "lufsM": -28.28,
+      "clipped": 0,
+      "id": "quack_attack_good_v2",
+      "pack": "quack_attack",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": 0.31
+    },
+    {
+      "durationMs": 120.0,
+      "peakDbfs": -11.78,
+      "truePeakDbtp": -11.78,
+      "rmsDbfs": -22.65,
+      "lufsM": -28.29,
+      "clipped": 0,
+      "id": "quack_attack_good_v3",
+      "pack": "quack_attack",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": 0.3
+    },
+    {
+      "durationMs": 150.0,
+      "peakDbfs": -12.06,
+      "truePeakDbtp": -12.06,
+      "rmsDbfs": -22.28,
+      "lufsM": -26.8,
+      "clipped": 0,
+      "id": "quack_attack_great_v1",
+      "pack": "quack_attack",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": 0.66
+    },
+    {
+      "durationMs": 150.0,
+      "peakDbfs": -13.23,
+      "truePeakDbtp": -13.22,
+      "rmsDbfs": -22.33,
+      "lufsM": -26.84,
+      "clipped": 0,
+      "id": "quack_attack_great_v2",
+      "pack": "quack_attack",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": 0.62
+    },
+    {
+      "durationMs": 150.0,
+      "peakDbfs": -12.63,
+      "truePeakDbtp": -12.63,
+      "rmsDbfs": -22.09,
+      "lufsM": -26.67,
+      "clipped": 0,
+      "id": "quack_attack_great_v3",
+      "pack": "quack_attack",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": 0.79
+    },
+    {
+      "durationMs": 480.0,
+      "peakDbfs": -15.79,
+      "truePeakDbtp": -15.27,
+      "rmsDbfs": -30.91,
+      "lufsM": -28.03,
+      "clipped": 0,
+      "id": "quack_attack_lifeLost",
+      "pack": "quack_attack",
+      "event": "lifeLost",
+      "classicRef": "comboBreak",
+      "deltaVsClassic": -2.61
+    },
+    {
+      "durationMs": 240.0,
+      "peakDbfs": -14.76,
+      "truePeakDbtp": -14.76,
+      "rmsDbfs": -26.09,
+      "lufsM": -28.89,
+      "clipped": 0,
+      "id": "quack_attack_miss",
+      "pack": "quack_attack",
+      "event": "miss",
+      "classicRef": "miss",
+      "deltaVsClassic": -1.41
+    },
+    {
+      "durationMs": 380.0,
+      "peakDbfs": -10.96,
+      "truePeakDbtp": -10.93,
+      "rmsDbfs": -22.74,
+      "lufsM": -21.33,
+      "clipped": 0,
+      "id": "quack_attack_perfect",
+      "pack": "quack_attack",
+      "event": "perfect",
+      "classicRef": "perfect",
+      "deltaVsClassic": 2.67
+    },
+    {
+      "durationMs": 90.0,
+      "peakDbfs": -12.18,
+      "truePeakDbtp": -12.18,
+      "rmsDbfs": -22.79,
+      "lufsM": -29.47,
+      "clipped": 0,
+      "id": "quack_attack_tap",
+      "pack": "quack_attack",
+      "event": "tap",
+      "classicRef": "good",
+      "deltaVsClassic": -0.88
+    },
+    {
+      "durationMs": 850.0,
+      "peakDbfs": -16.39,
+      "truePeakDbtp": -16.39,
+      "rmsDbfs": -27.59,
+      "lufsM": -25.03,
+      "clipped": 0,
+      "id": "purrfect_tap_gameOver",
+      "pack": "purrfect_tap",
+      "event": "gameOver",
+      "classicRef": "comboBreak",
+      "deltaVsClassic": 0.39
+    },
+    {
+      "durationMs": 90.0,
+      "peakDbfs": -13.61,
+      "truePeakDbtp": -13.61,
+      "rmsDbfs": -21.79,
+      "lufsM": -28.83,
+      "clipped": 0,
+      "id": "purrfect_tap_good_v1",
+      "pack": "purrfect_tap",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": -0.24
+    },
+    {
+      "durationMs": 90.0,
+      "peakDbfs": -13.73,
+      "truePeakDbtp": -13.73,
+      "rmsDbfs": -21.82,
+      "lufsM": -28.84,
+      "clipped": 0,
+      "id": "purrfect_tap_good_v2",
+      "pack": "purrfect_tap",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": -0.25
+    },
+    {
+      "durationMs": 90.0,
+      "peakDbfs": -13.47,
+      "truePeakDbtp": -13.46,
+      "rmsDbfs": -21.74,
+      "lufsM": -28.79,
+      "clipped": 0,
+      "id": "purrfect_tap_good_v3",
+      "pack": "purrfect_tap",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": -0.2
+    },
+    {
+      "durationMs": 200.0,
+      "peakDbfs": -11.33,
+      "truePeakDbtp": -11.33,
+      "rmsDbfs": -23.22,
+      "lufsM": -26.39,
+      "clipped": 0,
+      "id": "purrfect_tap_great_v1",
+      "pack": "purrfect_tap",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": 1.07
+    },
+    {
+      "durationMs": 200.0,
+      "peakDbfs": -11.18,
+      "truePeakDbtp": -11.18,
+      "rmsDbfs": -23.17,
+      "lufsM": -26.29,
+      "clipped": 0,
+      "id": "purrfect_tap_great_v2",
+      "pack": "purrfect_tap",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": 1.17
+    },
+    {
+      "durationMs": 200.0,
+      "peakDbfs": -11.6,
+      "truePeakDbtp": -11.6,
+      "rmsDbfs": -23.19,
+      "lufsM": -26.33,
+      "clipped": 0,
+      "id": "purrfect_tap_great_v3",
+      "pack": "purrfect_tap",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": 1.13
+    },
+    {
+      "durationMs": 360.0,
+      "peakDbfs": -13.65,
+      "truePeakDbtp": -13.64,
+      "rmsDbfs": -28.42,
+      "lufsM": -28.46,
+      "clipped": 0,
+      "id": "purrfect_tap_lifeLost",
+      "pack": "purrfect_tap",
+      "event": "lifeLost",
+      "classicRef": "comboBreak",
+      "deltaVsClassic": -3.04
+    },
+    {
+      "durationMs": 220.0,
+      "peakDbfs": -17.73,
+      "truePeakDbtp": -17.73,
+      "rmsDbfs": -24.77,
+      "lufsM": -27.91,
+      "clipped": 0,
+      "id": "purrfect_tap_miss",
+      "pack": "purrfect_tap",
+      "event": "miss",
+      "classicRef": "miss",
+      "deltaVsClassic": -0.43
+    },
+    {
+      "durationMs": 380.0,
+      "peakDbfs": -14.69,
+      "truePeakDbtp": -14.66,
+      "rmsDbfs": -22.86,
+      "lufsM": -21.61,
+      "clipped": 0,
+      "id": "purrfect_tap_perfect",
+      "pack": "purrfect_tap",
+      "event": "perfect",
+      "classicRef": "perfect",
+      "deltaVsClassic": 2.39
+    },
+    {
+      "durationMs": 90.0,
+      "peakDbfs": -14.87,
+      "truePeakDbtp": -14.87,
+      "rmsDbfs": -23.01,
+      "lufsM": -29.99,
+      "clipped": 0,
+      "id": "purrfect_tap_tap",
+      "pack": "purrfect_tap",
+      "event": "tap",
+      "classicRef": "good",
+      "deltaVsClassic": -1.4
+    },
+    {
+      "durationMs": 850.0,
+      "peakDbfs": -14.27,
+      "truePeakDbtp": -14.24,
+      "rmsDbfs": -30.21,
+      "lufsM": -27.27,
+      "clipped": 0,
+      "id": "boom_mode_gameOver",
+      "pack": "boom_mode",
+      "event": "gameOver",
+      "classicRef": "comboBreak",
+      "deltaVsClassic": -1.85
+    },
+    {
+      "durationMs": 70.0,
+      "peakDbfs": -11.28,
+      "truePeakDbtp": -11.24,
+      "rmsDbfs": -25.78,
+      "lufsM": -30.22,
+      "clipped": 0,
+      "id": "boom_mode_good_v1",
+      "pack": "boom_mode",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": -1.63
+    },
+    {
+      "durationMs": 70.0,
+      "peakDbfs": -11.35,
+      "truePeakDbtp": -11.27,
+      "rmsDbfs": -25.67,
+      "lufsM": -30.08,
+      "clipped": 0,
+      "id": "boom_mode_good_v2",
+      "pack": "boom_mode",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": -1.49
+    },
+    {
+      "durationMs": 70.0,
+      "peakDbfs": -11.38,
+      "truePeakDbtp": -11.35,
+      "rmsDbfs": -25.76,
+      "lufsM": -30.22,
+      "clipped": 0,
+      "id": "boom_mode_good_v3",
+      "pack": "boom_mode",
+      "event": "good",
+      "classicRef": "good",
+      "deltaVsClassic": -1.63
+    },
+    {
+      "durationMs": 170.0,
+      "peakDbfs": -11.27,
+      "truePeakDbtp": -10.32,
+      "rmsDbfs": -27.5,
+      "lufsM": -27.9,
+      "clipped": 0,
+      "id": "boom_mode_great_v1",
+      "pack": "boom_mode",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": -0.44
+    },
+    {
+      "durationMs": 170.0,
+      "peakDbfs": -11.3,
+      "truePeakDbtp": -10.71,
+      "rmsDbfs": -27.48,
+      "lufsM": -27.87,
+      "clipped": 0,
+      "id": "boom_mode_great_v2",
+      "pack": "boom_mode",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": -0.41
+    },
+    {
+      "durationMs": 170.0,
+      "peakDbfs": -11.18,
+      "truePeakDbtp": -10.29,
+      "rmsDbfs": -27.4,
+      "lufsM": -27.8,
+      "clipped": 0,
+      "id": "boom_mode_great_v3",
+      "pack": "boom_mode",
+      "event": "great",
+      "classicRef": "great",
+      "deltaVsClassic": -0.34
+    },
+    {
+      "durationMs": 480.0,
+      "peakDbfs": -13.59,
+      "truePeakDbtp": -13.57,
+      "rmsDbfs": -28.1,
+      "lufsM": -27.67,
+      "clipped": 0,
+      "id": "boom_mode_lifeLost",
+      "pack": "boom_mode",
+      "event": "lifeLost",
+      "classicRef": "comboBreak",
+      "deltaVsClassic": -2.25
+    },
+    {
+      "durationMs": 280.0,
+      "peakDbfs": -18.51,
+      "truePeakDbtp": -18.14,
+      "rmsDbfs": -30.98,
+      "lufsM": -30.2,
+      "clipped": 0,
+      "id": "boom_mode_miss",
+      "pack": "boom_mode",
+      "event": "miss",
+      "classicRef": "miss",
+      "deltaVsClassic": -2.72
+    },
+    {
+      "durationMs": 340.0,
+      "peakDbfs": -6.73,
+      "truePeakDbtp": -6.73,
+      "rmsDbfs": -21.11,
+      "lufsM": -23.13,
+      "clipped": 0,
+      "id": "boom_mode_perfect",
+      "pack": "boom_mode",
+      "event": "perfect",
+      "classicRef": "perfect",
+      "deltaVsClassic": 0.87
+    },
+    {
+      "durationMs": 80.0,
+      "peakDbfs": -11.52,
+      "truePeakDbtp": -11.33,
+      "rmsDbfs": -24.91,
+      "lufsM": -30.69,
+      "clipped": 0,
+      "id": "boom_mode_tap",
+      "pack": "boom_mode",
+      "event": "tap",
+      "classicRef": "good",
+      "deltaVsClassic": -2.1
+    }
+  ],
+  "spreads": {
+    "good": {
+      "perPack": {
+        "quack_attack": -28.28,
+        "purrfect_tap": -28.82,
+        "boom_mode": -30.17
+      },
+      "spreadLu": 1.89
+    },
+    "great": {
+      "perPack": {
+        "quack_attack": -26.77,
+        "purrfect_tap": -26.34,
+        "boom_mode": -27.86
+      },
+      "spreadLu": 1.52
+    },
+    "perfect": {
+      "perPack": {
+        "quack_attack": -21.33,
+        "purrfect_tap": -21.61,
+        "boom_mode": -23.13
+      },
+      "spreadLu": 1.8
+    },
+    "miss": {
+      "perPack": {
+        "quack_attack": -28.89,
+        "purrfect_tap": -27.91,
+        "boom_mode": -30.2
+      },
+      "spreadLu": 2.29
+    },
+    "lifeLost": {
+      "perPack": {
+        "quack_attack": -28.03,
+        "purrfect_tap": -28.46,
+        "boom_mode": -27.67
+      },
+      "spreadLu": 0.79
+    },
+    "gameOver": {
+      "perPack": {
+        "quack_attack": -25.3,
+        "purrfect_tap": -25.03,
+        "boom_mode": -27.27
+      },
+      "spreadLu": 2.24
+    },
+    "tap": {
+      "perPack": {
+        "quack_attack": -29.47,
+        "purrfect_tap": -29.99,
+        "boom_mode": -30.69
+      },
+      "spreadLu": 1.22
+    }
+  }
+}

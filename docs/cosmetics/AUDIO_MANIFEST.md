@@ -4,7 +4,7 @@ Machine-readable version: `ios/PerfectTap/Resources/Sounds/audio_manifest.json`.
 
 ## Origin and rights (applies to every file below)
 
-- **Origin.** Original procedural synthesis by `scripts/audio/generate_sound_packs.py` (v1). It uses only the Python stdlib. The master seed is 20261127, and each sound has its own seed (column *seed*).
+- **Origin.** Original procedural synthesis by `scripts/audio/generate_sound_packs.py` (v2, 2026-11-29; v1 was 2026-11-27). It uses only the Python stdlib. The master seed is 20261127, and each sound has its own seed (column *seed*).
 - **What was not used.** No samples, no recordings, nothing downloaded, ripped or AI-generated, and no paid tools.
 - **Animal sounds.** The "duck" and "cat" sounds are **synthesized approximations**: a formant-filtered buzz source. They are not animal recordings.
 - **Rights.** These are original works created for and owned by the PerfectTap project. Commercial use is permitted, and no third-party licence applies.
@@ -13,7 +13,29 @@ Machine-readable version: `ios/PerfectTap/Resources/Sounds/audio_manifest.json`.
   - Environment: Python 3.14.8, macOS 26.2 (25C56), `afconvert` from the OS.
   - Command: `python3 scripts/audio/generate_sound_packs.py --check`.
   - Result: `OK: regenerated output is byte-identical to the committed files`. That covers all 33 CAF files (876,048 bytes) and `audio_manifest.json`.
+- **Reproducibility check, v2, 2026-11-29 (Agent D, release 1.2.0).**
+  - Environment: Python 3.14.8, macOS 26.2, `afconvert` from the OS.
+  - Command: `python3 scripts/audio/generate_sound_packs.py --check`.
+  - Result: `OK: regenerated output is byte-identical to the committed files` (33 CAF files, 876,048 bytes, plus `audio_manifest.json`).
 - **Status.** Every file is **provisional**: synthesized, and nobody has approved it by ear yet.
+
+## v2 changes (2026-11-29): duck and cat voices
+
+Only the 16 duck and cat files changed. File names, formats, counts, durations and byte sizes are identical to v1. The 11 Boom Mode files and the Purrfect `good`/`tap`/`lifeLost` files are byte-identical to v1. The three unused `_tap` files stay (owner decision); `quack_attack_tap` was regenerated with the new quack.
+
+| Voice | v1 | v2 |
+|---|---|---|
+| Quack (all Quack Attack voices) | buzz → 3 formants, F1 opening, amplitude notch | adds a noisy "k" burst at the onset (consonant attack); an irregular ~52 Hz source flutter (the raspy, reedy texture of a real quack); a 7 % pitch hump in the first 40 ms ("qua-"); a nasal pole at 300 Hz and a nasal anti-resonance (notch) at 1.1 kHz; brighter F2 (1.4 → 1.65 kHz) |
+| Meow (Purrfect perfect / miss / gameOver) | buzz → formants i → a → u | adds a closed nasal "m" onset (formants held at 260/1100/2500 Hz for 20–35 ms, softer, then opening); breathy aspiration through the same formants; delayed 5.5 Hz vibrato; kitten pitch (perfect 600 → 860 → 540 Hz, miss 520 → 380 Hz) |
+| Purr (Purrfect great / gameOver) | cosine AM at 25 Hz | discrete glottal pulses (cos⁴ shape, sharper), ±6 % period jitter, alternating exhale/inhale strength (1.0 / 0.72) |
+
+Mastering, ceilings, loudness targets and validation are unchanged. Onset is still ≤ 2 ms on every tap-path sound (worst case 0.73 ms); the quack's half-peak time improved from 3–5.5 ms to 1.4–2 ms because of the "k" attack.
+
+## Loudness / peak check
+
+`python3 scripts/audio/check_loudness.py` (stdlib; parses the CAFs directly) measures every file and the Classic tones and writes `design/cosmetics/audio_loudness_report.md` / `.json`. It fails on clipped samples, a peak above the event ceiling, a true-peak estimate (4× oversampled) above −1 dBTP, a duration above the event maximum, more than 4 LU spread across packs for one event, or more than 4 LU difference from the matching Classic tone. Loudness is BS.1770 K-weighted momentary loudness (400 ms window, short sounds zero-padded): an approximation for one-shots.
+
+Run 2026-11-29 on v2: **PASS**, 0 failures, 4 warnings (2.5–3.0 LU): `quack_attack_perfect` +2.7 LU and `purrfect_tap` / `quack_attack` lifeLost −3.0 / −2.6 LU vs Classic, `boom_mode_miss` −2.7 LU. The perfect sounds are longer (380 ms) than the 190 ms Classic chime, so a 400 ms window sees more energy; the generator matches with a 100 ms window, where they are within 0.1 dB. Largest spread across packs: miss 2.3 LU. No file is clipped; the highest peak is `boom_mode_perfect` at −6.7 dBFS (ceiling −3).
 
 ## Owner review page
 
@@ -106,35 +128,35 @@ These are built-in procedural tones, synthesized at launch by `SoundEngine.sound
 
 ### Quack Attack (`quack_attack`) — 299,072 bytes
 
-Method: a band-limited (PolyBLEP) saw + pulse source at about 180–390 Hz with a fast exponential pitch bend. It runs through 3 parallel resonant band-passes at about 800, 1500 and 2500 Hz, with F1 opening 560 → 820 Hz over the first 25 ms (the closed "q" turning into an open "ack"). An amplitude notch at about 16 ms adds the "q-ack" break.
+Method (v2): a band-limited (PolyBLEP) saw + pulse source at about 180–390 Hz with a fast exponential pitch bend plus a short pitch hump, modulated by an irregular ~52 Hz flutter (rasp). It runs through a nasal pole at 300 Hz and 3 resonant band-passes at about 860, 1650 and 2650 Hz, with F1 opening 560 → 860 Hz over the first 25 ms (the closed "q" turning into an open "ack"), minus a nasal notch at 1.1 kHz. A 20 ms band-passed noise burst at 2.9 kHz is the "k" attack, and an amplitude notch at about 16 ms adds the "q-ack" break.
 
 | id | event | ms | bytes | peak dBFS | loud Δ dB | seed | status |
 |---|---|---|---|---|---|---|---|
-| `quack_attack_tap` | tap (short quack) — **unused** | 90 | 12,034 | −12.2 | −0.1 | 20263193 | unused (owner decision) |
-| `quack_attack_good_v1..v3` | good (soft quack, ±3 % pitch / formant) | 120 | 14,680 ×3 | −12.1 | −0.1 | 20264714 / 20264723 / 20264732 | needs designer |
-| `quack_attack_great_v1..v3` | great (rising, playful quack) | 150 | 17,326 ×3 | −12.6 | 0.0 | 20265671 / 20265681 / 20265691 | needs designer |
-| `quack_attack_perfect` | perfect (double rising quack + sparkle pings) | 380 | 37,612 | −11.3 | 0.0 | 20266782 | needs designer |
-| `quack_attack_miss` | miss (subdued low quack) | 240 | 25,264 | −14.1 | 0.0 | 20264028 | needs designer |
+| `quack_attack_tap` | tap (short quack) — **unused** | 90 | 12,034 | −12.2 | −0.2 | 20263193 | unused (owner decision) |
+| `quack_attack_good_v1..v3` | good (soft quack, ±3 % pitch / formant) | 120 | 14,680 ×3 | −11.7 | −0.2 | 20264714 / 20264723 / 20264732 | needs designer |
+| `quack_attack_great_v1..v3` | great (rising, playful quack) | 150 | 17,326 ×3 | −12.1 | −0.1 | 20265671 / 20265681 / 20265691 | needs designer |
+| `quack_attack_perfect` | perfect (double rising quack + sparkle pings) | 380 | 37,612 | −11.0 | 0.0 | 20266782 | needs designer |
+| `quack_attack_miss` | miss (subdued low quack) | 240 | 25,264 | −14.8 | −0.1 | 20264028 | needs designer |
 | `quack_attack_lifeLost` | life lost (water splash: swept band-pass noise + bubbly sine blips) | 480 | 46,432 | −15.8 | −0.1 | 20267881 | owner listen |
-| `quack_attack_gameOver` | game over (descending "wah-wah" quacks, drooping final note with vibrato) | 880 | 81,712 | −14.3 | 0.0 | 20267788 | needs designer |
+| `quack_attack_gameOver` | game over (descending "wah-wah" quacks, drooping final note with vibrato) | 880 | 81,712 | −14.5 | −0.1 | 20267788 | needs designer |
 
 ### Purrfect Tap (`purrfect_tap`) — 289,370 bytes
 
 Method:
 - **boop / pop:** sines with a pitch drop.
-- **purr:** a 140 Hz band-limited buzz plus 900 Hz band-passed noise, amplitude-modulated at 25 Hz. The AM starts at its peak phase, so the onset isn't delayed. The buzz is kept above about 180 Hz so it is audible on a phone speaker; a real 25–50 Hz purr fundamental isn't.
-- **meow:** a buzz source with a pitch arc, through formants that glide i → a → u (F1 320 → 850 → 380, F2 2300 → 1300 → 850).
+- **purr (v2):** a 140 Hz band-limited buzz plus 900 Hz band-passed noise, gated by discrete ~25 Hz glottal pulses (cos⁴ shape, ±6 % period jitter, alternating exhale/inhale strength). The first pulse is at its peak, so the onset isn't delayed. The buzz is kept above about 180 Hz so it is audible on a phone speaker; a real 25–50 Hz purr fundamental isn't.
+- **meow (v2):** a buzz source plus breath noise with a pitch arc and delayed vibrato, through formants that start closed and nasal ("m": 260 / 1100 / 2500 Hz) and then glide i → a → u (F1 320 → 850 → 380, F2 2300 → 1300 → 850).
 - **chime:** sine bells with an inharmonic ×2.76 partial.
 
 | id | event | ms | bytes | peak dBFS | loud Δ dB | seed | status |
 |---|---|---|---|---|---|---|---|
 | `purrfect_tap_tap` | tap (soft boop 760 → 480 Hz) — **unused** | 90 | 12,034 | −14.9 | −0.1 | 20263230 | unused (owner decision) |
 | `purrfect_tap_good_v1..v3` | good (soft pop, ±3 %) | 90 | 12,034 ×3 | −13.6 | −0.2 | 20264751 / 20264760 / 20264769 | owner listen |
-| `purrfect_tap_great_v1..v3` | great (short purr, 25 Hz AM, ±3 % rate / pitch) | 200 | 21,736 ×3 | −11.2 | −0.2 | 20265708 / 20265718 / 20265728 | needs designer |
-| `purrfect_tap_perfect` | perfect (chime + synthesized meow) | 380 | 37,612 | −14.3 | 0.0 | 20266819 | needs designer |
-| `purrfect_tap_miss` | miss (short subdued meow a → u, low-passed) | 220 | 23,500 | −19.2 | 0.0 | 20264065 | needs designer |
+| `purrfect_tap_great_v1..v3` | great (short purr, ~25 Hz glottal pulses, ±3 % rate / pitch) | 200 | 21,736 ×3 | −11.3 | −0.3 | 20265708 / 20265718 / 20265728 | needs designer |
+| `purrfect_tap_perfect` | perfect (chime + synthesized meow) | 380 | 37,612 | −14.7 | 0.0 | 20266819 | needs designer |
+| `purrfect_tap_miss` | miss (short subdued meow a → u, low-passed) | 220 | 23,500 | −17.7 | 0.0 | 20264065 | needs designer |
 | `purrfect_tap_lifeLost` | life lost (soft puff, low-pass noise 1.8 k → 250 Hz) | 360 | 35,848 | −13.7 | 0.0 | 20267918 | owner listen |
-| `purrfect_tap_gameOver` | game over (fading purr into a sad descending meow) | 850 | 79,066 | −13.6 | 0.0 | 20267825 | needs designer |
+| `purrfect_tap_gameOver` | game over (fading purr into a sad descending meow) | 850 | 79,066 | −16.4 | 0.0 | 20267825 | needs designer |
 
 ### Boom Mode (`boom_mode`) — 287,606 bytes
 
@@ -159,5 +181,6 @@ Method: high-passed noise clicks; pitch-dropping sine thumps (mid "punch" at 130
 ## Recommendations before release
 
 1. The owner should listen to every pack on an iPhone speaker **and** on headphones. For a first pass, use `design/cosmetics/review/index.html`.
-2. Quack Attack and the Purrfect meow/purr voices are the weakest part. Formant synthesis gets "duck-like" and "cat-like" but not convincing. Budget a sound designer pass for the rows marked needs designer.
+2. Quack Attack and the Purrfect meow/purr voices are the weakest part. v2 adds the consonant attack, rasp, nasality and breath that v1 lacked, but formant synthesis is still "duck-like" and "cat-like" rather than convincing. Budget a sound designer pass for the rows marked needs designer, or approve v2 by ear.
 3. If any sound is replaced, keep the file names and the mastering constraints (onset, ceiling, durations). `CosmeticAudioTests` checks durations, onset and format against the bundle.
+4. Re-run `python3 scripts/audio/check_loudness.py` after any change; it must stay PASS.

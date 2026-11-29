@@ -41,7 +41,7 @@ import wave
 SR = 44100
 MASTER_SEED = 20261127
 GENERATOR = "scripts/audio/generate_sound_packs.py"
-SCRIPT_VERSION = 1
+SCRIPT_VERSION = 2
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT_DIR = os.path.join(REPO, "ios", "PerfectTap", "Resources", "Sounds")
@@ -218,10 +218,14 @@ def glide(t_frac, points):
     return points[-1][1]
 
 
-def formant_voice(seconds, f0_fn, formants, rng, jitter=0.004, pulse_mix=0.3, body=0.12, step=16):
+def formant_voice(seconds, f0_fn, formants, rng, jitter=0.004, pulse_mix=0.3, body=0.12, step=16,
+                  breath=0.0, src_mod=None):
     """Buzz source -> parallel resonant band-passes.
 
     formants: list of (center_fn(t_frac), q, gain). Centers may glide (vowel morph).
+    breath:   aspiration noise added to the source (v2), so it is shaped by the same
+              formants -- a breathy, less "synth" voice. 0 = no extra rng draws.
+    src_mod:  optional per-sample source gain (v2: vocal rasp / flutter).
     """
     n = n_samples(seconds)
     jit = 0.0
@@ -232,6 +236,10 @@ def formant_voice(seconds, f0_fn, formants, rng, jitter=0.004, pulse_mix=0.3, bo
             jit = 0.85 * jit + 0.15 * rng.uniform(-1, 1)
         freqs.append(max(40.0, f0_fn(t) * (1.0 + jitter * jit)))
     src = saw_pulse(freqs, pulse_mix=pulse_mix)
+    if breath:
+        src = [v + breath * rng.uniform(-1.0, 1.0) for v in src]
+    if src_mod is not None:
+        src = [v * m for v, m in zip(src, src_mod)]
     out = [0.0] * n
     for center_fn, q, gain in formants:
         bq = Biquad()
@@ -379,22 +387,53 @@ def analyse(ints, event):
 
 # ------------------------------------------------------------- Quack Attack
 
+def rasp_mod(seconds, rng, rate=52.0, depth=0.45):
+    """v2: irregular ~50 Hz amplitude flutter on the voice source -- the raspy,
+    'reedy' texture of a real quack (period jitter makes it organic, not a tremolo).
+    Starts at full gain (phase 0) so the onset is not delayed."""
+    n = n_samples(seconds); out = [0.0] * n
+    ph = 0.0; r = rate
+    for i in range(n):
+        out[i] = 1.0 - depth * (0.5 - 0.5 * math.cos(TWO_PI * ph))
+        ph += r / SR
+        if ph >= 1.0:
+            ph -= 1.0
+            r = rate * (1.0 + rng.uniform(-0.18, 0.18))
+    return out
+
+
 def quack(seconds, f_start, f_end, rng, bend_tau=0.04, rising=False, fshift=1.0,
-          bright=1.0, dip=True, decay_tau=None):
-    """Duck-like 'q-ack': nasal buzz, fast pitch bend, three formants where F1
-    opens over the first ~25 ms (closed 'q' -> open 'ack')."""
+          bright=1.0, dip=True, decay_tau=None, rasp=0.45, kclick=0.5):
+    """Duck-like 'q-ack' (v2).
+
+    v1: nasal buzz, fast pitch bend, three formants where F1 opens over the first
+    ~25 ms (closed 'q' -> open 'ack').
+    v2 additions, all aimed at "duck, not synth": a short noisy 'k' burst at the
+    onset (consonant attack), an irregular ~50 Hz source flutter (rasp), a small
+    pitch hump in the first 40 ms (the 'wa' of 'qua-ck'), a nasal low resonance
+    and a nasal anti-resonance (notch) near 1.1 kHz."""
     if rising:
-        f0 = lambda t: f_start + (f_end - f_start) * (1 - math.exp(-t / bend_tau))
+        base = lambda t: f_start + (f_end - f_start) * (1 - math.exp(-t / bend_tau))
     else:
-        f0 = lambda t: f_end + (f_start - f_end) * math.exp(-t / bend_tau)
+        base = lambda t: f_end + (f_start - f_end) * math.exp(-t / bend_tau)
+    f0 = lambda t: base(t) * (1.0 + 0.07 * math.exp(-((t - 0.022) / 0.014) ** 2))
     open_frac = min(0.3, 0.025 / seconds)
     formants = [
-        (lambda u: fshift * glide(u, [(0, 560), (open_frac, 820), (1, 760)]), 4.0, 1.0),
-        (lambda u: fshift * glide(u, [(0, 1350), (open_frac, 1520), (1, 1450)]), 6.0, 0.75 * bright),
-        (lambda u: fshift * 2500, 8.0, 0.4 * bright),
+        (lambda u: fshift * 300.0, 5.0, 0.35),                     # nasal pole
+        (lambda u: fshift * glide(u, [(0, 560), (open_frac, 860), (1, 780)]), 4.5, 1.0),
+        (lambda u: fshift * glide(u, [(0, 1400), (open_frac, 1650), (1, 1520)]), 7.0, 0.85 * bright),
+        (lambda u: fshift * 2650, 9.0, 0.45 * bright),
     ]
-    v = formant_voice(seconds, f0, formants, rng, pulse_mix=0.35)
+    mod = rasp_mod(seconds, rng, depth=rasp) if rasp else None
+    v = formant_voice(seconds, f0, formants, rng, pulse_mix=0.38, src_mod=mod)
+    notch = filt(v, "bandpass", 1100.0 * fshift, 3.0)            # anti-resonance: v - bp(v)
+    v = [a - 0.55 * b for a, b in zip(v, notch)]
     n = len(v)
+    if kclick:
+        k = mul(filt(noise(min(seconds, 0.02), rng), "bandpass", 2900.0 * fshift, 1.4),
+                exp_env(min(seconds, 0.02), 0.0003, 0.0035))
+        for i in range(len(k)):
+            v[i] += kclick * 2.2 * k[i]
     tau = decay_tau or seconds * 0.45
     for i in range(n):
         t = i / SR
@@ -495,34 +534,55 @@ def purr(seconds, rng, rate=25.0, buzz_hz=140.0, level_fn=None):
     buzz = filt(saw_pulse([buzz_hz] * n, pulse_mix=0.2), "lowpass", 1600.0)
     buzz = filt(buzz, "highpass", 180.0)
     nz = filt(noise(seconds, rng), "bandpass", 900.0, 0.8)
+    # v2: discrete glottal pulses (sharper than a cosine AM) with slightly jittered
+    # period and alternating exhale / inhale strength -- a real purr's "rrr-rrr".
     out = []
+    ph = 0.0; r = rate; k = 0
     for i in range(n):
         t = i / SR
-        am = (0.55 + 0.45 * math.cos(TWO_PI * rate * t)) ** 1.5
+        shape = math.cos(math.pi * ph) ** 4             # peak at ph = 0 (no onset delay)
+        side = 1.0 if (k % 2 == 0) else 0.72
+        am = 0.14 + 0.86 * shape * side
         lvl = level_fn(t) if level_fn else 1.0
         out.append((0.6 * buzz[i] + 0.9 * nz[i]) * am * lvl)
+        ph += r / SR
+        if ph >= 0.5:
+            ph -= 1.0
+            k += 1
+            r = rate * (1.0 + rng.uniform(-0.06, 0.06))
     return out
 
 
-def meow(seconds, rng, f0_points, vowels, attack=0.012, release=0.06, bright=1.0):
-    """Cat-like 'meow': pitch arc + formant glide i -> a -> u (synthesized
-    approximation, not a recording)."""
-    f0 = lambda t: glide(t / seconds, f0_points)
+def meow(seconds, rng, f0_points, vowels, attack=0.012, release=0.06, bright=1.0,
+         nasal=0.035, breath=0.18, vibrato=0.012):
+    """Cat-like 'meow' (v2): pitch arc + formant glide i -> a -> u (synthesized
+    approximation, not a recording).
+
+    v2 additions: a closed, nasal 'm' onset (formants held low for `nasal` s,
+    then opening), breathy aspiration through the formants, and a delayed ~5.5 Hz
+    vibrato on the sustained part -- together they read as a kitten 'mew' rather
+    than a vowel synth."""
+    nf = min(0.4, nasal / seconds)
+    vib = lambda t: 1.0 + vibrato * math.sin(TWO_PI * 5.5 * t) * min(1.0, max(0.0, t - 0.06) / 0.08)
+    f0 = lambda t: glide(t / seconds, f0_points) * vib(t)
+    vw = [(0.0, VOWEL_M)] + [(nf + p * (1 - nf), v) for p, v in vowels]
     formants = [
-        (lambda u: glide(u, [(p, v[0]) for p, v in vowels]), 6.0, 1.0),
-        (lambda u: glide(u, [(p, v[1]) for p, v in vowels]), 8.0, 0.7 * bright),
-        (lambda u: glide(u, [(p, v[2]) for p, v in vowels]), 10.0, 0.35 * bright),
+        (lambda u: glide(u, [(p, v[0]) for p, v in vw]), 6.0, 1.0),
+        (lambda u: glide(u, [(p, v[1]) for p, v in vw]), 8.0, 0.7 * bright),
+        (lambda u: glide(u, [(p, v[2]) for p, v in vw]), 10.0, 0.35 * bright),
     ]
-    v = formant_voice(seconds, f0, formants, rng, jitter=0.006, pulse_mix=0.25, body=0.08)
-    n = len(v); na = n_samples(attack); nr = n_samples(release)
+    v = formant_voice(seconds, f0, formants, rng, jitter=0.006, pulse_mix=0.25, body=0.08, breath=breath)
+    n = len(v); na = n_samples(attack); nr = n_samples(release); nn = max(1, n_samples(nasal))
     for i in range(n):
         a = min(1.0, (i + 1) / max(1, na))
+        a *= 0.55 + 0.45 * min(1.0, i / nn)        # the 'm' is softer than the open vowel
         if i > n - nr:
             a *= (n - i) / nr
         v[i] *= a
     return v
 
 
+VOWEL_M = (260, 1100, 2500)   # closed, nasal 'm' (v2)
 VOWEL_I = (320, 2300, 3000)
 VOWEL_A = (850, 1300, 2700)
 VOWEL_U = (380, 850, 2400)
@@ -545,11 +605,11 @@ def purr_pack(rng_for):
     r = rng_for("pt.perfect")
     out = zeros(0.38)
     mix_into(out, chime(0.38, r, [1568, 2349, 3136], spacing=0.07, amp=0.55), 0.0)
-    m = meow(0.33, r, [(0, 520), (0.35, 760), (1, 470)], [(0, VOWEL_I), (0.4, VOWEL_A), (1, VOWEL_U)])
+    m = meow(0.33, r, [(0, 600), (0.35, 860), (1, 540)], [(0, VOWEL_I), (0.4, VOWEL_A), (1, VOWEL_U)])
     mix_into(out, m, 0.03, 0.9)
     s[("perfect", 1)] = out
-    m = meow(0.22, rng_for("pt.miss"), [(0, 430), (1, 320)], [(0, VOWEL_A), (1, VOWEL_U)],
-             attack=0.002, release=0.07, bright=0.5)
+    m = meow(0.22, rng_for("pt.miss"), [(0, 520), (0.3, 540), (1, 380)], [(0, VOWEL_A), (1, VOWEL_U)],
+             attack=0.002, release=0.07, bright=0.5, nasal=0.02)
     s[("miss", 1)] = filt(m, "lowpass", 2000)
     r = rng_for("pt.lifeLost")
     puff = filt(noise(0.36, r), "lowpass", 1800.0, 0.7, f_end=250.0)
@@ -558,8 +618,8 @@ def purr_pack(rng_for):
     out = zeros(0.85)
     mix_into(out, purr(0.34, r, rate=24.0, buzz_hz=125.0,
                        level_fn=lambda t: math.exp(-t / 0.25)), 0.0, 0.8)
-    m = meow(0.55, r, [(0, 560), (0.25, 600), (1, 290)], [(0, VOWEL_A), (0.5, VOWEL_A), (1, VOWEL_U)],
-             attack=0.03, release=0.15, bright=0.8)
+    m = meow(0.55, r, [(0, 600), (0.25, 660), (1, 330)], [(0, VOWEL_A), (0.5, VOWEL_A), (1, VOWEL_U)],
+             attack=0.03, release=0.15, bright=0.8, vibrato=0.02)
     mix_into(out, m, 0.26)
     s[("gameOver", 1)] = out
     return s
