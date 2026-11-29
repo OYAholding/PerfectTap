@@ -15,11 +15,13 @@
 #   pt-support.sh legacy-queue [limit]
 #   pt-support.sh refund-watch [days]
 #   pt-support.sh economy-watch [days] [limit]
+#   pt-support.sh status                         (economy mode, activation progress, held purchases)
 #
 # Mutating (require PT_CONFIRM=yes, operator, ticket, reason; audited):
 #   pt-support.sh adjust <uid> <delta> <ticket> "<reason>"
 #   pt-support.sh legacy-resolve <uid> <balance> <ticket> "<reason>"
-#   pt-support.sh contain economy|purchases <ticket> "<reason>"
+#   pt-support.sh contain economy|purchases <ticket> "<reason>"   (C1)
+#   pt-support.sh hold on|off <ticket> "<reason>"                 (C2 fulfilment hold)
 #
 # Local verification: PT_SUPPORT_DB_URL=postgresql://postgres:postgres@127.0.0.1:55622/postgres
 set -euo pipefail
@@ -99,10 +101,23 @@ case "$cmd" in
     esac
     [[ "${PT_CONFIRM:-}" == "yes" ]] || die "containment: re-run with PT_CONFIRM=yes"
     [[ -n "${PT_SUPPORT_OPERATOR:-}" ]] || die "set PT_SUPPORT_OPERATOR"
-    psql "$PT_SUPPORT_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "$file"
+    psql "$PT_SUPPORT_DB_URL" -X -q -v ON_ERROR_STOP=1 -v operator="$PT_SUPPORT_OPERATOR" -v ticket="$2" \
+      -v reason="$3" -f "$file"
     psql "$PT_SUPPORT_DB_URL" -X -q -v ON_ERROR_STOP=1 -v k="$kind" -v o="$PT_SUPPORT_OPERATOR" -v t="$2" -v r="$3" \
       <<< "select private.support_log_containment(:'k', :'o', :'t', :'r');"
     echo "contained: $1 (logged in private.support_actions)" ;;
-  ""|-h|--help|help) sed -n '2,24p' "$0" ;;
+  status)
+    ro "select jsonb_pretty(private.economy_activation_progress());" -A -t
+    ro "select mode, state_version, active_config_version, activated_at, cosmetic_purchases_enabled, fulfillment_hold, min_supported_build, updated_by, updated_at from private.economy_runtime;"
+    ro "select environment, sales_enabled, updated_by, updated_at from private.iap_sales_control order by environment;" ;;
+  hold)
+    [[ $# -eq 3 && ( "$1" == on || "$1" == off ) ]] || die "usage: hold on|off <ticket> \"<reason>\""
+    [[ "${PT_CONFIRM:-}" == "yes" ]] || die "hold: re-run with PT_CONFIRM=yes"
+    [[ -n "${PT_SUPPORT_OPERATOR:-}" ]] || die "set PT_SUPPORT_OPERATOR"
+    h=false; [[ "$1" == on ]] && h=true
+    psql "$PT_SUPPORT_DB_URL" -X -q -v ON_ERROR_STOP=1 -v operator="$PT_SUPPORT_OPERATOR" -v ticket="$2" -v reason="$3" \
+      -v hold="$h" -f supabase/rollback/20261129110000_fulfillment_hold.sql
+    echo "fulfilment hold: $1 (logged in private.support_actions)" ;;
+  ""|-h|--help|help) sed -n '2,26p' "$0" ;;
   *) die "unknown command '$cmd' (see --help)" ;;
 esac
