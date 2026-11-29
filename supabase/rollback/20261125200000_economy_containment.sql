@@ -1,32 +1,39 @@
--- Emergency containment for the authoritative economy
--- (20261125130443 + 20261125200000). Preserves every ledger, claim, review
--- and balance row. Run only against the confirmed PerfectTap project, together
--- with 20261122120000_purchase_containment.sql when purchases must stop too.
+-- Emergency economy containment (C1). Run only against the confirmed PerfectTap
+-- project, as the database owner, with psql variables:
+--   -v operator=… -v ticket=… -v reason='…(>= 10 chars)'
 --
--- Effect: no active economy config ⇒ every client economy RPC fails with
--- `economy_disabled` and save_profile falls back to the pre-authoritative
--- guard; coin-shop rows are disabled; rewarded-ad SSV grants stop.
+-- Effect: authoritative → contained (NEVER legacy: once activated, the economy
+-- cannot return to the legacy client-trusted path). Coin purchases, bundles,
+-- gameplay / quest / wheel / daily rewards and rewarded-ad SSV grants answer
+-- `economy_contained` (retryable); save_profile keeps coins pinned and
+-- server-owned items protected; cosmetic purchases and both sales switches are
+-- closed. StoreKit purchases, refunds, revocations, reversals and restores are
+-- still processed (record_verified_purchase is never revoked). Combine with
+-- 20261129110000_fulfillment_hold.sql (C2) when paid credits must stop too.
+-- Preserves every ledger, claim, review and balance row.
 begin;
-
-update private.economy_configs set active = false where active;
-update private.economy_shop_items set enabled = false where enabled;
-
-revoke execute on function public.record_verified_rewarded_claim(uuid, uuid, text, text, uuid, smallint)
-  from service_role;
-revoke execute on function public.submit_economy_event(uuid, text, jsonb)
-  from authenticated;
--- The private bodies carry their own grants; revoke them too (defense in depth).
-revoke execute on function private.record_verified_rewarded_claim(uuid, uuid, text, text, uuid, smallint)
-  from service_role;
-revoke execute on function private.submit_economy_event(uuid, text, jsonb)
-  from authenticated;
-
-insert into private.economy_events (user_id, kind, detail)
-values (null, 'economy_backend_contained', jsonb_build_object('at', now()));
-
+select set_config('pt.operator', :'operator', true), set_config('pt.ticket', :'ticket', true),
+       set_config('pt.reason', :'reason', true);
+do $$
+declare rt private.economy_runtime; ctl text;
+begin
+  select * into rt from private.economy_runtime where id for update;
+  if rt.mode = 'authoritative' then
+    perform private.economy_transition('contained', rt.state_version, current_setting('pt.reason'), null, null,
+                                       current_setting('pt.operator'), current_setting('pt.ticket') || ':contain');
+  elsif rt.mode <> 'contained' then
+    raise exception 'economy containment applies to an activated economy (mode %); use the purchase containment', rt.mode;
+  end if;
+  foreach ctl in array array['cosmetic_purchases_enabled', 'sales_enabled_production', 'sales_enabled_sandbox'] loop
+    select * into rt from private.economy_runtime where id for update;
+    perform private.set_economy_control(ctl, 'false'::jsonb, rt.state_version, current_setting('pt.reason'),
+                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':' || ctl);
+  end loop;
+end $$;
+select mode, state_version, cosmetic_purchases_enabled, fulfillment_hold from private.economy_runtime;
 commit;
 
--- Recovery: re-grant the two functions above, re-enable approved shop rows and
--- re-activate the approved config (requires approved_by/approved_at) only after
--- the incident is understood. Never delete ledger rows or edit balances here;
--- corrections are new ledger events.
+-- Recovery: private.economy_transition('authoritative', <state_version>, '<reason>')
+-- (optionally p_config_version => '<another approved config>'), then reopen the
+-- switches with private.set_economy_control. Never delete ledger rows or edit
+-- balances here; corrections are new ledger events.

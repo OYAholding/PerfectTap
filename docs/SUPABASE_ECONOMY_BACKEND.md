@@ -10,6 +10,13 @@ here is deployed, and `balanced-premium-rc1` stays `active = false`.
 | pgTAP | `supabase/tests/database/economy_sources.test.sql` (122 assertions), `season_calendar.test.sql` (35) |
 | AdMob SSV Edge Function | `supabase/functions/admob-ssv/index.ts`, logic in `_shared/admob.ts`, tests in `_shared/admob.test.ts` |
 
+> **2026-11-29:** the economy mode is now the single row
+> `private.economy_runtime` (legacy → activating → authoritative ↔ contained);
+> `economy_configs.active` is derived from it. Activation, containment (C1),
+> fulfilment hold (C2), environments, `get_client_policy` and protected Studio
+> ids are specified in `docs/ECONOMY_RUNTIME_CONTRACT.md`, which supersedes
+> the "no config is active" / containment wording below.
+
 ## Behaviour while no config is active (production today)
 
 Nothing changes. `private.sanitize_economy` dispatches to the previous body

@@ -24,6 +24,27 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('role', 'postgres', true);
   select set_config('request.jwt.claims', '', true);
 $$;
+create function pg_temp.sv() returns bigint language sql security definer as $$
+  select state_version from private.economy_runtime
+$$;
+-- Owner activation through the audited runtime path (legacy → activating →
+-- reconcile batches → authoritative). Test database only.
+create function pg_temp.activate(v text) returns void language plpgsql as $$
+declare run uuid; n int;
+begin
+  update private.economy_configs set approved_by = coalesce(approved_by, 'pgtap'), approved_at = coalesce(approved_at, now())
+  where version = v;
+  perform private.economy_transition('activating', pg_temp.sv(), 'pgtap activation', v);
+  select reconcile_run_id into run from private.economy_runtime;
+  loop
+    select count(*) into n from private.economy_reconcile_batch(run, 1000);
+    exit when n = 0;
+  end loop;
+  perform private.economy_transition('authoritative', pg_temp.sv(), 'pgtap cutover');
+end $$;
+create function pg_temp.transition(t text, cfg text default null) returns jsonb language sql as $$
+  select private.economy_transition(t, pg_temp.sv(), 'pgtap transition', cfg)
+$$;
 create function pg_temp.data(uid uuid) returns jsonb language sql security definer as $$
   select data from private.profile_data where id = uid
 $$;
@@ -40,8 +61,7 @@ select ok(pg_temp.data('ffffffff-0000-0000-0000-000000000005')->'owned_items' ? 
   'M3 filter is inert until a config has ever been approved');
 
 -- ---------- activate (test DB only) ----------
-update private.economy_configs set active = true, approved_by = 'pgtap', approved_at = now()
-where version = 'balanced-premium-rc1';
+select pg_temp.activate('balanced-premium-rc1');
 update private.economy_shop_items set enabled = true where config_version = 'balanced-premium-rc1';
 
 select pg_temp.as_user('ffffffff-0000-0000-0000-000000000001');
@@ -103,13 +123,13 @@ select is(public.submit_economy_event(gen_random_uuid(), 'achievement', '{"achie
 
 -- ---------- M3: during containment clients cannot add server-owned items ----------
 select pg_temp.as_admin();
-update private.economy_configs set active = false where active;   -- containment
+select pg_temp.transition('contained');   -- containment (C1)
 select pg_temp.as_user('ffffffff-0000-0000-0000-000000000001');
 select lives_ok($$ select save_profile('{"username":"hard_one","owned_items":["theme_neon","avatar_unicorn"]}'::jsonb) $$, 'save');
 select ok(not (get_my_profile()->'owned_items' ? 'avatar_unicorn'), 'M3: contained economy keeps shop items server-owned');
 select ok(get_my_profile()->'owned_items' ? 'theme_neon', 'M3: owned items are preserved');
 select pg_temp.as_admin();
-update private.economy_configs set active = true where version = 'balanced-premium-rc1';
+select pg_temp.transition('authoritative');
 
 -- ---------- C2 / H1: legacy claims after activation ----------
 insert into legacy.players (firebase_uid, username, friend_code, data) values
@@ -119,7 +139,9 @@ insert into private.legacy_snapshot_uids values ('fb_snapshot');
 select pg_temp.as_user('ffffffff-0000-0000-0000-000000000002');
 select lives_ok($$ select save_profile('{"username":"","coins":0}'::jsonb) $$, 'empty profile first');
 select pg_temp.as_admin();
-update private.economy set legacy_status = 'accepted', confirmed_balance = 300 where user_id = 'ffffffff-0000-0000-0000-000000000002';
+-- 300 ledger coins through the audited ledger (a claim counts ledger coins, never a raw column).
+select private.support_adjust_balance('ffffffff-0000-0000-0000-000000000002', 300, 'pgtap', 'H1-FIXTURE',
+  'fixture balance through the ledger');
 select is(public.claim_legacy_profile_fresh('ffffffff-0000-0000-0000-000000000002', 'fb_snapshot')->>'status', 'claimed', 'claim');
 select is((pg_temp.econ('ffffffff-0000-0000-0000-000000000002')).legacy_opening_balance, 1100::bigint,
   'H1: claimed coins join the balance as a reviewed candidate (800 + 300), not lost');

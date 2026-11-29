@@ -28,6 +28,27 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('role', 'postgres', true);
   select set_config('request.jwt.claims', '', true);
 $$;
+create function pg_temp.sv() returns bigint language sql security definer as $$
+  select state_version from private.economy_runtime
+$$;
+-- Owner activation through the audited runtime path (legacy → activating →
+-- reconcile batches → authoritative). Test database only.
+create function pg_temp.activate(v text) returns void language plpgsql as $$
+declare run uuid; n int;
+begin
+  update private.economy_configs set approved_by = coalesce(approved_by, 'pgtap'), approved_at = coalesce(approved_at, now())
+  where version = v;
+  perform private.economy_transition('activating', pg_temp.sv(), 'pgtap activation', v);
+  select reconcile_run_id into run from private.economy_runtime;
+  loop
+    select count(*) into n from private.economy_reconcile_batch(run, 1000);
+    exit when n = 0;
+  end loop;
+  perform private.economy_transition('authoritative', pg_temp.sv(), 'pgtap cutover');
+end $$;
+create function pg_temp.transition(t text, cfg text default null) returns jsonb language sql as $$
+  select private.economy_transition(t, pg_temp.sv(), 'pgtap transition', cfg)
+$$;
 create function pg_temp.data(uid uuid) returns jsonb language sql security definer as $$
   select data from private.profile_data where id = uid
 $$;
@@ -104,11 +125,11 @@ select ok(not has_function_privilege('authenticated', 'public.record_verified_re
   'anon/authenticated cannot record rewarded claims');
 select ok(has_function_privilege('service_role', 'public.record_verified_rewarded_claim(uuid,uuid,text,text,uuid,smallint)', 'EXECUTE'),
   'service role records rewarded claims');
-select ok(not has_function_privilege('authenticated', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric)', 'EXECUTE')
-  and not has_function_privilege('anon', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric)', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE'),
   'anon/authenticated cannot run reconciliation');
-select ok(has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric)', 'EXECUTE'),
-  'service role can run reconciliation');
+select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE'),
+  'reconciliation is owner-only (not even the service role)');
 select ok(not has_function_privilege('authenticated', 'private.apply_economy_delta(uuid,uuid,text,bigint,text,jsonb)', 'EXECUTE')
   and not has_function_privilege('service_role', 'private.apply_economy_delta(uuid,uuid,text,bigint,text,jsonb)', 'EXECUTE'),
   'raw delta is internal only');
@@ -128,9 +149,15 @@ select throws_ok($$ select public.submit_economy_event(gen_random_uuid(), 'wheel
 
 -- =========================== ACTIVATE ===========================
 select pg_temp.as_admin();
-update private.economy_configs set active = true, approved_by = 'pgtap', approved_at = now()
-where version = 'balanced-premium-rc1';
+select pg_temp.activate('balanced-premium-rc1');
 update private.economy_shop_items set enabled = true;
+-- Fixture: u3 / u5 stay unreconciled after the cutover, the state a legacy
+-- claim made after activation leaves (after_legacy_claim_economy → pending;
+-- no ledger coins yet, so confirmed_balance 0).
+update private.economy set legacy_status = 'pending', confirmed_balance = 0
+where user_id = 'cccccccc-0000-0000-0000-000000000003';
+update private.economy set legacy_status = 'pending', confirmed_balance = 0
+where user_id = 'cccccccc-0000-0000-0000-000000000005';
 
 select pg_temp.as_user('cccccccc-0000-0000-0000-000000000001');
 select save_profile('{"username":"src_one","coins":99999}'::jsonb);
@@ -322,7 +349,7 @@ select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000002'
 select throws_ok($$ select public.record_verified_purchase('cccccccc-0000-0000-0000-000000000001', 'ta-1', 'ta-1',
   'com.perfecttap.coins.500', 'Sandbox', now()) $$, 'P0001', 'owned_by_other_account', 'a transaction never credits a second user');
 select is((select count(*)::int from private.economy_events
-  where event_key = private.deterministic_uuid('iap_coins:ta-1')), 1, 'exactly one ledger credit for the transaction');
+  where event_key = private.iap_event_key('iap_coins', 'Sandbox', 'ta-1')), 1, 'exactly one ledger credit for the transaction');
 select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000003', 'ta-3', 'ta-3',
   'com.perfecttap.coins.500', 'Sandbox', now()), 'granted', 'pending-legacy account can buy coins');
 select is((pg_temp.data('cccccccc-0000-0000-0000-000000000003')->>'coins')::bigint, 3500::bigint,
@@ -383,7 +410,7 @@ select throws_ok($$ insert into private.economy_grants (user_id, source, grant_k
           'eeeeeeee-0000-0000-0000-000000000001') $$,
   '23505', null, 'event_key uniqueness is enforced by a unique index');
 select throws_ok($$ insert into private.economy_events (user_id, kind, event_key, source, amount)
-  values ('cccccccc-0000-0000-0000-000000000001', 'ledger_delta', private.deterministic_uuid('iap_coins:ta-1'), 'iap_coins', 500) $$,
+  values ('cccccccc-0000-0000-0000-000000000001', 'ledger_delta', private.iap_event_key('iap_coins', 'Sandbox', 'ta-1'), 'iap_coins', 500) $$,
   '23505', null, 'a transaction credit key is globally unique across users');
 
 -- =========================== RECONCILIATION ===========================
@@ -395,12 +422,13 @@ select is((select classification from recon_dry where user_id = 'cccccccc-0000-0
 select is((select count(*)::int from private.economy where legacy_status <> 'pending'
   and user_id in ('cccccccc-0000-0000-0000-000000000003','cccccccc-0000-0000-0000-000000000005')), 0,
   'dry run changes nothing');
-create temp table recon_apply as select * from private.reconcile_legacy_economy(false);
+create temp table recon_apply as select * from private.reconcile_legacy_economy(false, p_operator => 'pgtap',
+  p_ticket => 'SRC-RECON', p_reason => 'post-activation reconcile of pending accounts');
 select is((select legacy_status || ':' || confirmed_balance from private.economy
   where user_id = 'cccccccc-0000-0000-0000-000000000003'), 'accepted:3500', 'applied: accepted keeps its current balance');
-select is((select legacy_status from private.economy where user_id = 'cccccccc-0000-0000-0000-000000000005')
-  || ':' || (pg_temp.data('cccccccc-0000-0000-0000-000000000005')->>'coins'), 'rejected:50000000',
-  'applied: rejected is never reduced silently');
+select is((select legacy_status || ':' || confirmed_balance from private.economy where user_id = 'cccccccc-0000-0000-0000-000000000005')
+  || ':' || (pg_temp.data('cccccccc-0000-0000-0000-000000000005')->>'coins'), 'rejected:0:50000000',
+  'applied: rejected opens at the verified floor (0); the profile balance is never reduced silently');
 
 select * from finish();
 rollback;

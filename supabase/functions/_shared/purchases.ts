@@ -26,15 +26,16 @@ export type RecordRpc = (args: {
 
 export type Outcome =
   | { status: 200; body: { status: string } }
+  | { status: 503; body: { status: "fulfillment_held"; retryable: true } }
   | { status: 400 | 403 | 409 | 500; body: { error: string } };
 
 export const BUNDLE_ID = "com.perfecttap.app";
-const ENVIRONMENTS = new Set([
-  "Production",
-  "Sandbox",
-  "Xcode",
-  "LocalTesting",
-]);
+/**
+ * Environments the server accepts. The value always comes from Apple's signed
+ * payload (JWS / ASSN V2), never from the client. Xcode / LocalTesting
+ * (StoreKit testing in Xcode) are rejected: they never reach the ledger.
+ */
+export const ACCEPTED_ENVIRONMENTS = new Set(["Production", "Sandbox"]);
 const RESTORABLE_NON_CONSUMABLES = new Set([
   "com.perfecttap.removeads",
   "com.perfecttap.skin.neonpulse",
@@ -66,7 +67,7 @@ export async function recordVerifiedTransaction(
   if (tx.bundleId !== BUNDLE_ID) {
     return { status: 403, body: { error: "wrong_bundle" } };
   }
-  if (!tx.environment || !ENVIRONMENTS.has(tx.environment)) {
+  if (!tx.environment || !ACCEPTED_ENVIRONMENTS.has(tx.environment)) {
     return { status: 400, body: { error: "invalid_environment" } };
   }
   const localRestore = isRestorableNonConsumable(tx.productId) &&
@@ -104,14 +105,40 @@ export async function recordVerifiedTransaction(
     ) {
       return { status: 200, body: { status: "verified_local_restore" } };
     }
-    const status = code === "unknown_product" || code === "disabled_product"
+    const status = code === "unknown_product" || code === "disabled_product" ||
+        code === "invalid_environment"
       ? 400
       : code === "owned_by_other_account"
       ? 409
       : 500;
     return { status, body: { error: code } };
   }
+  if (data === "fulfillment_held") {
+    // C2: recorded server-side (received_pending_fulfillment), nothing credited.
+    // The app must NOT credit and must NOT finish(); it retries later and the
+    // server credits exactly once after the hold is lifted.
+    return {
+      status: 503,
+      body: { status: "fulfillment_held", retryable: true },
+    };
+  }
   return { status: 200, body: { status: data ?? "unknown" } };
+}
+
+/**
+ * Environment of an App Store Server Notification V2, from signed data only:
+ * the notification's `data.environment` and, when present, the signed
+ * transaction's `environment` must agree and be Production or Sandbox.
+ * Returns null when the notification must be rejected.
+ */
+export function notificationEnvironment(
+  dataEnvironment: string | undefined | null,
+  transactionEnvironment: string | undefined | null,
+): string | null {
+  const env = dataEnvironment ?? transactionEnvironment ?? null;
+  if (!env || !ACCEPTED_ENVIRONMENTS.has(env)) return null;
+  if (transactionEnvironment && transactionEnvironment !== env) return null;
+  return env;
 }
 
 /** App Store Server Notifications V2 types that take an entitlement away. */

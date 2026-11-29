@@ -1,3 +1,9 @@
+-- SUPERSEDED (2026-11-29). Activates the economy by updating
+-- economy_configs.active directly, which migration 20261129110000 refuses
+-- (the mode is private.economy_runtime, changed only by economy_transition).
+-- QA-01 is covered by supabase/tests/database/economy_hardening.test.sql
+-- ("QA-01" assertions) and economy_adversarial.test.sql ("QA-01 ..."), which run
+-- in `supabase test db --local`. Kept as the original repro record only.
 -- QA-01 REGRESSION TEST (was: Agent E's reproduction of a defect in
 -- private.purchase_economy_item, 20261125130443_authoritative_economy_ledger.sql).
 --

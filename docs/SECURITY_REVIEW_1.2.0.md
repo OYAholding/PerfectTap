@@ -75,3 +75,38 @@ flag OFF arithmetic identical to 1.1.1.
   hard gate for activating the authoritative economy.
 - `season_progress_number` is an extra profile key: 1.1.x ignores it; a 1.2
   client adopts a profile without it as the current season (no wipe).
+
+## Economy runtime review (2026-11-29, unified 1.2.0)
+
+Server only. Code: `20261129100000_cosmetic_studio_catalog.sql`,
+`20261129110000_economy_runtime_state.sql`, `20261129120000_loadout_validation.sql`.
+Tests: `economy_runtime.test.sql`, `economy_adversarial.test.sql`,
+`cosmetic_studio_catalog.test.sql`, `supabase/tests/concurrency/economy_concurrency.sh`.
+Contract: `docs/ECONOMY_RUNTIME_CONTRACT.md`.
+
+| ID | Sev. | Finding | Status | Fix |
+|---|---|---|---|---|
+| R1 | high | With no active config, `record_verified_purchase` only bumped `pending_iap_coins` and the client credited locally; `sanitize_economy_legacy` let coins grow ~30k/h and passed every coin-sold item, and **Studio ids** (protected only via `server_owned_items` once a config had been approved) | **Fixed for Studio ids / contained by policy for coins** | Studio + bundle ids are protected in every mode by a `profile_data` storage guard (ledger-backed only). Coin-priced purchases are impossible in `legacy` (`economy_disabled`); opening sales or cosmetics requires `authoritative`. The legacy coin budget is unchanged for 1.1.x compatibility (analysis below) |
+| R2 | high | Economy mode was implicit (`economy_configs.active` + "ever approved"), containment flipped it back to the legacy path | **Fixed** | Single `private.economy_runtime` row, CHECK + constraint-trigger invariants, `contained` keeps the pinned path, never `legacy` after activation |
+| R3 | high | Containment scripts revoked `record_verified_purchase` / disabled products → paid transactions stranded | **Fixed** | Scripts use the transition function and sales switches; C2 hold records and credits once later |
+| R4 | medium | `purchase_ledger` unique on `transaction_id` only; Sandbox credited any account; Xcode accepted | **Fixed** | Key `(environment, transaction_id)`; Production/Sandbox only; first Sandbox transaction flags `is_test_account` (no leaderboard, no mixed duels); notifications scoped to their signed environment |
+| R5 | medium | F1–F4 of the Cosmetic Studio proposal | **Verified** | F1 ids registered under every config + storage guard; F2 lock order economy → profile_data (source assertion + two-session drill); F3 grant only on `applied`, key reuse `invalid_payload` before `already_owned`; F4 PK `(config_version, item_id)` has no dependent FK / ON CONFLICT |
+| R6 | low | Deleting a player with a support history failed (append-only trigger refused ON DELETE SET NULL) | **Fixed** | Trigger allows only the user_id → NULL update of a deleted account |
+| R7 | info | A TestFlight purchase on a real account flags it as a test account (leaderboards) | **Accepted (owner decision 6)** | Documented |
+
+### Legacy +30k/h coin budget (evaluated, not changed)
+
+The 1.1 server allows `old + max(0, 30000 − hour_gain) + offline (20k/h of
+real time since the last save, ≤ 500k) + pending IAP coins`. Tightening it now
+would hit live 1.1.x players before G-ECON: the 1.1 client earns and spends
+locally and has no notion of a server refusal, so a lower cap silently
+truncates honest progress (big achievement/challenge rewards of 1000–5000
+coins, offline sessions) and the next save loses it for good. Inflation in
+this window is bounded and temporary: every legacy balance is classified at
+G-ECON (implausible balances open at the verified floor, the rest goes to
+review), and no coin-priced purchase exists in `legacy`, so inflated legacy
+coins cannot buy Studio items or anything server-owned. Recommendation: keep
+the cap; make G-ECON the fix (activate before App Review as planned) and
+consider lowering `daily_allowance` / `review_factor` in the reconcile
+thresholds instead, which is owner-approved data rather than a behaviour
+change for live clients.

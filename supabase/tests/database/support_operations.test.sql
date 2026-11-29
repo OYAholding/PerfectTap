@@ -7,7 +7,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(27);
+select plan(30);
 
 insert into auth.users (id, email, aud, role) values
   ('eeeeeeee-0000-0000-0000-000000000001', 'support1@test.local', 'authenticated', 'authenticated'),
@@ -91,6 +91,12 @@ select ok((select data->'owned_items' ? 'theme_neon' from private.profile_data w
 
 -- ---------- audit log is append-only ----------
 select throws_like($$ delete from private.support_actions $$, '%append-only%', 'audit rows cannot be deleted');
+select throws_like($$ update private.support_actions set user_id = null $$, '%append-only%',
+  'audit rows cannot be detached from a living account');
+select lives_ok($$ delete from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  'deleting a player with a support history works (user_id set null, row kept)');
+select is((select count(*)::int from private.support_actions where ticket = 'L-1' and user_id is null), 1,
+  'the audit row survives the account deletion');
 
 select * from finish();
 rollback;
