@@ -18,8 +18,9 @@ final class EconomyFollowupTests: XCTestCase {
         XCTAssertEqual(SupabaseService.purchaseVerification(status: "granted", reason: nil), .verified)
         XCTAssertEqual(SupabaseService.purchaseVerification(status: "already_granted", reason: nil), .verified)
         XCTAssertEqual(SupabaseService.purchaseVerification(status: "verified_local_restore", reason: nil), .verified)
-        XCTAssertEqual(SupabaseService.purchaseVerification(status: "weird", reason: "why"), .rejected("why"))
-        XCTAssertEqual(SupabaseService.purchaseVerification(status: "weird", reason: nil), .rejected("weird"))
+        XCTAssertEqual(SupabaseService.purchaseVerification(status: "weird", reason: "why"), .unavailable,
+                       "N4: an unknown 2xx status never finishes an unfulfilled payment")
+        XCTAssertEqual(SupabaseService.purchaseVerification(status: "weird", reason: nil), .unavailable)
     }
 
     // MARK: profile merge keeps Apple-owned entitlements
@@ -570,6 +571,7 @@ final class StickyAuthoritativeServiceTests: XCTestCase {
     var profile = PlayerProfile()
     var legacyPersists = 0
     var policyRefreshRequests = 0
+    var clock = Date(timeIntervalSince1970: 1_795_000_000)
     var directory: URL!
     var runtime: EconomyRuntime!
     var service: LedgerEconomyService!
@@ -580,7 +582,7 @@ final class StickyAuthoritativeServiceTests: XCTestCase {
         remote.state.confirmedBalance = 1_000
         runtime = EconomyRuntime(authoritativeCompiled: { true }, studioCompiled: { true },
                                  currentUserID: { [unowned self] in self.uid }, provider: provider, markers: markers,
-                                 observeForeground: false)
+                                 now: { [unowned self] in self.clock }, observeForeground: false)
         let runtime = self.runtime!
         service = LedgerEconomyService(
             coinPath: { runtime.coinPath },
@@ -592,6 +594,7 @@ final class StickyAuthoritativeServiceTests: XCTestCase {
             defaults: UserDefaults(suiteName: "sticky-\(UUID().uuidString)")!,
             rewardedPollDelays: [],
             requestPolicyRefresh: { [unowned self] in self.policyRefreshRequests += 1 },
+            awaitPolicyRefresh: { await runtime.refresh() },
             commerceGate: { await runtime.prepare($0) },
             onCommerceClosed: { runtime.invalidate() },
             observeForeground: false)
@@ -725,6 +728,29 @@ final class StickyAuthoritativeServiceTests: XCTestCase {
         XCTAssertEqual(service.currentOutbox()?.events.count, 1, "the outbox event goes to the server")
         XCTAssertEqual(legacyPersists, 0)
         XCTAssertTrue(markers.hasSeenAuthoritative(uid: policyUserA))
+    }
+
+    /// N1: a legacy-shop purchase with a 10-minute-old legacy policy re-reads
+    /// the policy first and takes the legacy branch.
+    func testStaleLegacyPolicyRefetchesBeforeChoosingThePurchaseBranch() async {
+        provider.answers = [makePolicy(mode: .legacy)]
+        await runtime.refresh()
+        clock = clock.addingTimeInterval(11 * 60)
+        XCTAssertEqual(service.coinPath, .undetermined)
+        let theme = ShopItem.allItems.first { !$0.isFree && !$0.isPremium && $0.category == .themes && $0.price <= 1_000 }!
+        let bought = await service.purchaseItem(theme)
+        XCTAssertTrue(bought)
+        XCTAssertEqual(legacyPersists, 1)
+        XCTAssertTrue(remote.purchases.isEmpty, "never sent to the server path")
+    }
+
+    /// N3: undetermined shows the local balance and held grants as pending.
+    func testUndeterminedBalanceIsLocalWithHeldGrantsPending() async {
+        provider.answers = [nil]
+        await runtime.refresh()
+        service.applyPurchasedCoins(500)
+        XCTAssertEqual(service.spendableBalance(profile: profile), 1_000)
+        XCTAssertEqual(service.status.pendingCoins, 500)
     }
 
     func testStaleLegacyPolicyHoldsAgain() async {
@@ -986,10 +1012,30 @@ final class FulfillmentHoldTests: XCTestCase {
         XCTAssertEqual(EconomyManager.shared.currentProfile().coins, 100)
     }
 
-    func testInvalidEnvironmentIsNeverCreditedOrFinished() {
+    func testInvalidEnvironmentIsNeverCreditedFinishedOrUnlocked() async {
         XCTAssertEqual(SupabaseService.purchaseVerification(
-            httpStatus: 400, body: Data(#"{"error":"invalid_environment"}"#.utf8)), .unavailable)
+            httpStatus: 400, body: Data(#"{"error":"invalid_environment"}"#.utf8)), .invalidEnvironment)
         XCTAssertFalse(SupabaseService.definitiveRejections.contains("invalid_environment"))
+        let defaults = UserDefaults(suiteName: "env-\(UUID().uuidString)")!
+        let pm = PurchaseManager(defaults: defaults, verifier: FixedVerifier(answer: .invalidEnvironment),
+                                 salesStatusProvider: NoSales())
+        pm.automaticRetryEnabled = false
+        let removeAds = PurchaseEvent(transactionID: 91, productID: SpecialProductID.removeAds.rawValue, isRevoked: false)
+        let outcome = await pm.deliver(removeAds, jws: "jws")
+        XCTAssertEqual(outcome, .deferred, "kept unfinished, no provisional unlock")
+        XCTAssertFalse(EconomyManager.shared.hasNoAds)
+        XCTAssertFalse(pm.ledgerSnapshot.hasProcessed(91))
+        let coins = PurchaseEvent(transactionID: 92, productID: CoinPackID.small.rawValue, isRevoked: false,
+                                  appAccountToken: UUID(uuidString: policyUserA))
+        let coinOutcome = await pm.deliver(coins, jws: "jws")
+        XCTAssertEqual(coinOutcome, .deferred)
+        XCTAssertEqual(EconomyManager.shared.currentProfile().coins, 100)
+    }
+
+    func testUnknownSuccessStatusesNeverFinish() {
+        for status in ["weird", "pending", "rejected_later", ""] {
+            XCTAssertEqual(SupabaseService.purchaseVerification(status: status, reason: nil), .unavailable, status)
+        }
     }
 
     func testRefundsAreNeverBlockedByAHold() async {
@@ -1232,23 +1278,53 @@ final class CosmeticFollowupReviewTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        UserDefaults.standard.removeObject(forKey: "perfecttap.cosmetics.lastStudioPurchase.\(policyUserA)")
         OfflineBackend.shared.uid = savedUID
         if let savedProfile { savedProfile.save() } else { PlayerProfile.clearSaved() }
         CosmeticLoadoutStore.shared.refresh()
     }
 
-    func testServerCopyFetchedBeforeAStudioPurchaseIsIgnored() {
+    func testServerCopyRequestedBeforeAStudioPurchaseIsIgnored() {
         let economy = EconomyManager.shared
-        let purchasedAt = Date()
-        economy.recordStudioPurchase(uid: policyUserA, at: purchasedAt)
+        let before = economy.studioPurchaseGeneration(uid: policyUserA)
+        economy.bumpStudioPurchaseGeneration(uid: policyUserA)     // purchase starts
+        let during = economy.studioPurchaseGeneration(uid: policyUserA)
+        economy.bumpStudioPurchaseGeneration(uid: policyUserA)     // purchase ends
         var server = PlayerProfile()
         server.uid = policyUserA
-        server.ownedItems = []                       // fetched before the purchase landed
-        economy.applyServerCosmetics(server, fetchStartedAt: purchasedAt.addingTimeInterval(-2))
+        server.ownedItems = []                       // requested before / during the purchase
+        economy.applyServerCosmetics(server, fetchGeneration: before)
+        economy.applyServerCosmetics(server, fetchGeneration: during)
         XCTAssertTrue(economy.currentProfile().ownedItems.contains(duck), "a stale copy never removes the new item")
-        economy.applyServerCosmetics(server, fetchStartedAt: purchasedAt.addingTimeInterval(2))
-        XCTAssertFalse(economy.currentProfile().ownedItems.contains(duck), "a later copy is the truth")
+        XCTAssertEqual(economy.studioPurchaseGeneration(uid: policyUserB), 0, "per uid")
+        economy.applyServerCosmetics(server, fetchGeneration: economy.studioPurchaseGeneration(uid: policyUserA))
+        XCTAssertFalse(economy.currentProfile().ownedItems.contains(duck), "a copy requested afterwards is the truth")
+    }
+
+    func testThemedChallengeIsNeverCompletedOnAnUndeterminedPath() {
+        XCTAssertFalse(GameViewModel.canCompleteChallenge(rewardTheme: "theme_fire", path: .undetermined))
+        XCTAssertTrue(GameViewModel.canCompleteChallenge(rewardTheme: "theme_fire", path: .legacy))
+        XCTAssertTrue(GameViewModel.canCompleteChallenge(rewardTheme: "theme_fire", path: .authoritative))
+        XCTAssertTrue(GameViewModel.canCompleteChallenge(rewardTheme: nil, path: .undetermined),
+                      "coin-only rewards are queued / held, never lost")
+    }
+
+    func testSessionUidMustMatchTheTokenSubject() {
+        func jwt(sub: String) -> String {
+            let payload = try! JSONSerialization.data(withJSONObject: ["sub": sub, "role": "authenticated"])
+            let b64 = payload.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+            return "eyJhbGciOiJIUzI1NiJ9.\(b64).sig"
+        }
+        XCTAssertEqual(SupabaseEconomyRemote.tokenSubject(jwt(sub: policyUserA)), policyUserA)
+        XCTAssertNil(SupabaseEconomyRemote.tokenSubject("not-a-jwt"))
+        XCTAssertTrue(SupabaseEconomyRemote.sessionMatches(userID: policyUserA.uppercased(),
+                                                           accessToken: jwt(sub: policyUserA), expectedUID: policyUserA))
+        XCTAssertFalse(SupabaseEconomyRemote.sessionMatches(userID: policyUserA, accessToken: jwt(sub: policyUserB),
+                                                            expectedUID: policyUserA), "token of another account")
+        XCTAssertFalse(SupabaseEconomyRemote.sessionMatches(userID: policyUserB, accessToken: jwt(sub: policyUserB),
+                                                            expectedUID: policyUserA), "session switched")
+        XCTAssertFalse(SupabaseEconomyRemote.sessionMatches(userID: policyUserA, accessToken: "x",
+                                                            expectedUID: policyUserA), "unreadable token")
     }
 
     func testSeasonItemRewardsFollowThePathForEveryItemType() {

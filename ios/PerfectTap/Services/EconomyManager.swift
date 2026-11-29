@@ -74,33 +74,36 @@ final class EconomyManager {
     /// dropped and their slots fall back to Classic.
     func syncCosmeticsFromServer() async {
         guard CosmeticStudioFlag.isEnabled, let uid = Backend.shared.currentUID else { return }
-        let startedAt = Date()
+        let generation = studioPurchaseGeneration(uid: uid)
         guard let server = await Backend.shared.loadProfile(), Backend.shared.currentUID == uid else { return }
-        applyServerCosmetics(server, fetchStartedAt: startedAt)
+        applyServerCosmetics(server, fetchGeneration: generation)
     }
 
     // MARK: Stale server copies (M3)
 
-    private static let lastStudioPurchaseKeyPrefix = "perfecttap.cosmetics.lastStudioPurchase."
+    /// Monotonic per-uid counter, bumped when a Studio purchase starts and
+    /// when it ends. A server copy whose request started at an earlier
+    /// generation may predate the purchase and is ignored. No wall clock, so
+    /// moving the device clock cannot block reconciliation.
+    private var studioPurchaseGenerations: [String: Int] = [:]
 
-    /// When this account last changed Studio ownership through a purchase.
-    func lastStudioPurchase(uid: String) -> Date? {
-        UserDefaults.standard.object(forKey: Self.lastStudioPurchaseKeyPrefix + uid.lowercased()) as? Date
+    func studioPurchaseGeneration(uid: String) -> Int {
+        studioPurchaseGenerations[uid.lowercased(), default: 0]
     }
 
-    func recordStudioPurchase(uid: String, at date: Date = Date()) {
-        UserDefaults.standard.set(date, forKey: Self.lastStudioPurchaseKeyPrefix + uid.lowercased())
+    func bumpStudioPurchaseGeneration(uid: String) {
+        studioPurchaseGenerations[uid.lowercased(), default: 0] += 1
     }
 
     /// Applies a freshly loaded server copy of the signed-in profile to the
     /// local one: Studio ownership (server only) and the merged loadout.
     /// Touches nothing else (local progress may be newer than the server's).
-    /// `fetchStartedAt`: when the request for `server` was sent. A copy
-    /// requested before this account's last Studio purchase is stale (it may
-    /// not contain the item just bought) and is ignored.
-    func applyServerCosmetics(_ server: PlayerProfile, fetchStartedAt: Date) {
+    /// `fetchGeneration`: `studioPurchaseGeneration(uid:)` read when the
+    /// request for `server` was sent. A copy requested before (or during) a
+    /// Studio purchase may not contain the item just bought and is ignored.
+    func applyServerCosmetics(_ server: PlayerProfile, fetchGeneration: Int) {
         guard CosmeticStudioFlag.isEnabled, let uid = Backend.shared.currentUID?.lowercased() else { return }
-        if let last = lastStudioPurchase(uid: uid), fetchStartedAt <= last { return }
+        guard fetchGeneration >= studioPurchaseGeneration(uid: uid) else { return }
         var profile = currentProfile()
         guard profile.uid.lowercased() == uid, server.uid.isEmpty || server.uid.lowercased() == uid else { return }
         let reconciled = Self.reconcileStudioOwnership(local: profile.ownedItems, server: server.ownedItems)
@@ -462,11 +465,11 @@ final class EconomyManager {
         cosmeticPurchaseInFlight = true
         defer { cosmeticPurchaseInFlight = false }
         let uid = Backend.shared.currentUID
-        // Marked before the request: a server copy fetched while it is in
-        // flight must not undo the purchase locally (M3).
-        if let uid { recordStudioPurchase(uid: uid) }
+        // Bumped before and after the request: a server copy fetched before
+        // or while it is in flight must not undo the purchase locally (M3).
+        if let uid { bumpStudioPurchaseGeneration(uid: uid) }
         let result = await service.purchaseCosmetic(target)
-        if let uid { recordStudioPurchase(uid: uid) }
+        if let uid { bumpStudioPurchaseGeneration(uid: uid) }
         CosmeticLoadoutStore.shared.refresh()
         return result
     }

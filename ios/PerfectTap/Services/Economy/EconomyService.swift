@@ -220,7 +220,7 @@ final class SupabaseEconomyRemote: EconomyRemote {
 
     func purchaseItem(_ itemID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
         guard let service else { return .failure(.network) }
-        guard service.currentUID?.lowercased() == expectedUID.lowercased() else { return .failure(.server("account_changed")) }
+        guard await Self.sessionMatches(service, expectedUID: expectedUID) else { return .failure(.server("account_changed")) }
         do {
             return .success(Self.result(try await service.purchaseEconomyItem(itemID, eventID: eventKey)))
         } catch {
@@ -230,7 +230,7 @@ final class SupabaseEconomyRemote: EconomyRemote {
 
     func purchaseBundle(_ bundleID: String, eventKey: UUID, expectedUID: String) async -> Result<EconomyRPCResult, EconomyRemoteFailure> {
         guard let service else { return .failure(.network) }
-        guard service.currentUID?.lowercased() == expectedUID.lowercased() else { return .failure(.server("account_changed")) }
+        guard await Self.sessionMatches(service, expectedUID: expectedUID) else { return .failure(.server("account_changed")) }
         do {
             return .success(Self.result(try await service.purchaseEconomyBundle(bundleID, eventID: eventKey)))
         } catch {
@@ -255,6 +255,34 @@ final class SupabaseEconomyRemote: EconomyRemote {
         await service?.loadProfile()
     }
 
+    /// L2: the session the RPC will be sent with (user id and access token
+    /// read together from one `Session`) must belong to `expectedUID`: both
+    /// the session user and the token's `sub` claim.
+    private static func sessionMatches(_ service: SupabaseService, expectedUID: String) async -> Bool {
+        guard let session = try? await service.client.auth.session else { return false }
+        return sessionMatches(userID: session.user.id.uuidString, accessToken: session.accessToken,
+                              expectedUID: expectedUID)
+    }
+
+    nonisolated static func sessionMatches(userID: String, accessToken: String, expectedUID: String) -> Bool {
+        let expected = expectedUID.lowercased()
+        guard !expected.isEmpty, userID.lowercased() == expected,
+              let subject = tokenSubject(accessToken) else { return false }
+        return subject.lowercased() == expected
+    }
+
+    /// `sub` claim of a JWT (no signature check: the server verifies the
+    /// token; this only guards against sending under another account).
+    nonisolated static func tokenSubject(_ jwt: String) -> String? {
+        let parts = jwt.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var base64 = String(parts[1]).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while base64.count % 4 != 0 { base64 += "=" }
+        guard let data = Data(base64Encoded: base64),
+              let claims = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        return claims["sub"] as? String
+    }
+
     private static func result(_ m: SupabaseService.EconomyMutation) -> EconomyRPCResult {
         EconomyRPCResult(status: m.status, granted: m.granted, balance: m.balance,
                          coinDebt: m.coinDebt, segmentIndex: m.segmentIndex, itemID: m.itemID,
@@ -275,6 +303,8 @@ final class LedgerEconomyService: EconomyService {
     private let requestPolicyRefresh: () -> Void
     /// Re-reads the server copy of Studio ownership (bundle `already_owned`).
     private let requestCosmeticSync: () -> Void
+    /// Re-reads the client policy and waits for the answer.
+    private let awaitPolicyRefresh: () async -> Void
     private let currentUserID: () -> String?
     private let remote: EconomyRemote
     private let outboxDirectory: URL
@@ -319,6 +349,7 @@ final class LedgerEconomyService: EconomyService {
          rewardedPollDelays: [TimeInterval] = [2, 6, 15],
          requestPolicyRefresh: (() -> Void)? = nil,
          requestCosmeticSync: (() -> Void)? = nil,
+         awaitPolicyRefresh: (() async -> Void)? = nil,
          commerceGate: ((CommerceKind) async -> CommerceGateDecision)? = nil,
          onCommerceClosed: (() -> Void)? = nil,
          observeForeground: Bool = true) {
@@ -329,6 +360,7 @@ final class LedgerEconomyService: EconomyService {
         } else {
             self.path = { EconomyRuntime.shared.coinPath }
         }
+        self.awaitPolicyRefresh = awaitPolicyRefresh ?? { await EconomyRuntime.shared.refresh() }
         self.requestCosmeticSync = requestCosmeticSync ?? {
             Task { @MainActor in await EconomyManager.shared.syncCosmeticsFromServer() }
         }
@@ -453,7 +485,9 @@ final class LedgerEconomyService: EconomyService {
     }
 
     func spendableBalance(profile: PlayerProfile) -> Int {
-        guard isAuthoritative else { return profile.coins }
+        // N3: undetermined shows the local balance (held grants appear as
+        // pending), never a stale or missing server balance.
+        guard coinPath == .authoritative else { return profile.coins }
         return status.confirmedBalance ?? profile.coins
     }
 
@@ -464,6 +498,9 @@ final class LedgerEconomyService: EconomyService {
         // Cosmetic Studio items are never sold through this path (no legacy
         // Studio purchase); `purchaseCosmetic` is their only entry point.
         guard item.category != .cosmetics else { return false }
+        // N1: decide the branch on a known server answer (a 10-minute-old
+        // legacy policy must not make the purchase take the server path).
+        if coinPath == .undetermined { await awaitPolicyRefresh() }
         guard isAuthoritative else {
             // Capability builds re-check the server policy first; the fetch
             // may also reveal the authoritative economy (sticky marker), in

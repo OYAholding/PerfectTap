@@ -318,7 +318,9 @@ final class SupabaseService: GameBackend {
             // Never a rejection (that would finish() an unfulfilled payment).
             return .unavailable
         default:
-            return .rejected(reason ?? status)
+            // N4: an unknown 2xx status (e.g. a newer server) is never a
+            // rejection: rejecting finishes the transaction unfulfilled.
+            return .unavailable
         }
     }
 
@@ -338,7 +340,7 @@ final class SupabaseService: GameBackend {
         if code == "invalid_environment" {
             os.Logger(subsystem: "com.perfecttap.app", category: "Purchases")
                 .error("verify-purchase invalid_environment (HTTP \(httpStatus, privacy: .public)): kept unfinished, not credited")
-            return .unavailable
+            return .invalidEnvironment
         }
         return definitiveRejections.contains(code) ? .rejected(code) : .unavailable
     }

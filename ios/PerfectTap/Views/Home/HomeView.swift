@@ -134,14 +134,15 @@ struct HomeView: View {
             cloudRefreshTask?.cancel()
             cloudRefreshTask = Task {
                 await DuelSettlement.settle()
-                let fetchStartedAt = Date()
+                let fetchGeneration = Backend.shared.currentUID
+                    .map { EconomyManager.shared.studioPurchaseGeneration(uid: $0) } ?? 0
                 let updated = await Backend.shared.loadProfile()
                 // Home may already be covered by a game: changing the shared
                 // theme then re-rendered the whole game screen mid-round.
                 guard !Task.isCancelled, let updated else { return }
                 // Server Studio ownership + loadout (revoked / stripped ids
                 // fall back to Classic). Local data only, no extra request.
-                EconomyManager.shared.applyServerCosmetics(updated, fetchStartedAt: fetchStartedAt)
+                EconomyManager.shared.applyServerCosmetics(updated, fetchGeneration: fetchGeneration)
                 profile = updated
                 themeManager.apply(profile: profile)
                 // Flag ON only (no network with the legacy economy): show the

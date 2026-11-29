@@ -260,6 +260,10 @@ enum PurchaseVerification: Equatable {
     case rejected(String)
     /// Server not reachable: keep the transaction unfinished and retry later.
     case unavailable
+    /// `invalid_environment` (Xcode / LocalTesting JWS): a definitive
+    /// environment problem, not an outage. Never credited, never finished,
+    /// and never a provisional unlock.
+    case invalidEnvironment
 }
 
 @MainActor

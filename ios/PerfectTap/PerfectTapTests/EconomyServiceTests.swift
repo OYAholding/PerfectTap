@@ -123,6 +123,7 @@ final class EconomyHarness {
             rewardedPollDelays: [],
             requestPolicyRefresh: { [weak self] in self?.policyRefreshRequests += 1 },
             requestCosmeticSync: { [weak self] in self?.cosmeticSyncRequests += 1 },
+            awaitPolicyRefresh: {},
             commerceGate: { [weak self] kind in
                 self?.gateChecks.append(kind)
                 return self?.commerceGate ?? .closed(.policyUnavailable)

@@ -568,6 +568,8 @@ final class PurchaseManager: ObservableObject {
                     return .rejected(reason)
                 case .unavailable:
                     return .provisional(commit(reapplyOwned ? ownedEffects(for: event) : []))
+                case .invalidEnvironment:
+                    return .deferred
                 }
             }
             return .delivered(commit(reapplyOwned ? ownedEffects(for: event) : []))
@@ -582,9 +584,13 @@ final class PurchaseManager: ObservableObject {
             return .rejected(reason)
         case .unavailable:
             // Coins: no credit, no finish, retry. Non-consumables: Apple's
-            // signed history is enough to unlock on this device now.
+            // signed history is enough to unlock on this device now (also
+            // under the C2 fulfilment hold, Lead decision M2).
             guard !kind.isConsumable else { return .deferred }
             return .provisional(commit(ledger.process(event, serverAcknowledged: false)))
+        case .invalidEnvironment:
+            // Not an outage: nothing is granted, not even provisionally.
+            return .deferred
         }
     }
 
