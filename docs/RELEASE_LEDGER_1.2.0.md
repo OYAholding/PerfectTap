@@ -1,0 +1,96 @@
+# PerfectTap 1.2.0 — Release Ledger (single source of truth)
+
+Owner decision 2026-11-29: PR #14 and PR #15 ship together in **1.2.0**. This supersedes the 1.2.1 split recorded on 2026-11-28.
+The approved execution plan (V3, Hebrew) is summarised in "Architecture decisions" below. Every agent reads this file first and appends evidence here.
+
+Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Awaiting owner · Awaiting Apple · Deployed · Live**.
+
+## Current position
+
+| Field | Value |
+|---|---|
+| Integration branch | `integration/unified-1.2.0` (worktree `Xcode/perfect-tap-unified`) |
+| Integration HEAD | `f90c141` (merge of `9f3f0ea` into `724d5f3`, clean, no file changed on both sides) |
+| release/1.2.0 | `724d5f3` (PR #14 → main, CI green) |
+| feature/modular-cosmetic-studio | `9f3f0ea` (PR #15 → release/1.2.0, draft, CI 7/7 green) |
+| main | `8defb4f` (ancestor of release; PR #12 and #13 already in release) |
+| Marketing version / build | 1.2.0 / 6 in `project.yml`; next upload ≥ 7 (verify against ASC) |
+| Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
+| ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
+| Stage | Wave 0 (integration) in progress |
+| Next authorized action | Baseline tests on `f90c141`, then Wave 1 agents |
+
+## Architecture decisions (plan V3)
+
+1. All nine IAPs are submitted with 1.2.0. Apple requires the first IAP **of each type** to ship with an app version.
+2. **G-ECON happens before App Review submission.** Purchased coins must be functional and spendable for the reviewer, which needs the authoritative economy.
+3. **No coin-priced Cosmetic Studio purchase on the legacy economy, ever.**
+   - Server: Studio ids are protected even in `legacy` mode.
+   - Client: the legacy Studio purchase path is removed.
+4. **One canonical runtime state:** `private.economy_runtime`, single row.
+   - Modes: `legacy → activating → authoritative ↔ contained`. `activating → legacy` (abort) is allowed only before cutover.
+   - DB invariants; transitions go only through audited `SECURITY DEFINER` functions.
+5. **Containment has two levels.**
+   - C1 freezes commerce.
+   - C2 holds fulfilment.
+   - At either level, verified Apple transactions, refunds, revocations, reversals and restores are always recorded, and are either processed or safely persisted. Nothing is ever finished unfulfilled.
+6. **Sandbox is classified only from signed JWS / ASSN `environment`.**
+   - The ledger is keyed by `(environment, transaction_id)`.
+   - Sandbox value only goes to `is_test_account` accounts, which are excluded from competitive surfaces.
+   - Device QA runs against local Supabase (`Release-IAP-Staging`, never archivable).
+7. **`min_supported_build`** compares against `CFBundleVersion`. It is UX only and never a security boundary.
+8. **Art is hybrid.**
+   - Original SVG fallbacks for dev/QA.
+   - A pipeline for 1024² PNG masters.
+   - **No temporary art in an RC tag without owner approval.**
+9. **The RC tag is created only after the final art and audio are in.** Any later change means a new tag and a new build number.
+
+### Compiled flag matrix (target)
+
+| Flag | Debug | Debug-StoreKit | Release | Release-IAP | Release-IAP-Staging |
+|---|---|---|---|---|---|
+| `PT_COSMETIC_STUDIO_ENABLED` | YES | YES | YES | YES | YES |
+| `PT_IAP_*` | NO | local StoreKit | NO | YES (ceiling) | YES |
+| `PT_AUTHORITATIVE_ECONOMY_ENABLED` | NO | YES | NO | YES (capability) | YES |
+| `PT_EMAIL_OTP_ENABLED` | NO | NO | NO | NO | NO |
+
+## Agents and file ownership
+
+| Agent | Owns | Worktree / branch |
+|---|---|---|
+| A: Git, Release, DevOps (Lead) | `project.yml`, pbxproj, guards, `ci.yml`, `Fastfile`, this ledger, owner docs | `perfect-tap-unified` / `integration/unified-1.2.0` |
+| B: Supabase, Economy, Security | `supabase/**` | `wt-b-supabase` / `agent/b-economy-runtime` |
+| C: iOS, Cosmetic Studio, Gameplay | `ios/PerfectTap/{Services,Models,ViewModels,Views}/**`, `PlayerProfile`, `BackendCodec`, iOS tests | `wt-c-ios` / `agent/c-client-failclosed` |
+| D: Art and Audio | `design/cosmetics/**`, `scripts/{cosmetics,audio}/**`, `Assets.xcassets/Cosmetics/**`, `Resources/Sounds/**` | `wt-d-assets` / `agent/d-assets` |
+| E: Apple and StoreKit | `fastlane/iap/*`, `fastlane/metadata/**` (read-only against ASC) | shares Lead worktree |
+| F: Independent QA | `docs/QA_1.2.0_MATRIX.md`, review notes | no source edits |
+
+## Gates
+
+| Gate | Description | Status |
+|---|---|---|
+| Integration merge | PR #15 merged into integration branch | Passed (`f90c141`) |
+| Baseline tests | unit / StoreKit / 15 modes / pgTAP / Deno on the merged tree | Not run |
+| Engineering (B, C, D) | plan V3 §2–7 | Not run |
+| F review | independent review of every security change | Not run |
+| Full regression + perf 4×3 | on one SHA | Not run |
+| release/1.2.0 merge | integration → release | Not run |
+| G1 | PR #14 → main | Awaiting owner (after the gates above) |
+| Final art and audio | owner approval | Awaiting owner |
+| RC tag | `v1.2.0-rcN` | Not run |
+| G3/G4 | IAP prices and creation (9 products) | Awaiting owner (agreements first) |
+| Agreements | Paid Apps, tax, banking | Awaiting owner |
+| G5 | SIWA, ASSN V2 | Awaiting owner |
+| G7/G8 | production migrations (10) and Edge Functions | Awaiting owner |
+| G-ECON | dry-run, approval, activating, reconcile, cutover | Awaiting owner |
+| TestFlight | Release-IAP from the RC tag | Blocked (needs the above) |
+| Device QA | local staging and production Sandbox | Awaiting owner |
+| Submission | version and 9 IAPs | Blocked |
+| Production sales | `sales_enabled[Production]` at release | Awaiting owner |
+
+## Evidence log
+
+| Date | SHA | What | Result |
+|---|---|---|---|
+| 2026-11-29 | `f90c141` | `git merge-tree` preview + merge `--no-ff` | clean, 0 conflicts |
+| 2026-11-29 | `f90c141` | `xcodegen generate` | pbxproj identical to the merged one; schemes restored from git (QA-05) |
