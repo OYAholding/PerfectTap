@@ -183,11 +183,18 @@ the second waits for the row lock, then fails. This is verified in
 Accounts that become `pending` after the cutover (a legacy claim) are
 reconciled with `private.reconcile_legacy_economy(false, p_operator => …,
 p_ticket => …, p_reason => …)`. In these post-activation runs:
-- `confirmed_balance` is ledger truth (paid or earned coins). The opening is
-  **never set below it**; the rest of the candidate becomes `disputed_balance`.
-- A legacy claim always adds the claimed coins to the current
-  `confirmed_balance` (`after_legacy_claim_economy`), whatever the status.
-  A claim can never erase paid or earned coins. That function now
+- The opening is never set below `private.ledger_balance(user)`, the balance
+  derived from the ledger. That is the last opening written by a reconcile or
+  a support resolution, plus every paid, earned or spent delta since. The
+  floor is never `confirmed_balance`, which can hold a client-supplied number.
+  The rest of the candidate becomes `disputed_balance`.
+- A legacy claim adds `confirmed_balance` to the claimed coins only when it is
+  ledger truth: the account has a snapshot, or its status is accepted or
+  review. A `pending` row is not ledger truth. That includes the row the
+  capture trigger just created from the claimed document, so there is no
+  double count; its `confirmed_balance` is reset to the ledger balance. A claim
+  never erases paid or earned coins and never makes a client number
+  spendable. That function now
 runs only in `authoritative` / `contained` mode, writes snapshots, and is
 refused in `legacy` and `activating`. `reconcile_legacy_economy(true)` is the
 dry run: it can run in any mode and writes nothing.
@@ -291,7 +298,10 @@ in every mode, after protected ids were filtered:
   is kept);
 - **Δ** key absent → the stored value is kept (re-validated).
 
-It never adds anything to `owned_items`.
+It never adds anything to `owned_items`. Every dropped entry is logged
+(`economy_events.kind = 'loadout_sanitized'`). Migration `20261129120000`
+re-validates every stored loadout once at deploy, with
+`reason = 'deploy_cleanup'`.
 
 ## 7. Protected Studio ids
 

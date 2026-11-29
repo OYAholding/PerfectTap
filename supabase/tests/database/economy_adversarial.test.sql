@@ -11,7 +11,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(71);
+select plan(72);
 
 insert into auth.users (id, email, aud, role) values
   ('adadadad-0000-0000-0000-000000000001', 'adv1@test.local', 'authenticated', 'authenticated'),
@@ -297,6 +297,10 @@ select is(pg_temp.data('adadadad-0000-0000-0000-000000000001')->'equipped_cosmet
   '{"tapButton":"quack_attack.tapButton","haptics":"default.haptics"}'::jsonb,
   'loadout: unknown slot, wrong-slot id, unowned id and non-string dropped; owned id and Classic default kept');
 select is(pg_temp.studio('adadadad-0000-0000-0000-000000000001'), 19, 'loadout never grants anything');
+select pg_temp.as_admin();
+select ok((select count(*) from private.economy_events where user_id = 'adadadad-0000-0000-0000-000000000001'
+           and kind = 'loadout_sanitized') >= 1, 'dropped loadout entries are logged');
+select pg_temp.as_user('adadadad-0000-0000-0000-000000000001');
 select save_profile('{"username":"adv_one"}'::jsonb);
 select is(pg_temp.data('adadadad-0000-0000-0000-000000000001')->'equipped_cosmetics',
   '{"tapButton":"quack_attack.tapButton","haptics":"default.haptics"}'::jsonb, 'loadout: an absent key keeps the stored loadout');

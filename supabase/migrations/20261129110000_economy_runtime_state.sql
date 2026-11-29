@@ -359,6 +359,24 @@ returns uuid language sql immutable set search_path = '' as $$
 $$;
 revoke all on function private.iap_event_key(text, text, text, text) from public, anon, authenticated;
 
+-- Ledger-derived balance: the last opening written by a reconcile or a support
+-- resolution (economy_events kind legacy_reconciled, detail.to; 0 if none)
+-- plus every ledger delta (paid / earned / spent coins) recorded after it.
+-- Never reads a client-supplied number.
+create or replace function private.ledger_balance(p_user uuid)
+returns bigint language sql stable security definer set search_path = '' as $$
+  with mark as (
+    select ev.id, coalesce((ev.detail->>'to')::bigint, 0) as base
+    from private.economy_events ev
+    where ev.user_id = p_user and ev.kind = 'legacy_reconciled'
+    order by ev.id desc limit 1)
+  select greatest(0, coalesce((select base from mark), 0) + coalesce((
+    select sum(ev.amount) from private.economy_events ev
+    where ev.user_id = p_user and ev.kind = 'ledger_delta'
+      and ev.id > coalesce((select id from mark), 0)), 0))::bigint
+$$;
+revoke all on function private.ledger_balance(uuid) from public, anon, authenticated;
+
 create or replace function private.is_test_account(p_user uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select coalesce((select e.is_test_account from private.economy e where e.user_id = p_user), false)
@@ -937,7 +955,7 @@ returns void
 language plpgsql security definer set search_path = '' as $$
 declare rt private.economy_runtime; cfg private.economy_configs; pd private.profile_data; e private.economy;
         jit boolean; claimed bigint; server_items text[]; premium_ids text[]; v_data jsonb;
-        new_status text; candidate bigint;
+        new_status text; candidate bigint; ledger_truth boolean;
 begin
   rt := private.economy_runtime_share();
   if rt.mode = 'legacy' then return; end if;      -- before activation: unchanged 1.1 behaviour
@@ -963,13 +981,20 @@ begin
     end if;
   end if;
 
-  -- The ledger balance (paid or earned coins, or the verified floor of a review
-  -- account) is always part of the candidate: a claim can never erase it.
-  candidate := claimed + coalesce(e.confirmed_balance, 0);
+  -- confirmed_balance joins the candidate only when it is ledger truth (the
+  -- account was reconciled, or is accepted / review): a claim can never erase
+  -- paid or earned coins. A `pending` row (e.g. just created by the capture
+  -- trigger from the claimed document itself) holds a client-supplied number:
+  -- it is not added (no double count) and is replaced by the ledger balance.
+  ledger_truth := e.legacy_status in ('accepted', 'review')
+                  or exists (select 1 from private.legacy_economy_snapshots s where s.user_id = p_user);
+  candidate := claimed + case when ledger_truth then coalesce(e.confirmed_balance, 0) else 0 end;
   new_status := case when jit then 'review' else 'pending' end;
   update private.economy
   set legacy_status = new_status, legacy_opening_balance = candidate,
-      confirmed_balance = coalesce(confirmed_balance, 0), updated_at = now()
+      confirmed_balance = case when ledger_truth then coalesce(confirmed_balance, 0)
+                               else private.ledger_balance(p_user) end,
+      updated_at = now()
   where user_id = p_user;
   update private.profile_data set data = jsonb_set(v_data, '{coins}', to_jsonb(candidate)), updated_at = now()
   where id = p_user;
@@ -1176,9 +1201,10 @@ begin
   select * into c from private.classify_legacy_balance(v_candidate, v_floor, v_refunds, coalesce(v_age, 0),
                                                        v_legacy, v_games, run.params);
   v_opening := case when c.classification = 'accepted' then v_candidate else least(v_candidate, v_floor) end;
-  -- After the cutover confirmed_balance is ledger truth (paid / earned coins):
-  -- a post-activation run never opens below it; the rest of the candidate is disputed.
-  if run.kind = 'post_activation' then v_opening := greatest(v_opening, e.confirmed_balance); end if;
+  -- A post-activation run never opens below the ledger-derived balance (last
+  -- opening + paid / earned deltas since); the rest of the candidate is disputed.
+  -- Never floored on confirmed_balance, which may hold a client-supplied number.
+  if run.kind = 'post_activation' then v_opening := greatest(v_opening, private.ledger_balance(p_user)); end if;
 
   insert into private.legacy_economy_snapshots
     (reconcile_run_id, user_id, profile_coins, confirmed_balance_before, pending_iap_coins, owned_items,
@@ -1794,6 +1820,8 @@ revoke all on function private.refuse_truncate() from public, anon, authenticate
 create trigger economy_runtime_no_truncate before truncate on private.economy_runtime
   for each statement execute function private.refuse_truncate();
 create trigger legacy_economy_snapshots_no_truncate before truncate on private.legacy_economy_snapshots
+  for each statement execute function private.refuse_truncate();
+create trigger economy_reconcile_runs_no_truncate before truncate on private.economy_reconcile_runs
   for each statement execute function private.refuse_truncate();
 create trigger iap_sales_control_no_truncate before truncate on private.iap_sales_control
   for each statement execute function private.refuse_truncate();

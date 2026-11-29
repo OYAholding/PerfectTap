@@ -13,6 +13,8 @@
 --   * value not owned                       → entry dropped
 --   * "default.<slot>"                      → always allowed (Classic defaults)
 -- It never adds anything to owned_items. No balance or ownership is changed.
+-- Every dropped entry is logged (economy_events kind loadout_sanitized).
+-- Deploy: stored loadouts are re-validated once at the end of this file.
 -- ============================================================================
 
 create or replace function private.cosmetic_slots()
@@ -70,7 +72,13 @@ begin
       ec := case when tg_op = 'UPDATE' then old.data->'equipped_cosmetics' end;
     end if;
     if ec is not null and jsonb_typeof(ec) = 'object' and (select count(*) from jsonb_object_keys(ec)) <= 32 then
-      new.data := jsonb_set(new.data, '{equipped_cosmetics}', private.sanitize_loadout(ec, new.data->'owned_items'));
+      kept := private.sanitize_loadout(ec, new.data->'owned_items');
+      if kept <> ec then
+        insert into private.economy_events (user_id, kind, detail)
+        values (new.id, 'loadout_sanitized', jsonb_build_object('sent', ec, 'kept', kept, 'op', tg_op,
+                'reason', coalesce(nullif(current_setting('perfecttap.strip_reason', true), ''), 'write')));
+      end if;
+      new.data := jsonb_set(new.data, '{equipped_cosmetics}', kept);
     else
       new.data := new.data - 'equipped_cosmetics';
     end if;
@@ -78,3 +86,11 @@ begin
   return new;
 end $$;
 revoke all on function private.profile_data_ownership_guard() from public, anon, authenticated;
+
+-- Deploy-time re-validation of stored loadouts (audited, reason deploy_cleanup).
+do $cleanup$
+begin
+  perform set_config('perfecttap.strip_reason', 'deploy_cleanup', true);
+  update private.profile_data pd set data = pd.data where pd.data ? 'equipped_cosmetics';
+  perform set_config('perfecttap.strip_reason', '', true);
+end $cleanup$;

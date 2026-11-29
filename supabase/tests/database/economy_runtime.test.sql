@@ -10,7 +10,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(116);
+select plan(125);
 
 insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000001', 'rt1@test.local', 'authenticated', 'authenticated'),
@@ -20,7 +20,10 @@ insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000005', 'rt5@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000006', 'rt6@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000007', 'rt7@test.local', 'authenticated', 'authenticated'),
-  ('b0b0b0b0-0000-0000-0000-000000000008', 'rt8@test.local', 'authenticated', 'authenticated');
+  ('b0b0b0b0-0000-0000-0000-000000000008', 'rt8@test.local', 'authenticated', 'authenticated'),
+  ('b0b0b0b0-0000-0000-0000-000000000009', 'rt9@test.local', 'authenticated', 'authenticated'),
+  ('b0b0b0b0-0000-0000-0000-000000000010', 'rt10@test.local', 'authenticated', 'authenticated'),
+  ('b0b0b0b0-0000-0000-0000-000000000011', 'rt11@test.local', 'authenticated', 'authenticated');
 
 create function pg_temp.as_user(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -94,6 +97,7 @@ select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_e
   'post-activation reconcile and held-purchase crediting are owner-only');
 select throws_like($$ truncate private.economy_runtime $$, '%cannot be truncated%', 'the runtime row cannot be truncated');
 select throws_like($$ truncate private.legacy_economy_snapshots $$, '%cannot be truncated%', 'snapshots cannot be truncated');
+select throws_like($$ truncate private.economy_reconcile_runs cascade $$, '%cannot be truncated%', 'reconcile runs cannot be truncated');
 select ok(has_function_privilege('authenticated', 'public.get_client_policy()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.get_client_policy()', 'EXECUTE')
   and not has_function_privilege('anon', 'private.get_client_policy()', 'EXECUTE'),
@@ -292,7 +296,10 @@ select pg_temp.as_admin();
 insert into legacy.players (firebase_uid, username, friend_code, data) values
   ('fb_h1_7', 'h1seven', null, '{"coins": 0}'::jsonb),
   ('fb_h1_8', 'h1eight', null, '{"coins": 50000, "stats": {"totalGames": 1000}}'::jsonb);
-insert into private.legacy_snapshot_uids values ('fb_h1_7'), ('fb_h1_8');
+insert into legacy.players (firebase_uid, username, friend_code, data) values
+  ('fb_n1_acc', 'n1accepted', null, '{"coins": 1500}'::jsonb),
+  ('fb_n1_rev', 'n1review', null, '{"coins": 10000}'::jsonb);
+insert into private.legacy_snapshot_uids values ('fb_h1_7'), ('fb_h1_8'), ('fb_n1_acc'), ('fb_n1_rev');
 select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000007', 'h1-7', 'com.perfecttap.coins.3000'), 'granted',
   'a review account buys 3,000 coins after the cutover');
 select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000007'), 3000::bigint, 'the paid coins are on its ledger balance');
@@ -302,6 +309,19 @@ select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-00000000000
   'review account claims an (empty) legacy profile');
 select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000008', 'fb_h1_8')->>'status', 'claimed',
   'accepted account claims a large legacy profile');
+-- N1: brand-new users claim after the cutover (no profile, no ledger history).
+select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000009', 'fb_n1_acc')->>'status', 'claimed',
+  'N1: a fresh user claims a small legacy profile');
+select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000010', 'fb_n1_rev')->>'status', 'claimed',
+  'N1: a fresh user claims a large legacy profile');
+select is(public.claim_legacy_profile_fresh('b0b0b0b0-0000-0000-0000-000000000011', 'fb_n1_jit',
+  '{"username":"n1jit","coins":2000}'::jsonb)->>'status', 'claimed', 'N1: a fresh user claims a JIT-only document');
+select is((select legacy_status || ':' || legacy_opening_balance || ':' || confirmed_balance from private.economy
+           where user_id = 'b0b0b0b0-0000-0000-0000-000000000009'), 'pending:1500:0',
+  'N1: claimed coins are not counted twice; the capture-trigger number is not ledger truth');
+select is((select legacy_status || ':' || legacy_opening_balance || ':' || confirmed_balance from private.economy
+           where user_id = 'b0b0b0b0-0000-0000-0000-000000000011') || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000011'),
+  'review:2000:0:2000', 'N1: JIT claim goes to review, candidate not doubled, nothing spendable');
 select throws_like($$ select * from private.reconcile_legacy_economy(false) $$, '%operator%',
   'a write reconcile needs operator, ticket and reason');
 create temp table h1_recon on commit drop as select * from private.reconcile_legacy_economy(false, p_operator => 'pgtap',
@@ -314,6 +334,14 @@ select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000008') || ':' || pg_te
   'H1: earned ledger coins survive a large claim classified review (never opened below confirmed_balance)');
 select is((select disputed_balance from private.legacy_economy_reviews where user_id = 'b0b0b0b0-0000-0000-0000-000000000008'),
   50000::bigint, 'H1: the claimed remainder is disputed, not lost');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000009') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000009')
+  || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000009'), 'accepted:1500:1500',
+  'N1: fresh accepted claim opens at the claimed balance, once');
+select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000010') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000010')
+  || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000010'), 'review:0:10000',
+  'N1: fresh review claim opens at the verified floor (0); the client number never becomes spendable');
+select is((select verified_floor || ':' || disputed_balance from private.legacy_economy_reviews
+           where user_id = 'b0b0b0b0-0000-0000-0000-000000000010'), '0:10000', 'N1: review gap kept as disputed');
 select is((select count(*)::int from private.support_actions where action = 'economy_reconcile' and ticket = 'H1-RECON'), 1,
   'post-activation reconcile is audited');
 

@@ -381,9 +381,14 @@ create trigger profile_data_ownership_guard
 -- unpaid (forged by a modified 1.1.x client). Each strip is audited in
 -- private.economy_events (kind protected_items_stripped, reason deploy_cleanup).
 -- No other field changes (coins, other items, progress untouched).
-select set_config('perfecttap.strip_reason', 'deploy_cleanup', true);
-update private.profile_data pd set data = pd.data
-where jsonb_typeof(pd.data->'owned_items') = 'array'
-  and exists (select 1 from jsonb_array_elements_text(pd.data->'owned_items') t(x)
-              where private.is_protected_item_id(t.x));
-select set_config('perfecttap.strip_reason', '', true);
+-- One DO block = one transaction even when the runner does not wrap the file,
+-- so the transaction-local reason is always set for the update.
+do $cleanup$
+begin
+  perform set_config('perfecttap.strip_reason', 'deploy_cleanup', true);
+  update private.profile_data pd set data = pd.data
+  where jsonb_typeof(pd.data->'owned_items') = 'array'
+    and exists (select 1 from jsonb_array_elements_text(pd.data->'owned_items') t(x)
+                where private.is_protected_item_id(t.x));
+  perform set_config('perfecttap.strip_reason', '', true);
+end $cleanup$;
