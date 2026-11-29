@@ -99,3 +99,28 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | 2026-11-29 | `e61425c` | flag policy; `check-monetization-flags.sh` (+ self-test), `check-backend-target.sh`, `check-secret-files.sh` | all PASS |
 | 2026-11-29 | `e61425c` | Release + Release-IAP simulator builds + `assert-built-flags.sh` | both PASS (Release: Off, economy NO, Studio YES; Release-IAP: AppStoreIAP, economy capability YES, Studio YES; https production URL) |
 | 2026-11-29 | — | Agent E read-only ASC lanes | Verified: live 1.1.0 (4) Ready for Sale; no 1.2.0 version yet; highest uploaded build 4, so build 6 is valid; IAPs 9× MISSING; `validate_release` 0 blockers |
+| 2026-11-29 | — | Agent D merged (`b2c7c3f`): import pipeline, 13 SVG fallbacks (NOT shipped), audio v2, loudness check, review page | `generate_sound_packs.py --check` byte-identical; loudness 0 failures |
+| 2026-11-29 | `c491520` | Agent C (fail-closed client) — Agent F review rounds 1–3 | H1, M1–M3, L1–L4, N1–N4 closed; merged `c2a992f` |
+| 2026-11-29 | `228488f` | Agent B (economy runtime) — Agent F review rounds 1–4 | H1, M1–M3, L1–L4, N1–N3 closed; **SIGN-OFF**; merged |
+| 2026-11-29 | **`9d13c27`** | **Full integrated regression (one SHA, serialized, `caffeinate -i`)** | **20/20 PASS** — see below |
+
+### Full regression on `9d13c27` (2026-11-29 22:40–23:05 IST, iPhone 16e sim 911E86AC iOS 26.2, local Supabase)
+
+| Suite | Result |
+|---|---|
+| Release guards (monetization flags + self-test, secret files + self-test, backend target) | PASS |
+| `xcodegen generate` reproduces the committed pbxproj | PASS |
+| gitleaks (history + tree) | PASS |
+| PerfectTapTests | **366 executed, 0 failures, 2 opt-in render skips** |
+| PerfectTapStoreKitTests | **28/28** |
+| UI: ModeRuntimeQATests (all **15 modes**, offline), CosmeticStudioQAUITests (8), TrackingConsentUITests (3) | **12/12** |
+| Release build + `assert-built-flags.sh` | PASS (Off, economy NO, Studio YES) |
+| Release-IAP build + `assert-built-flags.sh --release-iap` | PASS (AppStoreIAP, economy capability YES, Studio YES, https production URL) |
+| Release-IAP-Staging build; rejected as an upload binary | PASS / PASS |
+| pgTAP (`supabase test db --local`) | **638/638** (11 files) |
+| Integration (`supabase/tests/integration/run.sh`) | **10/10** |
+| Concurrency drill (`economy_concurrency.sh`) | **ALL OK** |
+| Deno / Edge Functions (`deno-functions.sh`) | **ALL PASS** |
+| Production-head upgrade rehearsal (10 migrations on 20261114120000 + legacy fixture) | PASS: player data preserved; economy legacy; forged Studio id stripped and logged; 1.1.x client claim + save still works |
+
+Not run in this pass: `IAPReviewScreenshotTests` (screenshots to be re-captured from the RC), device tests (owner), and the simulator perf gate, which ran separately (next row).
