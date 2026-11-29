@@ -76,3 +76,25 @@ These are short summaries. The full spec, with the real drawn sizes and recommen
 
 Effects themselves (splash, ripple, sparks, star burst, sparkle, shockwave, feathers, fluff, scratch, smoke puff,
 explosion, rain droop) are drawn natively in `Views/Game/Cosmetics/Effects/` and need no bitmap assets beyond the sprites above.
+
+<!-- import-status:begin -->
+## Import status (written by `import_masters.swift`)
+
+| Asset | Catalog readiness | Catalog canvas | Fallback exports |
+|---|---|---|---|
+| `cos_quack_life` | provisional | 24 pt | 64x64 (5389 B), 96x96 (10003 B) |
+| `cos_quack_life_lost` | provisional | 24 pt | 64x64 (5377 B), 96x96 (10088 B) |
+| `cos_paw_life` | provisional | 24 pt | 64x64 (6201 B), 96x96 (11569 B) |
+| `cos_paw_life_lost` | provisional | 24 pt | 64x64 (6056 B), 96x96 (11310 B) |
+| `cos_boom_life` | provisional | 24 pt | 64x64 (3784 B), 96x96 (6975 B) |
+| `cos_boom_life_lost` | provisional | 24 pt | 64x64 (3955 B), 96x96 (7431 B) |
+| `cos_quack_emblem` | provisional | 72 pt | 192x192 (24674 B), 288x288 (46449 B) |
+| `cos_paw_emblem` | provisional | 72 pt | 192x192 (27993 B), 288x288 (52488 B) |
+| `cos_boom_emblem` | provisional | 72 pt | 192x192 (21690 B), 288x288 (40600 B) |
+| `cos_quack_feather` | provisional | 36 pt | 112x112 (9041 B), 168x168 (17079 B) |
+| `cos_quack_gameover` | provisional | 96 pt | 336x336 (63049 B), 504x504 (119894 B) |
+| `cos_paw_gameover` | provisional | 96 pt | 336x336 (71059 B), 504x504 (133897 B) |
+| `cos_boom_gameover` | provisional | 96 pt | 336x336 (78577 B), 504x504 (143089 B) |
+
+`extract_assets.swift` refuses to run while any catalog asset is imported (readiness `final` or `fallback`) unless `--overwrite-imported-art` is passed.
+<!-- import-status:end -->

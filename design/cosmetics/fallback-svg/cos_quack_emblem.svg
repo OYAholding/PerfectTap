@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- PerfectTap fallback art (original, hand-authored SVG). Quack Attack emblem: glossy rubber duck.
+       Key light top-left, rim light bottom-right, soft contact shadow. Dev/QA fallback only. -->
+  <defs>
+    <radialGradient id="duckY" cx="0.36" cy="0.30" r="0.78">
+      <stop offset="0" stop-color="#FFFBD6"/>
+      <stop offset="0.22" stop-color="#FFEB7A"/>
+      <stop offset="0.58" stop-color="#FFCC1F"/>
+      <stop offset="0.88" stop-color="#F0A500"/>
+      <stop offset="1" stop-color="#D48500"/>
+    </radialGradient>
+    <linearGradient id="bill" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#FFC266"/>
+      <stop offset="0.45" stop-color="#FF8C1A"/>
+      <stop offset="1" stop-color="#E05A00"/>
+    </linearGradient>
+    <linearGradient id="billLow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F27A12"/>
+      <stop offset="1" stop-color="#C24A00"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FFE15C"/>
+      <stop offset="1" stop-color="#E89A00"/>
+    </linearGradient>
+    <radialGradient id="eye" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#5A3A1C"/>
+      <stop offset="1" stop-color="#1E1208"/>
+    </radialGradient>
+    <radialGradient id="spec" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="occl" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#A85A00" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#A85A00" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="bodyClip"><path d="M 205 455 C 250 500 300 540 360 545 C 470 552 560 560 640 560 C 760 560 870 600 870 700 C 870 820 740 880 540 880 C 330 880 200 820 185 690 C 175 600 180 520 205 455 Z"/></clipPath>
+    <clipPath id="headClip"><circle cx="650" cy="385" r="170"/></clipPath>
+  </defs>
+  <ellipse cx="510" cy="898" rx="300" ry="18" fill="url(#shadow)"/>
+  <g transform="translate(-20 0)">
+    <g id="duck" stroke="#9C5A00" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+      <!-- body -->
+      <path d="M 205 455 C 250 500 300 540 360 545 C 470 552 560 560 640 560 C 760 560 870 600 870 700 C 870 820 740 880 540 880 C 330 880 200 820 185 690 C 175 600 180 520 205 455 Z" fill="url(#duckY)"/>
+      <g clip-path="url(#bodyClip)" stroke="none">
+        <path d="M 205 455 C 250 500 300 540 360 545 C 470 552 560 560 640 560 C 760 560 870 600 870 700 C 870 820 740 880 540 880 C 330 880 200 820 185 690 C 175 600 180 520 205 455 Z" transform="translate(-18 -20)" fill="none" stroke="#FFF4B8" stroke-width="22" opacity="0.6"/>
+        <ellipse cx="600" cy="900" rx="420" ry="150" fill="url(#occl)"/>
+      </g>
+      <!-- wing -->
+      <path d="M 400 640 C 470 600 590 610 640 660 C 600 700 560 750 470 760 C 420 765 380 740 370 710 C 400 712 430 700 445 690 C 410 690 385 675 400 640 Z" fill="url(#wing)" stroke-width="9"/>
+      <path d="M 430 650 C 490 630 560 640 600 665" fill="none" stroke="#FFF6C2" stroke-width="10" opacity="0.7"/>
+      <!-- head -->
+      <circle cx="650" cy="385" r="170" fill="url(#duckY)"/>
+      <g clip-path="url(#headClip)" stroke="none">
+        <circle cx="650" cy="385" r="170" transform="translate(-16 -18)" fill="none" stroke="#FFF4B8" stroke-width="20" opacity="0.6"/>
+      </g>
+      <!-- bill -->
+      <path d="M 800 418 C 840 432 900 440 930 432 C 920 458 870 470 830 462 C 810 457 798 445 800 418 Z" fill="url(#billLow)" stroke-width="10"/>
+      <path d="M 800 365 C 850 345 925 360 948 392 C 958 410 940 425 905 428 C 860 432 815 425 795 415 Z" fill="url(#bill)" stroke-width="10"/>
+      <path d="M 830 372 C 865 364 905 372 925 388" fill="none" stroke="#FFE2B0" stroke-width="9" opacity="0.85"/>
+      <!-- eye + cheek -->
+      <circle cx="702" cy="340" r="31" fill="url(#eye)" stroke-width="6"/>
+      <circle cx="692" cy="329" r="11" fill="#FFFFFF" stroke="none"/>
+      <circle cx="713" cy="352" r="4.5" fill="#FFFFFF" stroke="none" opacity="0.9"/>
+      <ellipse cx="740" cy="425" rx="30" ry="17" fill="#FF7A59" opacity="0.35" stroke="none"/>
+    </g>
+    <!-- specular highlights -->
+    <ellipse cx="585" cy="292" rx="62" ry="36" transform="rotate(-32 585 292)" fill="url(#spec)"/>
+    <circle cx="556" cy="262" r="12" fill="#FFFFFF" opacity="0.92"/>
+    <ellipse cx="320" cy="612" rx="95" ry="38" transform="rotate(-22 320 612)" fill="url(#spec)"/>
+    <circle cx="268" cy="596" r="9" fill="#FFFFFF" opacity="0.85"/>
+  </g>
+</svg>

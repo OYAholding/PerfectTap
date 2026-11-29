@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- PerfectTap fallback art (original, hand-authored SVG). Purrfect Tap life icon (lost): same silhouette and outline as the active paw, desaturated, dimmed and cracked (not colour-only). Dev/QA fallback only. -->
+  <defs>
+    <radialGradient id="cream" gradientUnits="userSpaceOnUse" cx="380" cy="330" r="640">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.32" stop-color="#FFF5EC"/>
+      <stop offset="0.68" stop-color="#FFE1CF"/>
+      <stop offset="1" stop-color="#F2B9A6"/>
+    </radialGradient>
+    <radialGradient id="pad" cx="0.36" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#FFD3E8"/>
+      <stop offset="0.4" stop-color="#FF8CC4"/>
+      <stop offset="0.85" stop-color="#F0549E"/>
+      <stop offset="1" stop-color="#D83D88"/>
+    </radialGradient>
+    <radialGradient id="spec" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="palmClip"><ellipse cx="512" cy="610" rx="290" ry="258"/></clipPath>
+    <filter id="lost" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values="0.06"/>
+      <feComponentTransfer><feFuncR type="linear" slope="0.78" intercept="0.04"/><feFuncG type="linear" slope="0.78" intercept="0.04"/><feFuncB type="linear" slope="0.82" intercept="0.05"/></feComponentTransfer>
+    </filter>
+  </defs>
+  <g transform="translate(543 542) scale(1.16) rotate(-12 0 0) translate(-512 -540)" filter="url(#lost)" opacity="0.6">
+    <g>
+      <!-- fur silhouette: outline pass (thick stroke) then fill pass, so the union keeps one clean outline -->
+      <g fill="none" stroke="#B0306C" stroke-width="26" stroke-linejoin="round">
+        <ellipse cx="512" cy="610" rx="290" ry="258"/>
+        <circle cx="292" cy="402" r="112"/>
+        <circle cx="420" cy="292" r="118"/>
+        <circle cx="604" cy="292" r="118"/>
+        <circle cx="732" cy="402" r="112"/>
+      </g>
+      <g fill="url(#cream)">
+        <ellipse cx="512" cy="610" rx="290" ry="258"/>
+        <circle cx="292" cy="402" r="112"/>
+        <circle cx="420" cy="292" r="118"/>
+        <circle cx="604" cy="292" r="118"/>
+        <circle cx="732" cy="402" r="112"/>
+      </g>
+      <g clip-path="url(#palmClip)">
+        <ellipse cx="512" cy="610" rx="290" ry="258" transform="translate(-18 -18)" fill="none" stroke="#FFFFFF" stroke-width="24" opacity="0.55"/>
+      </g>
+      <!-- fur creases between the toes -->
+      <g fill="none" stroke="#E3A994" stroke-width="9" stroke-linecap="round" opacity="0.85">
+        <path d="M 352 330 C 360 360 372 380 380 398"/>
+        <path d="M 512 250 C 512 290 512 320 512 350"/>
+        <path d="M 672 330 C 664 360 652 380 644 398"/>
+      </g>
+      <!-- pads -->
+      <g stroke="#B0306C" stroke-width="9" stroke-linejoin="round">
+        <path d="M 512 515 C 602 515 706 596 706 690 C 706 772 632 805 512 793 C 392 805 318 772 318 690 C 318 596 422 515 512 515 Z" fill="url(#pad)"/>
+        <ellipse cx="298" cy="420" rx="54" ry="66" transform="rotate(-28 298 420)" fill="url(#pad)"/>
+        <ellipse cx="424" cy="312" rx="57" ry="70" transform="rotate(-10 424 312)" fill="url(#pad)"/>
+        <ellipse cx="600" cy="312" rx="57" ry="70" transform="rotate(10 600 312)" fill="url(#pad)"/>
+        <ellipse cx="726" cy="420" rx="54" ry="66" transform="rotate(28 726 420)" fill="url(#pad)"/>
+      </g>
+      <!-- specular highlights (key light top-left) -->
+      <ellipse cx="300" cy="545" rx="70" ry="34" transform="rotate(-40 300 545)" fill="url(#spec)"/>
+      <ellipse cx="440" cy="585" rx="50" ry="22" transform="rotate(-25 440 585)" fill="url(#spec)"/>
+      <circle cx="418" cy="575" r="9" fill="#FFFFFF" opacity="0.95"/>
+      <ellipse cx="282" cy="392" rx="16" ry="24" transform="rotate(-28 282 392)" fill="url(#spec)"/>
+      <ellipse cx="408" cy="282" rx="17" ry="26" transform="rotate(-10 408 282)" fill="url(#spec)"/>
+      <ellipse cx="584" cy="282" rx="17" ry="26" transform="rotate(10 584 282)" fill="url(#spec)"/>
+      <ellipse cx="710" cy="392" rx="16" ry="24" transform="rotate(28 710 392)" fill="url(#spec)"/>
+      <circle cx="280" cy="378" r="6" fill="#FFFFFF"/><circle cx="406" cy="266" r="6" fill="#FFFFFF"/>
+      <circle cx="584" cy="266" r="6" fill="#FFFFFF"/><circle cx="712" cy="378" r="6" fill="#FFFFFF"/>
+    </g>
+    <path d="M 470 525 L 505 590 L 470 640 L 540 705 L 512 780" fill="none" stroke="#3B3B44" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 505 590 L 560 575" fill="none" stroke="#3B3B44" stroke-width="9" stroke-linecap="round"/>
+  </g>
+</svg>

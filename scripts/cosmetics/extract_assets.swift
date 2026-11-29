@@ -3,7 +3,12 @@
 // (JSON + Markdown) and a QA contact sheet.
 //
 // Usage (from the repository root):
-//   swift scripts/cosmetics/extract_assets.swift
+//   swift scripts/cosmetics/extract_assets.swift [--overwrite-imported-art]
+//
+// GUARD: it deletes and regenerates Assets.xcassets/Cosmetics. It refuses to run
+// once any asset was imported with scripts/cosmetics/import_masters.swift
+// (manifest readiness `final`/`fallback` or `importedBy`), unless
+// --overwrite-imported-art is passed explicitly.
 //
 // Deterministic: same sheet in, byte-identical PNGs out. No third-party deps
 // (CoreGraphics / ImageIO / CoreText only).
@@ -347,6 +352,30 @@ func fileSize(_ path: String) -> Int { (try? FileManager.default.attributesOfIte
 
 let fm = FileManager.default
 guard fm.fileExists(atPath: sheetPath) else { fatalError("run from the repository root (missing \(sheetPath))") }
+// Guard: this script deletes and regenerates the whole Cosmetics catalog from the
+// concept sheet. Once art has been imported with import_masters.swift (readiness
+// `final` or `fallback`, or an `importedBy` record), refuse unless the caller
+// explicitly opts in, so imported art can never be overwritten silently.
+if let data = fm.contents(atPath: "design/cosmetics/asset_manifest.json"),
+   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+   let list = json["assets"] as? [[String: Any]] {
+    let imported = list.filter { a in
+        let r = a["readiness"] as? String ?? ""
+        return r == "final" || r == "fallback" || a["importedBy"] != nil
+    }.compactMap { $0["id"] as? String }
+    if !imported.isEmpty && !CommandLine.arguments.contains("--overwrite-imported-art") {
+        FileHandle.standardError.write("""
+        error: refusing to run: \(imported.count) catalog asset(s) were imported from masters \
+        (\(imported.joined(separator: ", "))).
+        extract_assets.swift would replace them with provisional concept-sheet crops.
+        Re-import with `swift scripts/cosmetics/import_masters.swift --source <dir> --status <s>` instead,
+        or pass --overwrite-imported-art if you really want the provisional crops back.
+
+        """.data(using: .utf8)!)
+        exit(2)
+    }
+}
+
 let sheet = loadSheet(sheetPath)
 print("sheet \(sheet.w)×\(sheet.h)")
 
@@ -421,6 +450,18 @@ var jsonAssets: [[String: Any]] = produced.map { p in
         "replacementSpec": s.replacementSpec,
     ]
 }
+// Keep the SVG-fallback export records written by import_masters.swift --out
+// (they describe files outside the catalog that this script does not touch).
+if let data = fm.contents(atPath: "design/cosmetics/asset_manifest.json"),
+   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+   let old = json["assets"] as? [[String: Any]] {
+    for i in jsonAssets.indices {
+        if let id = jsonAssets[i]["id"] as? String,
+           let fb = old.first(where: { ($0["id"] as? String) == id })?["fallback"] {
+            jsonAssets[i]["fallback"] = fb
+        }
+    }
+}
 for m in notProduced {
     jsonAssets.append(["id": m.name, "collection": m.collection, "slot": m.slot, "catalogField": m.field,
                        "readiness": "not_produced", "reason": m.reason, "replacementSpec": m.spec, "totalBytes": 0])
@@ -472,6 +513,8 @@ md += """
 
 ## Replacement specs (production art)
 
+These are short summaries. The full spec, with the real drawn sizes and recommended canvases, is in [`ART_REPLACEMENT_SPEC.md`](ART_REPLACEMENT_SPEC.md).
+
 | Asset | Required replacement |
 |---|---|
 
@@ -492,6 +535,11 @@ Effects themselves (splash, ripple, sparks, star burst, sparkle, shockwave, feat
 explosion, rain droop) are drawn natively in `Views/Game/Cosmetics/Effects/` and need no bitmap assets beyond the sprites above.
 
 """
+// Carry over the import-status block owned by import_masters.swift.
+if let old = try? String(contentsOfFile: "docs/cosmetics/ASSET_MANIFEST.md", encoding: .utf8),
+   let r1 = old.range(of: "<!-- import-status:begin -->"), let r2 = old.range(of: "<!-- import-status:end -->") {
+    md += "\n" + String(old[r1.lowerBound..<r2.upperBound]) + "\n"
+}
 try! md.write(toFile: "docs/cosmetics/ASSET_MANIFEST.md", atomically: true, encoding: .utf8)
 
 // MARK: - Contact sheet
