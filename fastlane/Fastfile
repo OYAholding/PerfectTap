@@ -136,6 +136,9 @@ def pt_validate_local_iap_catalog!
     UI.user_error!("#{product['productId']} local test price mismatch") unless local["displayPrice"] == product["priceUSD"]
     required = product.values_at("referenceName", "displayName", "description", "reviewScreenshot")
     UI.user_error!("#{product['productId']} metadata is incomplete") if required.any? { |v| v.to_s.strip.empty? }
+    # App Store Connect limits (Agent E, 2026-11-29): display name 2–30, description ≤ 45 characters.
+    UI.user_error!("#{product['productId']} displayName must be 2–30 characters") unless (2..30).cover?(product["displayName"].to_s.length)
+    UI.user_error!("#{product['productId']} description must be ≤ 45 characters (#{product['description'].to_s.length})") if product["description"].to_s.length > 45
     english = local["localizations"].to_a.find { |l| l["locale"] == "en_US" }
     UI.user_error!("#{product['productId']} lacks complete en_US StoreKit localization") if
       english.nil? || english.values_at("displayName", "description").any? { |v| v.to_s.strip.empty? }

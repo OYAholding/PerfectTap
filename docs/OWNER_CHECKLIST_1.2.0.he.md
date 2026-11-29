@@ -16,7 +16,7 @@
 
 ## ג. Sign in with Apple — G5
 - [ ] Apple Developer → Identifiers → `com.perfecttap.app`: לוודא שהיכולת **Sign in with Apple** מסומנת.
-- [ ] ליצור Services ID ו-Key ל-Sign in with Apple. את הסוד להזין **רק** ב-Supabase Dashboard: Auth → Providers → Apple.
+- [ ] Supabase Dashboard → Auth → Providers → **Apple**: להפעיל, ולהזין ב-Client IDs את `com.perfecttap.app`. **אין צורך ב-Services ID או ב-Key**, כי האפליקציה משתמשת רק בהתחברות Native (`linkIdentityWithIdToken`). אומת ע״י סוכן E ב-29.11, פרטים ב-`docs/OWNER_ACTIONS_APPLE_1.2.0.he.md`. Services ID ו-Key נדרשים רק אם בעתיד תתווסף התחברות דרך הדפדפן.
 - [ ] Supabase Auth: להפעיל **Manual identity linking** (קישור של חשבון אורח).
 - [ ] ASC → App Information → **App Store Server Notifications V2**: להזין את אותו URL ל-Production ול-Sandbox, `https://pgvtaotdyspwnpqtxpju.supabase.co/functions/v1/app-store-notifications`. רק אחרי פריסת השלב D5.
 - [ ] ללחוץ על "Request a Test Notification" ולוודא שהיא התקבלה (אני בודק בלוגים).
