@@ -701,6 +701,13 @@ final class GameViewModel: ObservableObject {
         tapSequence &+= 1
     }
 
+    /// N2: a challenge whose reward includes a theme is completed only on a
+    /// known coin path. While undetermined it stays active (retried in a
+    /// later game, online), so the item is never lost to a wrong guess.
+    nonisolated static func canCompleteChallenge(rewardTheme: String?, path: EconomyCoinPath) -> Bool {
+        rewardTheme == nil || path != .undetermined
+    }
+
     /// Feedback classification of a scored tap. Pure, so the mapping is unit-
     /// tested; priority (combo break > miss > milestone > accuracy) is applied by
     /// the sound/haptic routers exactly as the old if/else chain did.
@@ -795,13 +802,15 @@ final class GameViewModel: ObservableObject {
                 challenge: challenge, score: scoreRef, maxCombo: maxComboRef,
                 mode: mode, missCount: missCountRef, perfectsInFirst20: perfectsInFirst20Ref,
                 speedLevel: currentSpeedLevel, elapsedSeconds: elapsed
-            ) {
+            ), Self.canCompleteChallenge(rewardTheme: Challenge.parseReward(challenge.rewardLabel).theme,
+                                         path: economy.coinPath) {
                 profile.completedChallenges.append(challenge.id)
                 let reward = Challenge.parseReward(challenge.rewardLabel)
                 economy.recordGrant(.challenge(id: challenge.id), legacyCoins: reward.coins,
                                     countsTowardTotalEarned: true, profile: &profile)
-                // Flag ON: the server adds the theme with the challenge grant.
-                if !economy.isAuthoritative, let theme = reward.theme, !profile.ownedItems.contains(theme) {
+                // Authoritative: the server adds the theme with the challenge
+                // grant. Legacy (known): granted here. Never decided on a guess.
+                if economy.coinPath == .legacy, let theme = reward.theme, !profile.ownedItems.contains(theme) {
                     profile.ownedItems.append(theme)
                 }
                 profile.activeChallenge = ""

@@ -83,11 +83,15 @@ final class PurchaseAndCosmeticsTests: XCTestCase {
 
     func testServerUnavailableDefersWithoutGranting() async {
         let pm = PurchaseManager(defaults: defaults, verifier: FakeVerifier(answer: .unavailable))
+        var clock = Date(timeIntervalSince1970: 1_795_000_000)
+        pm.now = { clock }
         let outcome = await pm.deliver(PurchaseEvent(transactionID: 7, productID: "com.perfecttap.coins.1200", isRevoked: false), jws: "x")
         XCTAssertEqual(outcome, .deferred)
         XCTAssertEqual(coins(), 100, "nothing credited until the server confirms")
 
         pm.verifier = FakeVerifier(answer: .verified)
+        // The retry comes after the per-transaction backoff (30 s after one failure).
+        clock = clock.addingTimeInterval(PurchaseManager.verificationBackoffBase + 1)
         let retry = await pm.deliver(PurchaseEvent(transactionID: 7, productID: "com.perfecttap.coins.1200", isRevoked: false), jws: "x")
         XCTAssertEqual(retry, .delivered([.creditCoins(1200)]))
         XCTAssertEqual(coins(), 1300)

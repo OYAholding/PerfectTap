@@ -184,7 +184,12 @@ struct DailyRewardsView: View {
         guard canClaim else { return }
 
         let economy = EconomyManager.shared.service
-        if economy.isAuthoritative {
+        let path = await EconomyManager.shared.resolvedCoinPath()
+        if path == .undetermined {
+            eligibilityMessage = "Rewards are temporarily unavailable. Please try again when you're online."
+            return
+        }
+        if path == .authoritative {
             // Server computes the reward from its streak; nothing is credited locally.
             let estimate = EconomyConfig.balancedPremiumRC1.dailyReward(streak: estimatedStreak(currentDay))
             switch await economy.claimDailyReward(estimatedCoins: estimate) {

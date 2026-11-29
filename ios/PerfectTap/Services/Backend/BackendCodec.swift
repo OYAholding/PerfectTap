@@ -110,6 +110,13 @@ enum BackendCodec {
         p.equippedTapFX    = data["equipped_tapfx"] as? String ?? "fx_default"
         p.equippedTrail    = data["equipped_trail"] as? String ?? "trail_none"
         p.equippedBadge    = data["equipped_badge"] as? String ?? ""
+        // Missing key / null / non-object ⇒ nil (no server value: keep the
+        // local loadout; the server likewise keeps its stored value, contract
+        // §6). An object keeps only the slots and ids this build understands,
+        // never throws and never grants ownership.
+        if let raw = data[CosmeticLoadoutSync.wireKey] as? [String: Any] {
+            p.equippedCosmetics = CosmeticLoadoutSync.encode(CosmeticLoadoutSync.decode(raw))
+        }
         p.dailyRewardStreak    = intValue(data["daily_reward_streak"]) ?? 0
         p.dailyRewardLastClaim = data["daily_reward_last_claim"] as? String ?? ""
         p.activeChallenge  = data["active_challenge"] as? String ?? ""
@@ -220,6 +227,10 @@ enum BackendCodec {
                 "highestCombo": p.stats.highestCombo,
             ]
         ]
+        // Sent only when known: an absent key keeps the stored server value.
+        if let loadout = p.equippedCosmetics {
+            data[CosmeticLoadoutSync.wireKey] = CosmeticLoadoutSync.encode(CosmeticLoadoutSync.decode(loadout))
+        }
         if let boost = p.boost {
             data["boost"] = ["value": boost.value, "used": boost.used, "games": boost.games]
         } else {

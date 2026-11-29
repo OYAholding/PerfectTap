@@ -70,7 +70,7 @@ final class AuthViewModel: ObservableObject {
         currentUID = uid
         await Backend.shared.saveProfile(profile)
         await reconcileOwnedEntitlements()
-        EconomyManager.shared.service.accountDidChange()
+        EconomyManager.shared.accountDidChange()
     }
 
     // MARK: - Identity bootstrap (Anonymous Auth)
@@ -96,7 +96,7 @@ final class AuthViewModel: ObservableObject {
                     currentUID = firebaseUID ?? profile.uid
                 }
                 authState = profile.username.isEmpty ? .needsUsername : .authenticated
-                EconomyManager.shared.service.accountDidChange()
+                EconomyManager.shared.accountDidChange()
             } else if firebaseUID != nil,
                       let cloudProfile = await Backend.shared.loadProfile(),
                       !cloudProfile.username.isEmpty {
@@ -113,6 +113,7 @@ final class AuthViewModel: ObservableObject {
                 authState = .authenticated
                 // The cloud copy replaced local entitlements: re-apply StoreKit.
                 await reconcileOwnedEntitlements()
+                EconomyManager.shared.accountDidChange()
             } else {
                 // First launch — create guest profile with Firebase UID
                 let uid = firebaseUID ?? getOrCreateDeviceUID()
@@ -122,6 +123,7 @@ final class AuthViewModel: ObservableObject {
                 profile.friendCode = generateFriendCode()
                 profile.save()
                 authState = .needsUsername
+                if firebaseUID != nil { EconomyManager.shared.accountDidChange() }
             }
         }
     }
@@ -210,6 +212,7 @@ final class AuthViewModel: ObservableObject {
                 throw BackendError.server("Apple did not return a valid identity token. Please try again.")
             }
             let local = PlayerProfile.load() ?? PlayerProfile()
+            let previousUID = currentUID ?? local.uid
             let result = try await Backend.shared.linkOrSignInWithApple(
                 idToken: idToken, nonce: rawNonce, fullName: credential.fullName)
             let profile: PlayerProfile
@@ -218,7 +221,7 @@ final class AuthViewModel: ObservableObject {
                 linked.uid = result.uid
                 profile = linked
             } else if let cloud = await Backend.shared.loadProfile() {
-                profile = mergeProfiles(local: local, cloud: cloud, firebaseUID: result.uid)
+                profile = await mergeForSignIn(local: local, cloud: cloud, uid: result.uid, previousUID: previousUID)
             } else {
                 var migrated = local
                 migrated.uid = result.uid
@@ -282,12 +285,14 @@ final class AuthViewModel: ObservableObject {
     func signInAndLink(email: String, password: String) async {
         errorMessage = nil
         do {
+            let previousUID = currentUID ?? PlayerProfile.load()?.uid
             let firebaseUID = try await Backend.shared.signInWithEmail(email: email, password: password)
             let localProfile = PlayerProfile.load() ?? PlayerProfile()
 
             // Load cloud profile and apply explicit field-by-field deterministic merge.
             if let cloudProfile = await Backend.shared.loadProfile() {
-                let merged = mergeProfiles(local: localProfile, cloud: cloudProfile, firebaseUID: firebaseUID)
+                let merged = await mergeForSignIn(local: localProfile, cloud: cloudProfile, uid: firebaseUID,
+                                                  previousUID: previousUID)
                 await adoptMergedProfile(merged, uid: firebaseUID)
             } else {
                 // No cloud profile — just update UID
@@ -296,7 +301,7 @@ final class AuthViewModel: ObservableObject {
                 local.save()
                 currentUID = firebaseUID
                 await Backend.shared.saveProfile(local)
-                EconomyManager.shared.service.accountDidChange()
+                EconomyManager.shared.accountDidChange()
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -313,8 +318,11 @@ final class AuthViewModel: ObservableObject {
             currentUID = uid
             var profile = PlayerProfile.load() ?? PlayerProfile()
             profile.uid = uid
+            // The previous account's synced loadout never travels to the next
+            // account (its own per-account loadout is used instead).
+            profile.equippedCosmetics = nil
             profile.save()
-            EconomyManager.shared.service.accountDidChange()
+            EconomyManager.shared.accountDidChange()
             // Stay authenticated — user still has their username
         }
     }
@@ -440,7 +448,23 @@ final class AuthViewModel: ObservableObject {
         return result
     }
 
-    private func mergeProfiles(local localIn: PlayerProfile, cloud cloudIn: PlayerProfile, firebaseUID: String) -> PlayerProfile {
+    /// H1: decides the merge rules fail closed BEFORE merging. Capability
+    /// builds use the legacy rules (max coins, unions) only when neither
+    /// account has the sticky marker and a policy fetched now for the new uid
+    /// says exactly `legacy`; a failed fetch means the authoritative rules.
+    /// Seam for tests.
+    var mergeRulesDecider: (_ previousUID: String?) async -> Bool = { previousUID in
+        await EconomyRuntime.shared.authoritativeMergeRules(previousUID: previousUID)
+    }
+
+    func mergeForSignIn(local: PlayerProfile, cloud: PlayerProfile, uid: String,
+                        previousUID: String?) async -> PlayerProfile {
+        let authoritative = await mergeRulesDecider(previousUID)
+        return mergeProfiles(local: local, cloud: cloud, firebaseUID: uid, authoritative: authoritative)
+    }
+
+    func mergeProfiles(local localIn: PlayerProfile, cloud cloudIn: PlayerProfile, firebaseUID: String,
+                       authoritative: Bool) -> PlayerProfile {
         // Season fields are only comparable within one season: roll both
         // sides forward to the current season before the max/union merge.
         let currentSeason = SeasonSchedule.current().number
@@ -459,7 +483,6 @@ final class AuthViewModel: ObservableObject {
         // Once the authoritative ledger is owner-enabled, only the server
         // balance may cross an identity merge. The legacy rollout keeps the
         // historical max merge until reconciliation is approved.
-        let authoritative = EconomyManager.shared.service.isAuthoritative
         merged.coins = Self.mergedCoins(local: local.coins, cloud: cloud.coins, authoritative: authoritative)
         if cloud.level > local.level || (cloud.level == local.level && cloud.xp > local.xp) {
             merged.level = cloud.level
@@ -568,6 +591,11 @@ final class AuthViewModel: ObservableObject {
             isValid: { isValidBadge($0, owned: owned) }
         )
 
+        // 9b) Cosmetic Studio loadout: always the server copy of the account
+        // being adopted (LOADOUT_SYNC_CONTRACT §3: nothing is pending on an
+        // account switch). Never another account's selection.
+        merged.equippedCosmetics = cloud.equippedCosmetics
+
         // 10) Active challenge
         merged.activeChallenge = cloud.activeChallenge.isEmpty ? local.activeChallenge : cloud.activeChallenge
 
@@ -599,10 +627,12 @@ final class AuthViewModel: ObservableObject {
     /// economy: the server list plus only local items with StoreKit evidence
     /// (premium skins, re-verified from Apple's signed entitlements). Coin-sold
     /// items owned only locally have no server evidence and are not merged in.
+    /// Cosmetic Studio ids are never carried from local data in any mode: the
+    /// server is their only source (ECONOMY_RUNTIME_CONTRACT §7).
     nonisolated static func mergedOwnedItems(local: [String], cloud: [String], authoritative: Bool) -> [String] {
-        let candidates = authoritative
+        let candidates = (authoritative
             ? local.filter { ShopItem.item(id: $0)?.isPremium == true }
-            : local
+            : local).filter { !EconomyManager.isProtectedStudioID($0) }
         var out: [String] = []
         var seen = Set<String>()
         for value in candidates + cloud where seen.insert(value).inserted {

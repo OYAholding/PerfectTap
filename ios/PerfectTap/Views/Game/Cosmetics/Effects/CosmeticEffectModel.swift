@@ -37,6 +37,22 @@ enum CosmeticEffectBounds {
     static func radius(for size: CGSize) -> CGFloat {
         max(0, min(size.width * radiusWidthFraction, maxRadius))
     }
+
+    /// QA-24: a burst anchored near a screen corner (the lives HUD on iPad) is
+    /// moved inward so its whole extent (`radius(for: size)` × `maxExtent`)
+    /// stays inside the safe area: never cut by the screen edge, never over
+    /// the status-bar clock. `point` and the result are in the layer's points.
+    /// A layer too small for the burst on one axis centres it on that axis.
+    static func clampedOrigin(_ point: CGPoint, in size: CGSize,
+                              safeTop: CGFloat, safeLeading: CGFloat,
+                              safeBottom: CGFloat, safeTrailing: CGFloat) -> CGPoint {
+        let reach = radius(for: size) * CGFloat(maxExtent)
+        func clamp(_ value: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat {
+            low > high ? (low + high) / 2 : min(max(value, low), high)
+        }
+        return CGPoint(x: clamp(point.x, low: safeLeading + reach, high: size.width - safeTrailing - reach),
+                       y: clamp(point.y, low: safeTop + reach, high: size.height - safeBottom - reach))
+    }
 }
 
 /// How much of an effect to draw. `EffectsLevel.off` maps to no burst at all.

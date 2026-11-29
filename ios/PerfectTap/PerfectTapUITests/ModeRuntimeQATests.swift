@@ -45,9 +45,11 @@ final class ModeRuntimeQATests: XCTestCase {
         // Real full-screen ads cannot be dismissed by XCUITest; real-ad revive is a
         // manual TestFlight check (docs/RELEASE_PLAN_1.1.0.he.md §6 #7).
         app.launchArguments += ["-PTUITestNoAds"]
-        // Opt-in: `TEST_RUNNER_PT_QA_OFFLINE=1 xcodebuild test …` runs the matrix
-        // against the offline backend (no anonymous user created in Supabase).
-        if ProcessInfo.processInfo.environment["PT_QA_OFFLINE"] == "1" {
+        // QA-15: offline backend by default (no anonymous user is created in
+        // any Supabase project). Opt in to the configured cloud backend with
+        // `TEST_RUNNER_PT_QA_CLOUD=1 xcodebuild test …`. The former opt-in
+        // `TEST_RUNNER_PT_QA_OFFLINE=1` is still accepted and stays offline.
+        if Self.usesCloudBackend(environment: ProcessInfo.processInfo.environment) == false {
             app.launchArguments += ["-PTUITestOfflineBackend"]
         }
         app.launch()
@@ -58,6 +60,11 @@ final class ModeRuntimeQATests: XCTestCase {
         for mode in modes {
             runMode(mode)
         }
+    }
+
+    /// Cloud only on an explicit `PT_QA_CLOUD=1` without `PT_QA_OFFLINE=1`.
+    static func usesCloudBackend(environment: [String: String]) -> Bool {
+        environment["PT_QA_CLOUD"] == "1" && environment["PT_QA_OFFLINE"] != "1"
     }
 
     private func runMode(_ mode: ModeCase) {

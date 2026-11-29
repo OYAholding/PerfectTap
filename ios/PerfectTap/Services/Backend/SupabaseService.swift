@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import os
 #if canImport(FirebaseAuth)
 import FirebaseAuth
 #endif
@@ -298,8 +299,10 @@ final class SupabaseService: GameBackend {
     /// Sends a StoreKit 2 signed transaction to the `verify-purchase` edge
     /// function, which verifies it with Apple's certificates and records it in
     /// the purchase ledger idempotently (unique transaction ID).
+    /// `invalid_environment` (Xcode / LocalTesting JWS, contract §5) is NOT
+    /// definitive on the client: never credited and never finished, only logged.
     static let definitiveRejections: Set<String> = [
-        "invalid_signature", "wrong_bundle", "invalid_transaction", "invalid_environment", "missing_account_token",
+        "invalid_signature", "wrong_bundle", "invalid_transaction", "missing_account_token",
     ]
 
     /// Maps a `verify-purchase` reply. A refunded/revoked transaction must
@@ -310,26 +313,47 @@ final class SupabaseService: GameBackend {
             return .verified
         case "revoked", "already_revoked":
             return .rejected("revoked")
+        case "fulfillment_held", "received_pending_fulfillment":
+            // C2 hold (ECONOMY_RUNTIME_CONTRACT §4): recorded, not fulfilled.
+            // Never a rejection (that would finish() an unfulfilled payment).
+            return .unavailable
         default:
-            return .rejected(reason ?? status)
+            // N4: an unknown 2xx status (e.g. a newer server) is never a
+            // rejection: rejecting finishes the transaction unfulfilled.
+            return .unavailable
         }
+    }
+
+    /// Maps a non-2xx `verify-purchase` reply. Only definitive answers finish
+    /// the transaction without a grant. Anything recoverable (wrong game
+    /// account signed in, product not yet configured on the server, rate
+    /// limit, outage, and the C2 fulfilment hold: HTTP 503
+    /// `{"status":"fulfillment_held","retryable":true}`) stays unfinished and
+    /// is retried, so a paying player is never left with nothing and nothing
+    /// is credited before the server fulfils it.
+    nonisolated static func purchaseVerification(httpStatus: Int, body: Data) -> PurchaseVerification {
+        let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        if (object?["status"] as? String) == "fulfillment_held" || (object?["retryable"] as? Bool) == true {
+            return .unavailable
+        }
+        let code = object?["error"] as? String ?? ""
+        if code == "invalid_environment" {
+            os.Logger(subsystem: "com.perfecttap.app", category: "Purchases")
+                .error("verify-purchase invalid_environment (HTTP \(httpStatus, privacy: .public)): kept unfinished, not credited")
+            return .invalidEnvironment
+        }
+        return definitiveRejections.contains(code) ? .rejected(code) : .unavailable
     }
 
     func verifyPurchase(jws: String) async -> PurchaseVerification {
         struct Body: Encodable { let signedTransaction: String }
         struct Reply: Decodable { let status: String; let reason: String? }
-        struct ErrorReply: Decodable { let error: String }
         do {
             let reply: Reply = try await client.functions.invoke(
                 "verify-purchase", options: FunctionInvokeOptions(body: Body(signedTransaction: jws)))
             return Self.purchaseVerification(status: reply.status, reason: reply.reason)
-        } catch FunctionsError.httpError(_, let data) {
-            // Only definitive answers finish the transaction without a grant.
-            // Anything recoverable (wrong game account signed in, product not
-            // yet configured on the server, rate limit, outage) stays unfinished
-            // and is retried, so a paying player is never left with nothing.
-            let code = (try? JSONDecoder().decode(ErrorReply.self, from: data))?.error ?? ""
-            return Self.definitiveRejections.contains(code) ? .rejected(code) : .unavailable
+        } catch FunctionsError.httpError(let httpStatus, let data) {
+            return Self.purchaseVerification(httpStatus: httpStatus, body: data)
         } catch {
             return .unavailable
         }
@@ -432,6 +456,9 @@ final class SupabaseService: GameBackend {
         let itemID: String?
         var granted: Int? = nil
         var segmentIndex: Int? = nil
+        /// `purchase_economy_bundle` only.
+        var itemIDs: [String]? = nil
+        var charged: Int? = nil
     }
 
     func loadEconomyState() async throws -> EconomyState {
@@ -453,6 +480,19 @@ final class SupabaseService: GameBackend {
         return try await client.rpc(
             "purchase_economy_item",
             params: Params(p_event_key: eventID.uuidString.lowercased(), p_item_id: itemID)
+        ).execute().value
+    }
+
+    /// `purchase_economy_bundle(p_event_key, p_bundle_id)`: the server prices
+    /// the missing items (pro-rated) and grants them atomically. Never sends a price.
+    func purchaseEconomyBundle(_ bundleID: String, eventID: UUID) async throws -> EconomyMutation {
+        struct Params: Encodable {
+            let p_event_key: String
+            let p_bundle_id: String
+        }
+        return try await client.rpc(
+            "purchase_economy_bundle",
+            params: Params(p_event_key: eventID.uuidString.lowercased(), p_bundle_id: bundleID)
         ).execute().value
     }
 
@@ -493,8 +533,16 @@ final class SupabaseService: GameBackend {
         profileSaveChain = Task { @MainActor in
             if let previous { await previous.value }
             guard self.currentUID == uid else { return }
-            await self.withRetry("save_profile") {
+            let saved = await self.withRetry("save_profile") {
                 try await self.client.rpc("save_profile", params: ["p": JSONPayload(payload)]).execute()
+            }
+            // Acknowledges the loadout this save carried (pending local
+            // equips are kept until then: LOADOUT_SYNC_CONTRACT §3). A refused
+            // save (e.g. `economy_transition` while activating) acknowledges
+            // nothing; local data stays and the next save retries.
+            if saved {
+                CosmeticLoadoutStore.shared.acknowledgeSavedLoadout(
+                    profile.equippedCosmetics, forUID: uid)
             }
         }
     }

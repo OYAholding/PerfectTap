@@ -28,6 +28,14 @@ struct PlayerProfile: Codable {
     var equippedTapFX: String = "fx_default"
     var equippedTrail: String = "trail_none"
     var equippedBadge: String = ""
+    /// Cosmetic Studio loadout as synced with the server (`equipped_cosmetics`,
+    /// docs/cosmetics/LOADOUT_SYNC_CONTRACT.md): slot rawValue → item id,
+    /// defaults omitted. nil = no value known (old local profiles, a server
+    /// copy without the key): the per-account local loadout is kept and the
+    /// key is not sent, so the stored server value is kept too. Optional so
+    /// every profile saved by an older build still decodes. Selecting only:
+    /// ownership always comes from `ownedItems`.
+    var equippedCosmetics: [String: String]? = nil
 
     // Season pass
     var seasonXP: Int = 0

@@ -238,7 +238,21 @@ struct SeasonPassView: View {
 
     // MARK: - Claim Tier Rewards
 
+    /// N2: claims decide on a known coin path. Undetermined (offline, no
+    /// fresh policy) ⇒ nothing is claimed or marked; the player retries online.
     private func claimTierRewards(_ tier: SeasonTier) {
+        Task { @MainActor in
+            let path = await EconomyManager.shared.resolvedCoinPath()
+            guard path != .undetermined else {
+                rewardUnavailableMessage = "Rewards are temporarily unavailable. Please try again when you're online."
+                showRewardUnavailableAlert = true
+                return
+            }
+            claimTierRewards(tier, authoritative: path == .authoritative)
+        }
+    }
+
+    private func claimTierRewards(_ tier: SeasonTier, authoritative: Bool) {
         profile = EconomyManager.shared.updateProfile { profile in
             guard tier.id <= profile.seasonTier else { return }
 
@@ -247,11 +261,11 @@ struct SeasonPassView: View {
             if !alreadyClaimed {
                 // First-time claim: grant free reward
                 if let reward = tier.freeReward {
-                    _ = grantReward(reward, tierID: tier.id, profile: &profile)
+                    _ = grantReward(reward, tierID: tier.id, authoritative: authoritative, profile: &profile)
                 }
                 // Grant premium reward too if premium is already unlocked
                 if profile.seasonPremium, let reward = tier.premiumReward {
-                    let granted = grantReward(reward, tierID: tier.id, profile: &profile)
+                    let granted = grantReward(reward, tierID: tier.id, authoritative: authoritative, profile: &profile)
                     if granted {
                         // Mark premium reward as granted so it won't double-grant later
                         let marker = "sp_prem_\(tier.id)"
@@ -263,14 +277,14 @@ struct SeasonPassView: View {
                 // Already claimed free, but user unlocked premium later —
                 // grant the premium reward if not already granted
                 let marker = "sp_prem_\(tier.id)"
-                if !profile.ownedItems.contains(marker), EconomyManager.shared.service.isAuthoritative {
+                if !profile.ownedItems.contains(marker), authoritative {
                     // Replaying the tier after the unlock pays only the item (server).
                     EconomyManager.shared.service.recordGrant(
                         .seasonTier(seasonID: season.id, tier: tier.id), legacyCoins: 0,
-                        countsTowardTotalEarned: false, profile: &profile)
+                        countsTowardTotalEarned: false, profile: &profile, decidedPath: .authoritative)
                     profile.ownedItems.append(marker)
                 } else if !profile.ownedItems.contains(marker) {
-                    let granted = grantReward(reward, tierID: tier.id, profile: &profile)
+                    let granted = grantReward(reward, tierID: tier.id, authoritative: authoritative, profile: &profile)
                     if granted {
                         profile.ownedItems.append(marker)
                     }
@@ -279,17 +293,22 @@ struct SeasonPassView: View {
         }
     }
 
-    private func grantReward(_ reward: SeasonReward, tierID: Int, profile: inout PlayerProfile) -> Bool {
+    private func grantReward(_ reward: SeasonReward, tierID: Int, authoritative: Bool,
+                             profile: inout PlayerProfile) -> Bool {
+        // L4: the authoritative check applies to every item reward (the old
+        // `case .avatar, .theme, .badge where …` bound the `where` to `.badge` only).
+        if Self.itemRewardIsServerGranted(reward.type, authoritative: authoritative) {
+            // `season_tier` grants the premium item server side when the
+            // profile has season_premium; the outbox result adds it locally.
+            return true
+        }
         switch reward.type {
         case .coins(let amount):
-            // Flag OFF: local credit as before. Flag ON: `season_tier` event.
+            // Same path as the item grants of this claim (decided before it).
             EconomyManager.shared.service.recordGrant(
                 .seasonTier(seasonID: season.id, tier: tierID), legacyCoins: amount,
-                countsTowardTotalEarned: true, profile: &profile)
-            return true
-        case .avatar, .theme, .badge where EconomyManager.shared.service.isAuthoritative:
-            // Flag ON: `season_tier` grants the premium item server side when
-            // the profile has season_premium; the outbox result adds it locally.
+                countsTowardTotalEarned: true, profile: &profile,
+                decidedPath: authoritative ? .authoritative : .legacy)
             return true
         case .avatar(let id):
             guard knownAvatarRewardIDs.contains(id) else {
@@ -319,6 +338,15 @@ struct SeasonPassView: View {
                 profile.ownedItems.append(id)
             }
             return true
+        }
+    }
+
+    /// Item rewards (avatar, theme, badge) are granted by the server on the
+    /// authoritative path; on the legacy path they are granted locally.
+    static func itemRewardIsServerGranted(_ type: SeasonReward.RewardType, authoritative: Bool) -> Bool {
+        switch type {
+        case .coins: return false
+        case .avatar, .theme, .badge: return authoritative
         }
     }
 

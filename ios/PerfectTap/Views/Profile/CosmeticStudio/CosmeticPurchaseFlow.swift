@@ -4,9 +4,11 @@ import SwiftUI
 //
 // One confirmed purchase path for every cosmetic: a single item, a collection
 // bundle (pro-rated), or the unowned items of a Preview Studio draft.
-// Rules: always ask for confirmation with the exact price, never charge a price
-// the player did not see (`expectedPrice`), no timers / pressure copy.
-// Authoritative economy ON ⇒ nothing here is offered (preview only).
+// Rules: always ask for confirmation with the exact price, never send a
+// purchase whose price changed after the player saw it (`expectedPrice`), no
+// timers / pressure copy. Purchases are server only (authoritative economy,
+// client policy open, re-checked right before the request). Closed ⇒ nothing
+// is offered and the reason is shown (Preview only / temporarily unavailable).
 
 @MainActor
 final class CosmeticPurchaseFlow: ObservableObject {
@@ -76,6 +78,12 @@ final class CosmeticPurchaseFlow: ObservableObject {
 
     var purchasesAvailable: Bool { economy.cosmeticPurchasesAvailable }
 
+    /// Banner text while purchases are closed (nil when open).
+    var closedBannerText: String? {
+        if case .closed(let reason) = economy.cosmeticPurchaseGate { return reason.bannerText }
+        return nil
+    }
+
     // MARK: Requests (ask for confirmation; never charge here)
 
     func requestItem(_ item: CosmeticItem, spendable: Int) {
@@ -122,26 +130,27 @@ final class CosmeticPurchaseFlow: ObservableObject {
 
         switch request {
         case .item(let item, let price):
-            guard let shopItem = ShopItem.cosmetic(item), shopItem.price == price else {
-                message = "The price changed. Please check it and try again. Your coins were not changed."
-                return
-            }
-            if await economy.buyItemForCurrentRollout(shopItem) {
-                AnalyticsService.logShopItemBought(itemId: item.id, price: price)
-                lastGranted = [item.id]
-                message = "\(item.name) is yours."
-            } else {
-                message = "Purchase could not be confirmed. Your coins were not changed."
-            }
+            handle(await economy.buyCosmeticItem(item, expectedPrice: price),
+                   analyticsID: item.id, successName: item.name)
 
         case .bundle(let quote, let name):
             guard let bundle = CosmeticCatalog.bundles.first(where: { $0.id == quote.bundleID }) else { return }
-            handle(economy.buyCosmeticBundle(bundle, expectedPrice: quote.completionPrice),
+            handle(await economy.buyCosmeticBundle(bundle, expectedPrice: quote.completionPrice),
                    analyticsID: bundle.id, successName: name)
 
         case .items(let items, let price):
-            handle(economy.buyCosmeticItems(items, expectedPrice: price),
-                   analyticsID: "cosmetic_items", successName: "\(items.count) items")
+            let batch = await economy.buyCosmeticItems(items, expectedPrice: price)
+            guard !batch.granted.isEmpty else {
+                handle(batch.stoppedBy ?? .failed("unknown"), analyticsID: "cosmetic_items", successName: "")
+                return
+            }
+            if let charged = batch.charged { AnalyticsService.logShopItemBought(itemId: "cosmetic_items", price: charged) }
+            lastGranted = batch.granted
+            if let stop = batch.stoppedBy, let reason = stop.failureMessage {
+                message = "Unlocked \(batch.granted.count) of \(items.count) items. \(reason)"
+            } else {
+                message = "\(batch.granted.count) item\(batch.granted.count == 1 ? "" : "s") unlocked."
+            }
         }
     }
 
@@ -158,22 +167,19 @@ final class CosmeticPurchaseFlow: ObservableObject {
 
     // MARK: Helpers
 
-    private func handle(_ result: EconomyManager.CosmeticPurchaseResult, analyticsID: String, successName: String) {
+    private func handle(_ result: CosmeticPurchaseResult, analyticsID: String, successName: String) {
         switch result {
         case .purchased(let granted, let charged):
-            AnalyticsService.logShopItemBought(itemId: analyticsID, price: charged)
+            if let charged { AnalyticsService.logShopItemBought(itemId: analyticsID, price: charged) }
             lastGranted = granted
-            message = "\(successName) unlocked for \(CoinFormat.coins(charged))."
+            // The server's charge is the truth; it is shown when it said so.
+            message = charged.map { "\(successName) unlocked for \(CoinFormat.coins($0))." }
+                ?? "\(successName) unlocked."
         case .alreadyOwned:
-            message = "You already own these items. Nothing was charged."
-        case .insufficientCoins(let needed):
-            message = "Not enough coins. You need \(CoinFormat.string(needed)) more."
-        case .priceChanged(let current):
-            message = "The price is now \(CoinFormat.coins(current)). Nothing was charged — please confirm again."
-        case .unavailable:
-            showPreviewOnly()
-        case .inProgress:
-            message = "Another purchase is still being processed."
+            // Ownership was confirmed by the server: offer to equip it.
+            message = result.failureMessage
+        default:
+            message = result.failureMessage
         }
     }
 
@@ -186,7 +192,11 @@ final class CosmeticPurchaseFlow: ObservableObject {
     }
 
     private func showPreviewOnly() {
-        message = "Preview only — these cosmetics are coming soon."
+        if case .closed(let reason) = economy.cosmeticPurchaseGate {
+            message = reason.message
+        } else {
+            message = CommerceClosedReason.notForSale.message
+        }
     }
 }
 

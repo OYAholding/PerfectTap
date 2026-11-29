@@ -20,6 +20,9 @@ struct HomeView: View {
     @State private var badgeRefreshTask: Task<Void, Never>? = nil
     @State private var cloudRefreshTask: Task<Void, Never>? = nil
     @ObservedObject private var economyStatus = EconomyManager.shared.service.status
+    /// `minSupportedBuild` notice (UX only, never blocks play).
+    @ObservedObject private var economyRuntime = EconomyRuntime.shared
+    @State private var updateNoticeDismissed = false
 
     var body: some View {
         ZStack {
@@ -110,6 +113,13 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showTutorial) {
             TutorialView { showTutorial = false }
         }
+        // Never over a running round or the tutorial; dismissible, once per launch.
+        .sheet(isPresented: Binding(
+            get: { economyRuntime.updateRequirement != .none && !updateNoticeDismissed
+                   && !showTutorial && !router.isGameOnStack },
+            set: { if !$0 { updateNoticeDismissed = true } })) {
+            AppUpdateNoticeView(requirement: economyRuntime.updateRequirement) { updateNoticeDismissed = true }
+        }
         .navigationBarHidden(true)
         .onAppear {
             if Perf.probeEnabled { FrameMonitor.shared.context = "home" }
@@ -124,10 +134,15 @@ struct HomeView: View {
             cloudRefreshTask?.cancel()
             cloudRefreshTask = Task {
                 await DuelSettlement.settle()
+                let fetchGeneration = Backend.shared.currentUID
+                    .map { EconomyManager.shared.studioPurchaseGeneration(uid: $0) } ?? 0
                 let updated = await Backend.shared.loadProfile()
                 // Home may already be covered by a game: changing the shared
                 // theme then re-rendered the whole game screen mid-round.
                 guard !Task.isCancelled, let updated else { return }
+                // Server Studio ownership + loadout (revoked / stripped ids
+                // fall back to Classic). Local data only, no extra request.
+                EconomyManager.shared.applyServerCosmetics(updated, fetchGeneration: fetchGeneration)
                 profile = updated
                 themeManager.apply(profile: profile)
                 // Flag ON only (no network with the legacy economy): show the
@@ -430,5 +445,55 @@ struct HomeView: View {
             pendingFriendRequests = counts.friendRequests
             pendingDuelInvitations = counts.duelInvitations
         }
+    }
+}
+
+// MARK: - Update notice (minSupportedBuild, UX only)
+
+/// "Update required" screen. Gameplay is never blocked: the player can close it
+/// and keep playing. The App Store link opens PerfectTap's page.
+struct AppUpdateNoticeView: View {
+    let requirement: AppUpdateRequirement
+    let onDismiss: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Image(systemName: "arrow.down.app.fill")
+                    .font(.system(size: 52))
+                    .foregroundColor(Color(red: 0.22, green: 0.82, blue: 0.98))
+                    .accessibilityHidden(true)
+                Text(requirement.title)
+                    .font(.title2.weight(.black))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(requirement.message)
+                    .font(.body)
+                    .foregroundColor(.white.opacity(0.75))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    openURL(AppUpdateRequirement.appStoreURL)
+                } label: {
+                    Text("Update on the App Store")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Color(red: 0.98, green: 0.73, blue: 0.26))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .accessibilityHint("Opens PerfectTap in the App Store")
+                Button("Keep playing", action: onDismiss)
+                    .font(.headline)
+                    .foregroundColor(.white.opacity(0.8))
+                    .frame(minHeight: 44)
+            }
+            .padding(24)
+        }
+        .background(Color(red: 0.039, green: 0.039, blue: 0.059).ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("appUpdateNotice")
     }
 }

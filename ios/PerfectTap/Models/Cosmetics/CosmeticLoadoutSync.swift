@@ -1,11 +1,12 @@
 import Foundation
 
-// MARK: - Cross-device loadout sync (PREPARED, NOT WIRED)
+// MARK: - Cross-device loadout sync
 //
-// Pure functions for the proposed `equipped_cosmetics` profile field —
-// docs/cosmetics/LOADOUT_SYNC_CONTRACT.md. No networking, no persistence, and
-// nothing in the app calls this yet: wiring needs the PlayerProfile /
-// BackendCodec change owned by the release session (after PR #14).
+// Pure functions for the `equipped_cosmetics` profile field —
+// docs/cosmetics/LOADOUT_SYNC_CONTRACT.md. No networking, no persistence.
+// Wired in 1.2.0: `PlayerProfile.equippedCosmetics`, `BackendCodec`
+// encode/decode, and `CosmeticLoadoutStore` (pending local slots + merge when
+// a server profile arrives).
 //
 // Invariants (tested in CosmeticEconomyHardeningTests):
 //  * The wire value only *selects*. Decoding never grants ownership; rendering
@@ -18,7 +19,7 @@ import Foundation
 
 enum CosmeticLoadoutSync {
 
-    /// Proposed key in the profile JSON (BackendCodec snake_case style).
+    /// Key in the profile JSON (BackendCodec snake_case style).
     static let wireKey = "equipped_cosmetics"
 
     /// More entries than this is not a loadout (9 slots today): ignored whole.
