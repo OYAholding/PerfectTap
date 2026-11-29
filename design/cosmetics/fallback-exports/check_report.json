@@ -1,0 +1,478 @@
+{
+  "check" : true,
+  "masters" : [
+    {
+      "centroid" : {
+        "x" : 0.5313738575751551,
+        "y" : 0.58043961443018688
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 24674,
+          "pixels" : "192x192",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 46449,
+          "pixels" : "288x288",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.763671875,
+      "height" : 1024,
+      "id" : "cos_quack_emblem",
+      "padding" : {
+        "bottom" : 0.1064453125,
+        "left" : 0.150390625,
+        "right" : 0.0859375,
+        "top" : 0.2041015625
+      },
+      "sha256" : "016076ef1e826c2dd7d5febebf4bd6622bea09238418922c5a7048cdaafd1e2d",
+      "slot" : "tapButton",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.47428320005810604,
+        "y" : 0.49929136209277764
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 27993,
+          "pixels" : "192x192",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 52488,
+          "pixels" : "288x288",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.7548828125,
+      "height" : 1024,
+      "id" : "cos_paw_emblem",
+      "padding" : {
+        "bottom" : 0.1064453125,
+        "left" : 0.119140625,
+        "right" : 0.2109375,
+        "top" : 0.138671875
+      },
+      "sha256" : "df28a1880968a8ea27a132d78deb5473ffbdf03142e66aa0a7f7ed422d91a566",
+      "slot" : "tapButton",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.45750795978409453,
+        "y" : 0.55130314445043793
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 21690,
+          "pixels" : "192x192",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 40600,
+          "pixels" : "288x288",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.865234375,
+      "height" : 1024,
+      "id" : "cos_boom_emblem",
+      "padding" : {
+        "bottom" : 0.1044921875,
+        "left" : 0.1396484375,
+        "right" : 0.0859375,
+        "top" : 0.0302734375
+      },
+      "sha256" : "de795b2286334f060c76313ea076b4fd73337eba52e651cbadc62854902485fd",
+      "slot" : "tapButton",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.49203306767085581,
+        "y" : 0.55619983846377319
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 5389,
+          "pixels" : "64x64",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 10003,
+          "pixels" : "96x96",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.8779296875,
+      "height" : 1024,
+      "id" : "cos_quack_life",
+      "padding" : {
+        "bottom" : 0.11328125,
+        "left" : 0.0537109375,
+        "right" : 0.068359375,
+        "top" : 0.125
+      },
+      "sha256" : "06904fe6ba7a2fdd828527dc81d63da6f59656f0e6f0110129fbc8d68ba107aa",
+      "slot" : "lifeIcon",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.49205859926448925,
+        "y" : 0.55618775417371336
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 5377,
+          "pixels" : "64x64",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 10088,
+          "pixels" : "96x96",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.87890625,
+      "height" : 1024,
+      "id" : "cos_quack_life_lost",
+      "padding" : {
+        "bottom" : 0.11328125,
+        "left" : 0.0537109375,
+        "right" : 0.0673828125,
+        "top" : 0.125
+      },
+      "sha256" : "f7c342b15f3f9d6aec5e37a269a3bbd0d40fa92eed6806fa9e4f5051d79b1e2f",
+      "slot" : "lifeIcon",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.52366319481066592,
+        "y" : 0.49999859403325908
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 6201,
+          "pixels" : "64x64",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 11569,
+          "pixels" : "96x96",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.83203125,
+      "height" : 1024,
+      "id" : "cos_paw_life",
+      "padding" : {
+        "bottom" : 0.083984375,
+        "left" : 0.1123046875,
+        "right" : 0.111328125,
+        "top" : 0.083984375
+      },
+      "sha256" : "43379a1f0893be3c96a73c4d7e7ea023d45d5e6d27c99b68fe1b5a5a5c308cbe",
+      "slot" : "lifeIcon",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.52365252416428765,
+        "y" : 0.49999974511710993
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 6056,
+          "pixels" : "64x64",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 11310,
+          "pixels" : "96x96",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.83203125,
+      "height" : 1024,
+      "id" : "cos_paw_life_lost",
+      "padding" : {
+        "bottom" : 0.083984375,
+        "left" : 0.111328125,
+        "right" : 0.1103515625,
+        "top" : 0.083984375
+      },
+      "sha256" : "c23bbf67dd704c635fe81417f50ff693fc7e0c7f100a732f26dff24ad26924ed",
+      "slot" : "lifeIcon",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.43128432606326295,
+        "y" : 0.59636321485989863
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 3784,
+          "pixels" : "64x64",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 6975,
+          "pixels" : "96x96",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.845703125,
+      "height" : 1024,
+      "id" : "cos_boom_life",
+      "padding" : {
+        "bottom" : 0.0771484375,
+        "left" : 0.11328125,
+        "right" : 0.1123046875,
+        "top" : 0.0771484375
+      },
+      "sha256" : "0d135e88ed063f7757f76d0329f5b37b9c0891817d68b5d840831ef6183347ee",
+      "slot" : "lifeIcon",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.43118859169499463,
+        "y" : 0.59647503275697611
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 3955,
+          "pixels" : "64x64",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 7431,
+          "pixels" : "96x96",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.84375,
+      "height" : 1024,
+      "id" : "cos_boom_life_lost",
+      "padding" : {
+        "bottom" : 0.0771484375,
+        "left" : 0.11328125,
+        "right" : 0.1142578125,
+        "top" : 0.0791015625
+      },
+      "sha256" : "0b17e7a0244fd954f3985c57f1f8871f0554ca505e593159304eb1d15032712e",
+      "slot" : "lifeIcon",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.5043096433180857,
+        "y" : 0.54892356301588552
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 63049,
+          "pixels" : "336x336",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 119894,
+          "pixels" : "504x504",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.8232421875,
+      "height" : 1024,
+      "id" : "cos_quack_gameover",
+      "padding" : {
+        "bottom" : 0.103515625,
+        "left" : 0.09375,
+        "right" : 0.0830078125,
+        "top" : 0.16015625
+      },
+      "sha256" : "41f63f603660f238a789e460142fb43acad293eb852fb6c854880f7f7e656ca0",
+      "slot" : "gameOverEffect",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.49230431386625839,
+        "y" : 0.49743420334806143
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 71059,
+          "pixels" : "336x336",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 133897,
+          "pixels" : "504x504",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.783203125,
+      "height" : 1024,
+      "id" : "cos_paw_gameover",
+      "padding" : {
+        "bottom" : 0.12109375,
+        "left" : 0.1298828125,
+        "right" : 0.0966796875,
+        "top" : 0.095703125
+      },
+      "sha256" : "a2127474eba9cac4e4acc0b54872fb1fd204b42be3b6873b4c4e3e9062b4bb1d",
+      "slot" : "gameOverEffect",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.4986430610827266,
+        "y" : 0.49837587744334078
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 78577,
+          "pixels" : "336x336",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 143089,
+          "pixels" : "504x504",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.833984375,
+      "height" : 1024,
+      "id" : "cos_boom_gameover",
+      "padding" : {
+        "bottom" : 0.0888671875,
+        "left" : 0.080078125,
+        "right" : 0.0966796875,
+        "top" : 0.0771484375
+      },
+      "sha256" : "ac1e410a49540ee6f9410fb9820d4c6a61bc67fb571493d2d9a89bdc71994a7d",
+      "slot" : "gameOverEffect",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    },
+    {
+      "centroid" : {
+        "x" : 0.48385343232726397,
+        "y" : 0.47716019193306669
+      },
+      "errors" : [
+
+      ],
+      "exports" : [
+        {
+          "bytes" : 9041,
+          "pixels" : "112x112",
+          "scale" : "2x"
+        },
+        {
+          "bytes" : 17079,
+          "pixels" : "168x168",
+          "scale" : "3x"
+        }
+      ],
+      "fill" : 0.7578125,
+      "height" : 1024,
+      "id" : "cos_quack_feather",
+      "padding" : {
+        "bottom" : 0.1103515625,
+        "left" : 0.197265625,
+        "right" : 0.1904296875,
+        "top" : 0.1318359375
+      },
+      "sha256" : "9ecb7fcdbebbe5adb289f3d327af3447c027ff7db6acbf63d9918970b2ed4b52",
+      "slot" : "lifeLostEffect",
+      "warnings" : [
+
+      ],
+      "width" : 1024
+    }
+  ],
+  "passed" : true,
+  "setErrors" : [
+
+  ],
+  "source" : "design\/cosmetics\/fallback-masters"
+}

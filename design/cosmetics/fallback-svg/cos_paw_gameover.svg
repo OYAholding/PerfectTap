@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- PerfectTap fallback art (original, hand-authored SVG). Purrfect Tap Game Over: a dizzy pink-and-cream
+       cartoon cat head with spiral eyes and a little tongue. No dizzy dashes or stars (drawn natively).
+       Key light top-left, rim light bottom-right, soft contact shadow. Dev/QA fallback only. -->
+  <defs>
+    <radialGradient id="fur" gradientUnits="userSpaceOnUse" cx="380" cy="360" r="560">
+      <stop offset="0" stop-color="#FFF0F6"/>
+      <stop offset="0.35" stop-color="#FFC4DE"/>
+      <stop offset="0.75" stop-color="#FF8CC0"/>
+      <stop offset="1" stop-color="#E8609E"/>
+    </radialGradient>
+    <radialGradient id="cream" cx="0.4" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#FFF1E6"/>
+      <stop offset="1" stop-color="#FFDCCB"/>
+    </radialGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF8CC4"/>
+      <stop offset="1" stop-color="#EB409E"/>
+    </linearGradient>
+    <radialGradient id="eyeW" cx="0.38" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EBDDE6"/>
+    </radialGradient>
+    <radialGradient id="spec" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="headClip"><ellipse cx="512" cy="545" rx="330" ry="278"/></clipPath>
+  </defs>
+  <ellipse cx="512" cy="882" rx="290" ry="20" fill="url(#shadow)"/>
+  <g transform="rotate(-8 512 560)" stroke="#A82766" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ears -->
+    <path d="M 262 430 L 236 168 C 234 140 258 128 280 142 L 462 318 Z" fill="url(#fur)" stroke-width="13"/>
+    <path d="M 762 430 L 788 168 C 790 140 766 128 744 142 L 562 318 Z" fill="url(#fur)" stroke-width="13"/>
+    <path d="M 292 380 L 276 214 L 404 330 Z" fill="url(#inner)" stroke-width="7"/>
+    <path d="M 732 380 L 748 214 L 620 330 Z" fill="url(#inner)" stroke-width="7"/>
+    <!-- head -->
+    <ellipse cx="512" cy="545" rx="330" ry="278" fill="url(#fur)" stroke-width="13"/>
+    <g clip-path="url(#headClip)" stroke="none">
+      <ellipse cx="512" cy="545" rx="330" ry="278" transform="translate(-18 -18)" fill="none" stroke="#FFE6F1" stroke-width="24" opacity="0.6"/>
+    </g>
+    <!-- muzzle + blush -->
+    <ellipse cx="512" cy="668" rx="160" ry="108" fill="url(#cream)" stroke="none"/>
+    <ellipse cx="300" cy="640" rx="52" ry="28" fill="#FF4F98" opacity="0.32" stroke="none"/>
+    <ellipse cx="724" cy="640" rx="52" ry="28" fill="#FF4F98" opacity="0.32" stroke="none"/>
+    <!-- spiral (dizzy) eyes -->
+    <circle cx="382" cy="505" r="82" fill="url(#eyeW)" stroke-width="10"/>
+    <circle cx="642" cy="505" r="82" fill="url(#eyeW)" stroke-width="10"/>
+    <g fill="none" stroke="#4A1538" stroke-width="13">
+      <path d="M 382 505 a 10 10 0 0 1 20 0 a 20 20 0 0 1 -40 0 a 30 30 0 0 1 60 0 a 40 40 0 0 1 -80 0 a 50 50 0 0 1 100 0 a 58 58 0 0 1 -112 0"/>
+      <path d="M 642 505 a 10 10 0 0 0 -20 0 a 20 20 0 0 0 40 0 a 30 30 0 0 0 -60 0 a 40 40 0 0 0 80 0 a 50 50 0 0 0 -100 0 a 58 58 0 0 0 112 0"/>
+    </g>
+    <!-- nose, mouth, tongue -->
+    <path d="M 482 612 L 542 612 L 512 646 Z" fill="url(#inner)" stroke-width="8"/>
+    <path d="M 512 646 L 512 668 M 452 676 Q 482 700 512 668 Q 542 700 572 676" fill="none" stroke-width="9"/>
+    <path d="M 520 686 C 520 724 534 746 556 744 C 578 742 584 720 578 690 Z" fill="url(#inner)" stroke-width="8"/>
+    <path d="M 550 694 L 552 722" fill="none" stroke-width="5" opacity="0.6"/>
+    <!-- whiskers -->
+    <g fill="none" stroke-width="8" opacity="0.85">
+      <path d="M 362 650 Q 250 620 126 616"/>
+      <path d="M 362 676 Q 240 676 118 694"/>
+      <path d="M 366 700 Q 260 724 140 770"/>
+      <path d="M 662 650 Q 774 620 898 616"/>
+      <path d="M 662 676 Q 784 676 906 694"/>
+      <path d="M 658 700 Q 764 724 884 770"/>
+    </g>
+    <!-- specular highlights -->
+    <ellipse cx="350" cy="370" rx="92" ry="40" transform="rotate(-24 350 370)" fill="url(#spec)" stroke="none"/>
+    <circle cx="300" cy="380" r="11" fill="#FFFFFF" opacity="0.92" stroke="none"/>
+    <ellipse cx="350" cy="465" rx="24" ry="14" transform="rotate(-30 350 465)" fill="url(#spec)" stroke="none"/>
+    <ellipse cx="610" cy="465" rx="24" ry="14" transform="rotate(-30 610 465)" fill="url(#spec)" stroke="none"/>
+    <ellipse cx="258" cy="210" rx="10" ry="30" transform="rotate(-20 258 210)" fill="url(#spec)" stroke="none"/>
+  </g>
+</svg>
