@@ -8,6 +8,7 @@ import { fail, json, readJson } from "../_shared/http.ts";
 import { makeVerifierSet } from "../_shared/apple.ts";
 import {
   BUNDLE_ID,
+  notificationEnvironment,
   REINSTATING_NOTIFICATIONS,
   REVOKING_NOTIFICATIONS,
 } from "../_shared/purchases.ts";
@@ -53,6 +54,17 @@ Deno.serve(async (req) => {
     if (!tx.transactionId) return fail(400, "invalid_transaction");
   }
 
+  // Environment only from signed data; a Sandbox notification can only act on
+  // Sandbox ledger rows (the ledger is keyed by environment + transaction id).
+  // Refund processing is never blocked by containment (C1) or a hold (C2).
+  const environment = notificationEnvironment(
+    notification.data?.environment
+      ? String(notification.data.environment)
+      : null,
+    tx?.environment ? String(tx.environment) : null,
+  );
+  if (actionable && !environment) return fail(400, "invalid_environment");
+
   const admin = serviceClient();
   if (admin instanceof Response) return admin;
   const token =
@@ -67,7 +79,7 @@ Deno.serve(async (req) => {
     p_transaction_id: tx?.transactionId ?? null,
     p_original_transaction_id: tx?.originalTransactionId ?? null,
     p_product_id: tx?.productId ?? null,
-    p_environment: tx?.environment ?? notification.data?.environment ?? null,
+    p_environment: environment,
     p_user: token,
     p_revoked_at: tx?.revocationDate
       ? new Date(tx.revocationDate).toISOString()

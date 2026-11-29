@@ -1,6 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1.0.13";
 import {
   type DecodedTransaction,
+  notificationEnvironment,
   type RecordRpc,
   recordVerifiedTransaction,
 } from "./purchases.ts";
@@ -152,4 +153,65 @@ Deno.test("never leaks raw database errors", async () => {
   });
   const out = await recordVerifiedTransaction(base, caller, rpc);
   assertEquals(out, { status: 500, body: { error: "internal_error" } });
+});
+
+Deno.test("rejects Xcode / LocalTesting transactions before the database", async () => {
+  for (const environment of ["Xcode", "LocalTesting", "", "production"]) {
+    const { rpc, calls } = fakeRpc({ data: "granted", error: null });
+    const out = await recordVerifiedTransaction(
+      { ...base, productId: "com.perfecttap.coins.500", environment },
+      caller,
+      rpc,
+    );
+    assertEquals(out, { status: 400, body: { error: "invalid_environment" } });
+    assertEquals(calls.length, 0);
+  }
+});
+
+Deno.test("passes the signed environment through unchanged", async () => {
+  const { rpc, calls } = fakeRpc({ data: "granted", error: null });
+  await recordVerifiedTransaction(
+    {
+      ...base,
+      productId: "com.perfecttap.coins.500",
+      environment: "Production",
+    },
+    caller,
+    rpc,
+  );
+  assertEquals(
+    (calls[0] as { p_environment: string }).p_environment,
+    "Production",
+  );
+});
+
+Deno.test("maps a fulfilment hold to 503 retryable (C2)", async () => {
+  const { rpc } = fakeRpc({ data: "fulfillment_held", error: null });
+  const out = await recordVerifiedTransaction(
+    { ...base, productId: "com.perfecttap.coins.500" },
+    caller,
+    rpc,
+  );
+  assertEquals(out, {
+    status: 503,
+    body: { status: "fulfillment_held", retryable: true },
+  });
+});
+
+Deno.test("maps a server-side invalid_environment to 400", async () => {
+  const { rpc } = fakeRpc({
+    data: null,
+    error: { message: "invalid_environment" },
+  });
+  const out = await recordVerifiedTransaction(base, caller, rpc);
+  assertEquals(out, { status: 400, body: { error: "invalid_environment" } });
+});
+
+Deno.test("notification environment comes only from signed data and must agree", () => {
+  assertEquals(notificationEnvironment("Sandbox", "Sandbox"), "Sandbox");
+  assertEquals(notificationEnvironment("Production", undefined), "Production");
+  assertEquals(notificationEnvironment(undefined, "Sandbox"), "Sandbox");
+  assertEquals(notificationEnvironment("Sandbox", "Production"), null);
+  assertEquals(notificationEnvironment("Xcode", "Xcode"), null);
+  assertEquals(notificationEnvironment(null, null), null);
 });

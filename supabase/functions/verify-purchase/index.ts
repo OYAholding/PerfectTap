@@ -3,7 +3,10 @@
 // Verifies the JWS with Apple's certificate chain, then records it in
 // private.purchase_ledger (idempotent). Replies:
 //   200 { status: "granted" | "already_granted" | "revoked" | "already_revoked" }
+//   503 { status: "fulfillment_held", retryable: true } → C2 hold: recorded, not
+//       credited; the app must not credit nor finish the transaction, it retries.
 //   4xx { error } → the app never grants;  5xx / network → the app retries later.
+// The environment is taken from the verified JWS only (Xcode is rejected).
 import { requireUser } from "../_shared/auth.ts";
 import { dbErrorCode, fail, json, readJson } from "../_shared/http.ts";
 import { makeVerifierSet } from "../_shared/apple.ts";
