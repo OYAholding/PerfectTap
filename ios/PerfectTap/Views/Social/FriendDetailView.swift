@@ -1,6 +1,9 @@
 import SwiftUI
 
-// MARK: - FriendDetailView
+// MARK: - FriendDetailView (Player Profile)
+// Opens for ANY player uid: a friend, a recent opponent, a match-history
+// opponent or a search result. Records are the server's verified duel record;
+// the old self-reported duelWins/duelLosses/duelTies are never shown for others.
 struct FriendDetailView: View {
     @EnvironmentObject var router: AppRouter
     let friendUID: String
@@ -8,6 +11,7 @@ struct FriendDetailView: View {
     @State private var friendProfile: PlayerProfile? = nil
     @State private var isLoading = true
     @State private var errorMsg: String? = nil
+    @State private var successMsg: String? = nil
     @State private var isInviting = false
     @State private var pendingInvite: DuelInvitation? = nil
     @State private var pendingInviteDuel: Duel? = nil
@@ -16,32 +20,63 @@ struct FriendDetailView: View {
     @State private var selectedDuelMode: GameMode = .duel
     @State private var inviteListener: Any? = nil
 
+    // Server social data
+    @State private var duelRecord: DuelRecordResponse? = nil
+    @State private var headToHead: HeadToHead? = nil
+    @State private var friendshipState: FriendshipState = .none
+    @State private var incomingRequest: FriendRequest? = nil
+    @State private var blockedName: String? = nil
+    @State private var isActing = false
+    @State private var confirmRemove = false
+    @State private var confirmBlock = false
+
+    private var playerUID: String { friendUID.lowercased() }
+    private var isMe: Bool { Backend.shared.currentUID?.lowercased() == playerUID }
+
+    private var displayName: String {
+        if friendshipState == .unavailable { return "Player unavailable" }
+        if friendshipState == .deleted { return "Deleted player" }
+        return friendProfile?.username ?? blockedName ?? "Player"
+    }
+
     private var avatarEmoji: String {
-        guard let fp = friendProfile else { return "😊" }
+        guard let fp = friendProfile, friendshipState != .unavailable, friendshipState != .deleted else { return "👤" }
         return ShopItem.avatarEmoji(for: fp.equippedAvatar)
     }
 
     var body: some View {
         ZStack {
-            Color(red: 0.039, green: 0.039, blue: 0.059).ignoresSafeArea()
+            SocialStyle.background.ignoresSafeArea()
             VStack(spacing: 0) {
-                navBar(title: friendProfile?.username.uppercased() ?? "FRIEND") { router.pop() }
+                navBar(title: isLoading ? "PLAYER" : displayName.uppercased()) { router.pop() }
 
                 if isLoading {
                     Spacer()
                     ProgressView().tint(.white)
                     Spacer()
-                } else if let fp = friendProfile {
+                } else if friendshipState == .unavailable || friendshipState == .deleted {
+                    Spacer()
+                    Text(displayName)
+                        .font(.system(size: 14)).foregroundColor(.white.opacity(0.4))
+                    Spacer()
+                } else if friendProfile != nil || friendshipState == .blocked {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 20) {
-                            profileHeader(fp)
-                            statsSection(fp)
-                            bestScoresSection(fp)
-                            duelStatsSection(fp)
-                            duelInviteButton(fp)
+                            profileHeader
+                            if friendshipState != .blocked, let fp = friendProfile {
+                                statsSection(fp)
+                                bestScoresSection(fp)
+                                duelRecordSection
+                                headToHeadSection
+                            }
+                            actionsSection
 
                             if let err = errorMsg {
                                 Text(err).font(.system(size: 12)).foregroundColor(.red.opacity(0.8))
+                                    .multilineTextAlignment(.center)
+                            }
+                            if let ok = successMsg {
+                                Text(ok).font(.system(size: 12)).foregroundColor(SocialStyle.green)
                             }
                         }
                         .padding(.horizontal, 20)
@@ -65,65 +100,93 @@ struct FriendDetailView: View {
             Backend.shared.removeListener(inviteListener)
             inviteListener = nil
         }
+        .confirmationDialog("Remove \(displayName) from your friends?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove Friend", role: .destructive) { Task { await removeFriend() } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Block \(displayName)?", isPresented: $confirmBlock, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { Task { await block() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("They will be removed from your friends and can't invite you, send you requests or find you.")
+        }
     }
 
     // MARK: - Profile Header
-    private func profileHeader(_ fp: PlayerProfile) -> some View {
+    private var profileHeader: some View {
         VStack(spacing: 10) {
             Text(avatarEmoji).font(.system(size: 56))
 
-            Text(fp.username)
+            Text(displayName)
                 .font(.system(size: 22, weight: .black))
                 .foregroundColor(.white)
 
-            Text("Level \(fp.level)")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.white.opacity(0.4))
+            if let fp = friendProfile, friendshipState != .blocked {
+                Text("Level \(fp.level)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(.white.opacity(0.4))
 
-            // Equipped cosmetics display
-            HStack(spacing: 12) {
-                if !fp.equippedBadge.isEmpty {
-                    let badgeEmoji = ShopItem.badges.first(where: { $0.id == fp.equippedBadge })?.icon ?? ""
-                    if !badgeEmoji.isEmpty {
-                        Text(badgeEmoji).font(.system(size: 18))
+                // Equipped cosmetics display
+                HStack(spacing: 12) {
+                    if !fp.equippedBadge.isEmpty {
+                        let badgeEmoji = ShopItem.badges.first(where: { $0.id == fp.equippedBadge })?.icon ?? ""
+                        if !badgeEmoji.isEmpty {
+                            Text(badgeEmoji).font(.system(size: 18))
+                        }
+                    }
+                    // equippedTheme stores the theme NAME ("fire"), item IDs are
+                    // "theme_fire": the old comparison never matched.
+                    let themeItem = ShopItem.item(id: ShopItem.themeID(forName: fp.equippedTheme))
+                    if let theme = themeItem, theme.id != "theme_default" {
+                        Text(theme.icon).font(.system(size: 18))
                     }
                 }
-                // equippedTheme stores the theme NAME ("fire"), item IDs are
-                // "theme_fire": the old comparison never matched.
-                let themeItem = ShopItem.item(id: ShopItem.themeID(forName: fp.equippedTheme))
-                if let theme = themeItem, theme.id != "theme_default" {
-                    Text(theme.icon).font(.system(size: 18))
-                }
+            }
+
+            if let tag = relationshipTag {
+                SocialStateTag(title: tag.0, color: tag.1)
             }
         }
         .padding(.bottom, 8)
     }
 
+    private var relationshipTag: (String, Color)? {
+        guard !isMe else { return nil }
+        switch friendshipState {
+        case .friend: return ("FRIEND", SocialStyle.green)
+        case .pendingOut: return ("REQUEST SENT", .white.opacity(0.45))
+        case .pendingIn: return ("WANTS TO BE FRIENDS", SocialStyle.blue)
+        case .blocked: return ("BLOCKED", .red.opacity(0.6))
+        case .none, .unavailable, .deleted: return nil
+        }
+    }
+
     // MARK: - Stats
+    @ViewBuilder
     private func statsSection(_ fp: PlayerProfile) -> some View {
-        VStack(spacing: 8) {
-            sectionTitle("STATS")
-            HStack(spacing: 8) {
-                statCard(label: "Games", value: "\(fp.stats.totalGames)", color: Color(red: 0.22, green: 0.53, blue: 0.98))
-                statCard(label: "Perfect Taps", value: "\(fp.stats.perfectTaps)", color: Color(red: 0.59, green: 0.28, blue: 0.98))
-                statCard(label: "Best Combo", value: "\(fp.stats.highestCombo)", color: Color(red: 0.98, green: 0.73, blue: 0.26))
+        if fp.stats.totalGames > 0 || fp.stats.perfectTaps > 0 || fp.stats.highestCombo > 0 {
+            VStack(spacing: 8) {
+                sectionTitle("STATS")
+                HStack(spacing: 8) {
+                    statCard(label: "Games", value: "\(fp.stats.totalGames)", color: SocialStyle.blue)
+                    statCard(label: "Perfect Taps", value: "\(fp.stats.perfectTaps)", color: SocialStyle.purple)
+                    statCard(label: "Best Combo", value: "\(fp.stats.highestCombo)", color: SocialStyle.gold)
+                }
             }
         }
     }
 
+    /// All-time VERIFIED bests per mode (get_player_profiles returns only verified bests).
     private func bestScoresSection(_ fp: PlayerProfile) -> some View {
         VStack(spacing: 8) {
-            sectionTitle("BEST SCORES")
-            let scores: [(String, Int)] = [
-                ("Classic", fp.bestClassic),
-                ("Endless", fp.bestEndless),
-                ("Timed", fp.bestTimed),
-                ("Sudden Death", fp.bestSudden),
-                ("Combo Frenzy", fp.bestComboFrenzy),
-            ].filter { $0.1 > 0 }
+            sectionTitle("VERIFIED BEST SCORES")
+            let scores: [(String, Int)] = GameMode.allCases
+                .filter { $0 != .zen && $0 != .practice }
+                .map { ($0.displayName, fp.bestScore(for: $0)) }
+                .filter { $0.1 > 0 }
 
             if scores.isEmpty {
-                Text("No scores yet")
+                Text("No verified scores yet")
                     .font(.system(size: 12)).foregroundColor(.white.opacity(0.3))
                     .padding(.vertical, 8)
             } else {
@@ -136,20 +199,168 @@ struct FriendDetailView: View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Color.white.opacity(0.03))
                     .cornerRadius(10)
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
-    private func duelStatsSection(_ fp: PlayerProfile) -> some View {
-        VStack(spacing: 8) {
+    // MARK: - Duel record (server, verified matches only)
+    private var duelRecordSection: some View {
+        let record = duelRecord?.verified ?? .empty
+        return VStack(spacing: 8) {
             sectionTitle("DUEL RECORD")
             HStack(spacing: 8) {
-                statCard(label: "Wins", value: "\(fp.stats.duelWins)", color: .green)
-                statCard(label: "Losses", value: "\(fp.stats.duelLosses)", color: .red)
-                statCard(label: "Ties", value: "\(fp.stats.duelTies)", color: .orange)
+                statCard(label: "W–L–T", value: SocialPresentation.recordText(record), color: .green)
+                statCard(label: "Win Rate", value: SocialPresentation.winRateText(record.winRate), color: SocialStyle.gold)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Duel record \(record.wins) wins, \(record.losses) losses, \(record.ties) ties. Win rate \(SocialPresentation.winRateText(record.winRate))")
+            if let unverified = SocialPresentation.unverifiedText(record.unverifiedMatches) {
+                infoLine(unverified + " (not counted)")
+            }
+            if let legacy = SocialPresentation.legacyText(duelRecord?.legacy) {
+                infoLine(legacy)
+            }
+            if duelRecord == nil {
+                infoLine("Record unavailable right now")
             }
         }
+    }
+
+    // MARK: - Head to head
+    @ViewBuilder
+    private var headToHeadSection: some View {
+        if !isMe, let h2h = headToHead {
+            VStack(spacing: 8) {
+                sectionTitle("YOU VS \(displayName.uppercased())")
+                HStack {
+                    Text(SocialPresentation.recordText(h2h.record))
+                        .font(.system(size: 16, weight: .black, design: .monospaced)).foregroundColor(.white)
+                    Spacer()
+                    Text("Win rate \(SocialPresentation.winRateText(h2h.record.winRate))")
+                        .font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.5))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(Color.white.opacity(0.03))
+                .cornerRadius(10)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Your record against \(displayName): \(h2h.record.wins) wins, \(h2h.record.losses) losses, \(h2h.record.ties) ties")
+
+                if let unverified = SocialPresentation.unverifiedText(h2h.record.unverifiedMatches) {
+                    infoLine(unverified + " (not counted)")
+                }
+
+                if h2h.recent.isEmpty {
+                    infoLine("You haven't played each other yet")
+                } else {
+                    ForEach(h2h.recent) { entry in
+                        headToHeadRow(entry)
+                    }
+                }
+            }
+        }
+    }
+
+    private func headToHeadRow(_ entry: MatchHistoryEntry) -> some View {
+        let row = SocialPresentation.historyRow(entry)
+        let mode = GameMode(rawValue: entry.mode)?.displayName ?? "Duel"
+        return HStack(spacing: 8) {
+            Text(row.outcomeText.uppercased())
+                .font(.system(size: 11, weight: .black)).tracking(0.5)
+                .foregroundColor(entry.outcome == .win ? SocialStyle.gold : entry.outcome == .loss ? .white.opacity(0.5) : Color(red: 0.22, green: 0.82, blue: 0.98))
+                .frame(width: 40, alignment: .leading)
+            Text(row.scoreText).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(.white)
+            if row.showUnverifiedTag {
+                Text("UNVERIFIED").font(.system(size: 8, weight: .black)).tracking(0.5)
+                    .foregroundColor(.orange.opacity(0.85))
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(Color.orange.opacity(0.12)).cornerRadius(4)
+            }
+            Spacer()
+            Text([mode, SocialDateFormat.text(entry.completedAt)].compactMap { $0 }.joined(separator: " • "))
+                .font(.system(size: 11)).foregroundColor(.white.opacity(0.4)).lineLimit(1)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Color.white.opacity(0.03))
+        .cornerRadius(10)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func infoLine(_ text: String) -> some View {
+        HStack {
+            Text(text).font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
+            Spacer()
+        }
+    }
+
+    // MARK: - Actions by friendship state
+    @ViewBuilder
+    private var actionsSection: some View {
+        if !isMe {
+            let actions = SocialPresentation.profileActions(for: friendshipState)
+            VStack(spacing: 10) {
+                if actions.contains(.inviteToDuel), let fp = friendProfile {
+                    duelInviteButton(fp)
+                }
+                if isActing {
+                    ProgressView().tint(.white).padding(.vertical, 8)
+                } else {
+                    ForEach(actions.filter { $0 != .inviteToDuel }, id: \.self) { action in
+                        actionButton(action)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func actionButton(_ action: PlayerProfileAction) -> some View {
+        switch action {
+        case .addFriend:
+            wideButton("ADD FRIEND", icon: "person.badge.plus", color: SocialStyle.blue, filled: true,
+                       label: "Add \(displayName) as a friend") { Task { await addFriend() } }
+        case .requested:
+            HStack(spacing: 8) {
+                Image(systemName: "clock").foregroundColor(.white.opacity(0.5))
+                Text("FRIEND REQUEST SENT").font(.system(size: 13, weight: .black)).tracking(1)
+                    .foregroundColor(.white.opacity(0.5))
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 14)
+            .background(Color.white.opacity(0.05)).cornerRadius(14)
+            .accessibilityElement(children: .combine)
+        case .accept:
+            wideButton("ACCEPT FRIEND REQUEST", icon: "checkmark", color: .green, filled: true,
+                       label: "Accept friend request from \(displayName)") { Task { await accept() } }
+        case .removeFriend:
+            wideButton("REMOVE FRIEND", icon: "person.badge.minus", color: .white, filled: false,
+                       label: "Remove \(displayName) from friends") { confirmRemove = true }
+        case .block:
+            wideButton("BLOCK", icon: "hand.raised", color: .red, filled: false,
+                       label: "Block \(displayName)") { confirmBlock = true }
+        case .unblock:
+            wideButton("UNBLOCK", icon: "hand.raised.slash", color: .white, filled: false,
+                       label: "Unblock \(displayName)") { Task { await unblock() } }
+        case .inviteToDuel:
+            EmptyView()
+        }
+    }
+
+    private func wideButton(_ title: String, icon: String, color: Color, filled: Bool,
+                            label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 14))
+                Text(title).font(.system(size: 13, weight: .black)).tracking(1)
+            }
+            .foregroundColor(filled ? .white : color.opacity(0.7))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(filled ? color.opacity(0.85) : Color.white.opacity(0.05))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(filled ? Color.clear : color.opacity(0.15)))
+            .cornerRadius(14)
+        }
+        .accessibilityLabel(label)
     }
 
     // MARK: - Duel Mode Picker
@@ -275,6 +486,7 @@ struct FriendDetailView: View {
             .shadow(color: Color(red: 0.95, green: 0.24, blue: 0.37).opacity(0.3), radius: 12)
         }
         .disabled(isInviting)
+        .accessibilityLabel("Invite \(fp.username) to a \(selectedDuelMode.displayName) duel")
     }
 
     // MARK: - Helpers
@@ -308,9 +520,110 @@ struct FriendDetailView: View {
 
     private func loadData() async {
         isLoading = true
-        friendProfile = await Backend.shared.loadPlayerProfile(uid: friendUID)
+        let uid = playerUID
+        async let profileTask = Backend.shared.loadPlayerProfile(uid: uid)
+        async let recordTask = Backend.shared.loadDuelRecord(uid: uid)
+        async let h2hTask = Backend.shared.loadHeadToHead(with: uid)
+        friendProfile = await profileTask
+        duelRecord = await recordTask
+        headToHead = await h2hTask
+        await refreshFriendshipState()
         isLoading = false
     }
+
+    /// There is no single relationship RPC: derive from friends / pending
+    /// requests / blocked list, and let the server's per-match state flag a
+    /// player who blocked us or deleted their account.
+    private func refreshFriendshipState() async {
+        let uid = playerUID
+        let friendUIDs = await Backend.shared.loadFriendUIDs()
+        let incoming = await Backend.shared.loadIncomingFriendRequests()
+        let outgoing = await Backend.shared.loadOutgoingFriendRequests()
+        let blocked = await Backend.shared.loadBlockedPlayers() ?? []
+
+        incomingRequest = incoming.first { $0.fromUID.lowercased() == uid }
+        blockedName = blocked.first { $0.uid.lowercased() == uid }?.username
+        var state = SocialPresentation.deriveFriendshipState(
+            uid: uid,
+            friendUIDs: friendUIDs,
+            incomingFromUIDs: incoming.map(\.fromUID),
+            outgoingToUIDs: outgoing.map(\.toUID),
+            blockedUIDs: blocked.map(\.uid)
+        )
+        if state != .blocked, let serverState = headToHead?.recent.first?.friendshipState,
+           serverState == .unavailable || serverState == .deleted {
+            state = serverState
+        }
+        friendshipState = state
+    }
+
+    private func addFriend() async {
+        isActing = true; errorMsg = nil; successMsg = nil
+        do {
+            try await Backend.shared.sendFriendRequest(toUID: playerUID)
+            friendshipState = .pendingOut
+            successMsg = "Friend request sent!"
+        } catch {
+            errorMsg = error.localizedDescription
+        }
+        isActing = false
+    }
+
+    private func accept() async {
+        isActing = true; errorMsg = nil; successMsg = nil
+        if incomingRequest == nil { await refreshFriendshipState() }
+        if let request = incomingRequest {
+            do {
+                try await Backend.shared.acceptFriendRequest(request)
+                friendshipState = .friend
+                incomingRequest = nil
+            } catch {
+                errorMsg = error.localizedDescription
+            }
+        } else {
+            errorMsg = "This request is no longer pending."
+        }
+        isActing = false
+    }
+
+    private func removeFriend() async {
+        isActing = true; errorMsg = nil; successMsg = nil
+        do {
+            try await Backend.shared.removeFriend(uid: playerUID)
+            friendshipState = .none
+        } catch {
+            errorMsg = error.localizedDescription
+        }
+        isActing = false
+    }
+
+    private func block() async {
+        isActing = true; errorMsg = nil; successMsg = nil
+        do {
+            try await Backend.shared.blockPlayer(uid: playerUID)
+            blockedName = friendProfile?.username ?? blockedName
+            friendshipState = .blocked
+        } catch {
+            errorMsg = error.localizedDescription
+        }
+        isActing = false
+    }
+
+    private func unblock() async {
+        isActing = true; errorMsg = nil; successMsg = nil
+        do {
+            try await Backend.shared.unblockPlayer(uid: playerUID)
+            friendProfile = await Backend.shared.loadPlayerProfile(uid: playerUID) ?? friendProfile
+            duelRecord = await Backend.shared.loadDuelRecord(uid: playerUID) ?? duelRecord
+            headToHead = await Backend.shared.loadHeadToHead(with: playerUID) ?? headToHead
+            friendshipState = .none
+            await refreshFriendshipState()
+        } catch {
+            errorMsg = error.localizedDescription
+        }
+        isActing = false
+    }
+
 
     private func startInviteListener() {
         inviteListener = Backend.shared.listenOutgoingDuelInvitation(toUID: friendUID) { invite in

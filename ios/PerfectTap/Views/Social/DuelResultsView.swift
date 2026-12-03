@@ -10,6 +10,15 @@ struct DuelResultsView: View {
     @State private var statsRecorded = false
     @State private var submitFailed = false
     @State private var isRetrying = false
+
+    // Rematch / Add Friend (explicit actions only: playing never creates a friendship)
+    @State private var isSendingRematch = false
+    @State private var rematchSent = false
+    @State private var rematchError: String? = nil
+    @State private var friendUIDs: Set<String>? = nil
+    @State private var isSendingFriendRequest = false
+    @State private var friendRequestMessage: String? = nil
+    @State private var friendRequestFailed = false
     /// DuelContext may already be cleared (Home button, app restart); fall back
     /// to the last duel played on this device.
     private var duelId: String { DuelContext.load()?.duelId ?? PendingDuelStore.mostRecentDuelId ?? "" }
@@ -42,6 +51,10 @@ struct DuelResultsView: View {
         .onAppear {
             guard !duelId.isEmpty else { return }
             refreshSubmitState()
+            Task {
+                let uids = await Backend.shared.loadFriendUIDs()
+                friendUIDs = Set(uids.map { $0.lowercased() })
+            }
             listener = Backend.shared.listenDuel(duelId: duelId) { d in
                 duel = d
                 recordDuelStatsIfNeeded(d)
@@ -128,15 +141,16 @@ struct DuelResultsView: View {
             .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.04)).overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.white.opacity(0.08))))
             .padding(.horizontal, 20)
 
+            let opponentUID = Self.opponentUID(in: duel, myUID: profile.uid)
+
             // Buttons
             VStack(spacing: 12) {
-                Button { router.push(.duelLobby) } label: {
-                    Text("REMATCH")
-                        .font(.system(size: 16, weight: .black)).tracking(2)
-                        .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 18)
-                        .background(LinearGradient(colors: [Color(red: 0.95, green: 0.24, blue: 0.37), Color(red: 0.98, green: 0.45, blue: 0.10)], startPoint: .leading, endPoint: .trailing))
-                        .cornerRadius(16)
+                rematchButton(duel: duel, opponentUID: opponentUID, opponentName: theirName)
+
+                if let opponentUID, friendUIDs?.contains(opponentUID) == false {
+                    addFriendButton(opponentUID: opponentUID, opponentName: theirName)
                 }
+
                 Button { router.popToRoot() } label: {
                     Text("HOME")
                         .font(.system(size: 14, weight: .semibold)).foregroundColor(.white.opacity(0.5))
@@ -148,6 +162,122 @@ struct DuelResultsView: View {
             }
             .padding(.horizontal, 20)
         }
+    }
+
+    /// The other participant's uid; nil when the duel never had an opponent.
+    static func opponentUID(in duel: Duel, myUID: String) -> String? {
+        let me = myUID.lowercased()
+        let other = duel.hostId.lowercased() == me ? duel.guestId : duel.hostId
+        guard let other, !other.isEmpty, other.lowercased() != me else { return nil }
+        return other.lowercased()
+    }
+
+    private var rematchGradient: LinearGradient {
+        LinearGradient(colors: [Color(red: 0.95, green: 0.24, blue: 0.37), Color(red: 0.98, green: 0.45, blue: 0.10)], startPoint: .leading, endPoint: .trailing)
+    }
+
+    @ViewBuilder
+    private func rematchButton(duel: Duel, opponentUID: String?, opponentName: String) -> some View {
+        if opponentUID == nil {
+            // No opponent to invite: fall back to the lobby.
+            Button { router.push(.duelLobby) } label: {
+                Text("REMATCH")
+                    .font(.system(size: 16, weight: .black)).tracking(2)
+                    .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 18)
+                    .background(rematchGradient)
+                    .cornerRadius(16)
+            }
+            .accessibilityLabel("Rematch: open the duel lobby")
+        } else if rematchSent {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                Text("REMATCH INVITE SENT!")
+                    .font(.system(size: 14, weight: .black)).tracking(1)
+                    .foregroundColor(.green)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(Color.green.opacity(0.1))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.green.opacity(0.3)))
+            .cornerRadius(16)
+            .accessibilityElement(children: .combine)
+        } else {
+            VStack(spacing: 6) {
+                Button {
+                    Task { await sendRematch(duel) }
+                } label: {
+                    Group {
+                        if isSendingRematch {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text("REMATCH").font(.system(size: 16, weight: .black)).tracking(2)
+                        }
+                    }
+                    .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 18)
+                    .background(rematchGradient)
+                    .cornerRadius(16)
+                }
+                .disabled(isSendingRematch)
+                .accessibilityLabel("Send \(opponentName) a rematch invite")
+                if let rematchError {
+                    Text(rematchError).font(.system(size: 12)).foregroundColor(.red.opacity(0.8))
+                        .multilineTextAlignment(.center)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func addFriendButton(opponentUID: String, opponentName: String) -> some View {
+        if let message = friendRequestMessage {
+            Text(message)
+                .font(.system(size: 12))
+                .foregroundColor(friendRequestFailed ? .red.opacity(0.8) : Color(red: 0.22, green: 0.82, blue: 0.49))
+                .multilineTextAlignment(.center)
+        }
+        if friendRequestMessage == nil || friendRequestFailed {
+            Button {
+                Task { await sendFriendRequest(to: opponentUID) }
+            } label: {
+                HStack(spacing: 8) {
+                    if isSendingFriendRequest {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "person.badge.plus").font(.system(size: 14))
+                        Text("ADD FRIEND").font(.system(size: 14, weight: .black)).tracking(1)
+                    }
+                }
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity).padding(.vertical, 14)
+                .background(Color(red: 0.22, green: 0.53, blue: 0.98).opacity(0.85))
+                .cornerRadius(14)
+            }
+            .disabled(isSendingFriendRequest)
+            .accessibilityLabel("Add \(opponentName) as a friend")
+        }
+    }
+
+    private func sendRematch(_ duel: Duel) async {
+        isSendingRematch = true; rematchError = nil
+        do {
+            _ = try await Backend.shared.sendRematch(duelId: duel.id.isEmpty ? duelId : duel.id)
+            rematchSent = true
+        } catch {
+            rematchError = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+        }
+        isSendingRematch = false
+    }
+
+    private func sendFriendRequest(to uid: String) async {
+        isSendingFriendRequest = true; friendRequestFailed = false
+        do {
+            try await Backend.shared.sendFriendRequest(toUID: uid)
+            friendRequestMessage = "Friend request sent!"
+        } catch {
+            friendRequestFailed = true
+            friendRequestMessage = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+        }
+        isSendingFriendRequest = false
     }
 
     private func scoreColumn(name: String, avatar: String?, score: Int, isMe: Bool, isWinner: Bool) -> some View {

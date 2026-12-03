@@ -33,6 +33,7 @@ struct PerfectTapApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(PurchaseEnvironmentAlert())
                 .environmentObject(router)
                 .environmentObject(themeManager)
                 .environmentObject(authVM)

@@ -305,3 +305,16 @@ final class ProfileSyncMonitor: ObservableObject {
         return code != "economy_transition"   // a planned, temporary refusal
     }
 }
+
+/// Raised when the server reports that a StoreKit purchase belongs to another
+/// environment than this account (owner decision 2026-12-03). The purchase is
+/// kept for support review and never credited here.
+@MainActor
+final class PurchaseEnvironmentNotice: ObservableObject {
+    static let shared = PurchaseEnvironmentNotice()
+    @Published var isPresented = false
+
+    static let message = "This purchase was made in a test environment that doesn't match this game account, so it wasn't added. It's kept for review and you won't lose it. Use the account the purchase belongs to, or contact support."
+
+    func flag() { isPresented = true }
+}

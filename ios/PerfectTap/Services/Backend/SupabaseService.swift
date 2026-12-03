@@ -337,9 +337,16 @@ final class SupabaseService: GameBackend {
             return .unavailable
         }
         let code = object?["error"] as? String ?? ""
-        if code == "invalid_environment" {
+        // environment_mismatch: the signed StoreKit environment differs from this
+        // account's server-assigned one (e.g. a TestFlight Sandbox purchase on a
+        // Production account). Same handling as invalid_environment: never
+        // credited, never finished, and never a provisional on-device unlock.
+        if code == "invalid_environment" || code == "environment_mismatch" {
             os.Logger(subsystem: "com.perfecttap.app", category: "Purchases")
-                .error("verify-purchase invalid_environment (HTTP \(httpStatus, privacy: .public)): kept unfinished, not credited")
+                .error("verify-purchase \(code, privacy: .public) (HTTP \(httpStatus, privacy: .public)): kept unfinished, not credited")
+            if code == "environment_mismatch" {
+                Task { @MainActor in PurchaseEnvironmentNotice.shared.flag() }
+            }
             return .invalidEnvironment
         }
         return definitiveRejections.contains(code) ? .rejected(code) : .unavailable

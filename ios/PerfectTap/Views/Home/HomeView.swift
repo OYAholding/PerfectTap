@@ -23,6 +23,9 @@ struct HomeView: View {
     /// `minSupportedBuild` notice (UX only, never blocks play).
     @ObservedObject private var economyRuntime = EconomyRuntime.shared
     @State private var updateNoticeDismissed = false
+    /// Server-side bests per layer (verified / legacy / season / week); nil until loaded.
+    @State private var bests: PlayerBests? = nil
+    @State private var showBests = false
 
     var body: some View {
         ZStack {
@@ -48,6 +51,7 @@ struct HomeView: View {
                     logoSection
 
                     // Stats badges
+                    ProfileSyncBanner { router.push(.settings) }.padding(.horizontal, 24)
                     statsBadges
                         .padding(.bottom, 28)
 
@@ -114,6 +118,9 @@ struct HomeView: View {
             TutorialView { showTutorial = false }
         }
         // Never over a running round or the tutorial; dismissible, once per launch.
+        .sheet(isPresented: $showBests) {
+            BestScoresCard(profile: PlayerProfile.load() ?? profile, bests: bests)
+        }
         .sheet(isPresented: Binding(
             get: { economyRuntime.updateRequirement != .none && !updateNoticeDismissed
                    && !showTutorial && !router.isGameOnStack },
@@ -136,6 +143,7 @@ struct HomeView: View {
                 await DuelSettlement.settle()
                 let fetchGeneration = Backend.shared.currentUID
                     .map { EconomyManager.shared.studioPurchaseGeneration(uid: $0) } ?? 0
+                if let loaded = await Backend.shared.loadMyBests(), !Task.isCancelled { bests = loaded }
                 let updated = await Backend.shared.loadProfile()
                 // Home may already be covered by a game: changing the shared
                 // theme then re-rendered the whole game screen mid-round.
@@ -199,16 +207,13 @@ struct HomeView: View {
     // MARK: - Stats badges
     private var statsBadges: some View {
         HStack(spacing: 12) {
-            if profile.bestClassic > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "trophy.fill").font(.system(size: 12)).foregroundColor(.yellow)
-                    Text("Best: ").foregroundColor(.white.opacity(0.6)) + Text("\(profile.bestClassic)").fontWeight(.bold).foregroundColor(.white)
-                }
-                .font(.system(size: 13))
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Color.white.opacity(0.05))
-                .overlay(Capsule().stroke(Color.white.opacity(0.10)))
-                .clipShape(Capsule())
+            // RC-3: Best of the last played mode, the highest of this device's
+            // copy, the server copy and the verified / Firebase bests, labelled
+            // with its provenance (never a lower server copy over a local best).
+            let mode = LastPlayedMode.current
+            let local = max(profile.bestScore(for: mode), PlayerProfile.load()?.bestScore(for: mode) ?? 0)
+            if let best = BestResolver.resolve(key: mode.bestScoreKey, local: local, bests: bests) {
+                HomeBestBadge(mode: mode, best: best) { showBests = true }
             }
 
             HStack(spacing: 6) {
