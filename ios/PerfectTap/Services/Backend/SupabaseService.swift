@@ -533,9 +533,7 @@ final class SupabaseService: GameBackend {
         profileSaveChain = Task { @MainActor in
             if let previous { await previous.value }
             guard self.currentUID == uid else { return }
-            let saved = await self.withRetry("save_profile") {
-                try await self.client.rpc("save_profile", params: ["p": JSONPayload(payload)]).execute()
-            }
+            let saved = await self.saveProfileReportingFailure(payload)
             // Acknowledges the loadout this save carried (pending local
             // equips are kept until then: LOADOUT_SYNC_CONTRACT §3). A refused
             // save (e.g. `economy_transition` while activating) acknowledges
@@ -545,6 +543,29 @@ final class SupabaseService: GameBackend {
                     profile.equippedCosmetics, forUID: uid)
             }
         }
+    }
+
+    /// Like withRetry, but a final server refusal (e.g. username_taken after a
+    /// lost session) is recorded in ProfileSyncMonitor instead of being dropped.
+    private func saveProfileReportingFailure(_ payload: [String: Any]) async -> Bool {
+        for attempt in 0..<3 {
+            do {
+                try await client.rpc("save_profile", params: ["p": JSONPayload(payload)]).execute()
+                ProfileSyncMonitor.shared.recordSuccess()
+                return true
+            } catch {
+                let transient = isNetworkError(error)
+                log("save_profile failed (attempt \(attempt + 1), transient=\(transient)): \(error.localizedDescription)")
+                if !transient {
+                    let code = (error as? PostgrestError)?.message.trimmingCharacters(in: .whitespacesAndNewlines) ?? "unknown"
+                    ProfileSyncMonitor.shared.recordFailure(code: code)
+                    return false
+                }
+                guard attempt < 2 else { return false }
+                try? await Task.sleep(nanoseconds: UInt64(1 << attempt) * 1_000_000_000)
+            }
+        }
+        return false
     }
 
     func loadPlayerProfile(uid: String) async -> PlayerProfile? {
@@ -865,6 +886,93 @@ final class SupabaseService: GameBackend {
         (listener as? RealtimeListenerHandle)?.cancel()
     }
 
+    // MARK: - Social history, bests, environment
+
+    private func rpcDecode<T: Decodable>(_ fn: String, _ params: [String: AnyJSON] = [:]) async -> T? {
+        guard currentUID != nil, !Task.isCancelled else { return nil }
+        do {
+            let data = try await client.rpc(fn, params: params).execute().data
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            log("\(fn) failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    private func rpcVoid(_ fn: String, _ params: [String: AnyJSON]) async throws {
+        guard currentUID != nil else { throw BackendError.notSignedIn }
+        do { try await client.rpc(fn, params: params).execute() } catch { throw mapRPCError(error) }
+    }
+
+    func loadMatchHistory(limit: Int, before: Date?) async -> [MatchHistoryEntry]? {
+        var params: [String: AnyJSON] = ["p_limit": .integer(limit)]
+        if let before { params["p_before"] = .string(ISO8601DateFormatter().string(from: before)) }
+        return await rpcDecode("get_match_history", params)
+    }
+
+    func loadRecentPlayers(limit: Int) async -> [RecentPlayer]? {
+        await rpcDecode("get_recent_players", ["p_limit": .integer(limit)])
+    }
+
+    func loadDuelRecord(uid: String?) async -> DuelRecordResponse? {
+        await rpcDecode("get_duel_record", uid.map { ["p_user": .string($0.lowercased())] } ?? [:])
+    }
+
+    func loadHeadToHead(with uid: String) async -> HeadToHead? {
+        await rpcDecode("get_head_to_head", ["p_other": .string(uid.lowercased())])
+    }
+
+    func sendFriendRequest(toUID uid: String) async throws {
+        try await rpcVoid("send_friend_request_to", ["p_uid": .string(uid.lowercased())])
+    }
+
+    func removeFriend(uid: String) async throws {
+        try await rpcVoid("remove_friend", ["p_uid": .string(uid.lowercased())])
+    }
+
+    func blockPlayer(uid: String) async throws {
+        try await rpcVoid("block_player", ["p_uid": .string(uid.lowercased())])
+    }
+
+    func unblockPlayer(uid: String) async throws {
+        try await rpcVoid("unblock_player", ["p_uid": .string(uid.lowercased())])
+    }
+
+    func loadBlockedPlayers() async -> [BlockedPlayer]? {
+        await rpcDecode("get_blocked_players")
+    }
+
+    func searchPlayers(query: String) async throws -> [PlayerSearchResult] {
+        guard currentUID != nil else { throw BackendError.notSignedIn }
+        do {
+            let data = try await client.rpc("search_players", params: ["p_query": AnyJSON.string(query)]).execute().data
+            return try JSONDecoder().decode([PlayerSearchResult].self, from: data)
+        } catch { throw mapRPCError(error) }
+    }
+
+    func sendRematch(duelId: String) async throws -> DuelInvitation {
+        guard currentUID != nil else { throw BackendError.notSignedIn }
+        do {
+            let data = try await client.rpc("send_rematch", params: ["p_duel_id": AnyJSON.string(duelId.lowercased())]).execute().data
+            guard let row = (try JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let id = row["id"] as? String,
+                  let invitation = DuelInvitation(id: id.lowercased(), data: Self.lowercasedIDs(row)) else {
+                throw BackendError.server("Could not send the rematch")
+            }
+            return invitation
+        } catch { throw mapRPCError(error) }
+    }
+
+    func loadMyBests() async -> PlayerBests? {
+        await rpcDecode("get_my_bests")
+    }
+
+    func loadAccountEnvironment() async -> String? {
+        struct Reply: Decodable { let environment: String }
+        let reply: Reply? = await rpcDecode("get_my_environment")
+        return reply?.environment
+    }
+
     // MARK: - Helpers
 
     private func selectRows(_ query: PostgrestTransformBuilder) async -> [[String: Any]]? {
@@ -937,6 +1045,11 @@ final class SupabaseService: GameBackend {
         case "invitation_not_found", "invitation_not_pending": return .server("Invitation is no longer available")
         case "cannot_invite_self": return .server("Can't invite yourself")
         case "username_taken": return .server("That username is already taken. Try another.")
+        case "player_unavailable": return .notFound("This player isn't available")
+        case "rematch_expired": return .server("Rematches are available for 30 days after a match")
+        case "invalid_query": return .server("Type at least 3 letters, numbers or _")
+        case "invalid_player": return .server("This player isn't available")
+        case "environment_mismatch": return .server("This purchase belongs to a different account environment")
         default: return .server("Something went wrong. Please try again.")
         }
     }

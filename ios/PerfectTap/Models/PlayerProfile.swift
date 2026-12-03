@@ -110,7 +110,28 @@ struct PlayerProfile: Codable {
             achievements.removeAll { Self.legacyChallengeIDs.contains($0) }
         }
 
+        foldBaseKeysOutOfExtras()
         applySeasonRollover(currentSeason: SeasonSchedule.current().number)
+    }
+
+    /// Keys of the five modes that have typed best fields.
+    static let baseBestKeys: Set<String> = ["best_classic", "best_endless", "best_timed", "best_sudden", "best_combofrenzy"]
+
+    /// Heals profiles saved by 1.1.x: a base-mode key in `bestScoresExtra` is
+    /// folded into its typed field (never lowering it) and removed, so it can
+    /// never be encoded over the real best again.
+    mutating func foldBaseKeysOutOfExtras() {
+        for key in Self.baseBestKeys {
+            guard let stale = bestScoresExtra.removeValue(forKey: key) else { continue }
+            switch key {
+            case "best_classic":     bestClassic = max(bestClassic, stale)
+            case "best_endless":     bestEndless = max(bestEndless, stale)
+            case "best_timed":       bestTimed = max(bestTimed, stale)
+            case "best_sudden":      bestSudden = max(bestSudden, stale)
+            case "best_combofrenzy": bestComboFrenzy = max(bestComboFrenzy, stale)
+            default: break
+            }
+        }
     }
 
     /// Seasonal reset (owner decision RC, 2026-11-27): when a new season
