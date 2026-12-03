@@ -1,7 +1,7 @@
 {
   "assets" : [
     {
-      "canvasPt" : 24,
+      "canvasPt" : 32,
       "catalogField" : "imageName",
       "collection" : "quack_attack",
       "fallback" : {
@@ -30,27 +30,24 @@
         "status" : "fallback"
       },
       "id" : "cos_quack_life",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 5035,
+          "bytes" : 5389,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_life.imageset\/cos_quack_life@2x.png",
-          "pixels" : "48x48",
+          "pixels" : "64x64",
           "scale" : "2x"
         },
         {
-          "bytes" : 9948,
+          "bytes" : 10003,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_life.imageset\/cos_quack_life@3x.png",
-          "pixels" : "72x72",
+          "pixels" : "96x96",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
-      "role" : "life icon (active)",
-      "scaleFrom3xSource" : 1.05,
-      "slot" : "lifeIcon",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 59,
           "w" : 66,
@@ -66,12 +63,22 @@
         "description" : "bottom strip, Quack life icon (active)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 14983,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
+      "role" : "life icon (active)",
+      "scaleFrom3xSource" : 0.09375,
+      "slot" : "lifeIcon",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_quack_life.png",
+        "pixels" : "1024x1024",
+        "sha256" : "06904fe6ba7a2fdd828527dc81d63da6f59656f0e6f0110129fbc8d68ba107aa"
+      },
+      "totalBytes" : 15392,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 24,
+      "canvasPt" : 32,
       "catalogField" : "secondaryImageName",
       "collection" : "quack_attack",
       "fallback" : {
@@ -100,27 +107,24 @@
         "status" : "fallback"
       },
       "id" : "cos_quack_life_lost",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 4484,
+          "bytes" : 5377,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_life_lost.imageset\/cos_quack_life_lost@2x.png",
-          "pixels" : "48x48",
+          "pixels" : "64x64",
           "scale" : "2x"
         },
         {
-          "bytes" : 8483,
+          "bytes" : 10088,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_life_lost.imageset\/cos_quack_life_lost@3x.png",
-          "pixels" : "72x72",
+          "pixels" : "96x96",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
-      "role" : "life icon (lost)",
-      "scaleFrom3xSource" : 1.0800000000000001,
-      "slot" : "lifeIcon",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 58,
           "w" : 64,
@@ -136,12 +140,22 @@
         "description" : "bottom strip, Quack life icon (lost)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 12967,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
+      "role" : "life icon (lost)",
+      "scaleFrom3xSource" : 0.09375,
+      "slot" : "lifeIcon",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_quack_life_lost.png",
+        "pixels" : "1024x1024",
+        "sha256" : "f7c342b15f3f9d6aec5e37a269a3bbd0d40fa92eed6806fa9e4f5051d79b1e2f"
+      },
+      "totalBytes" : 15465,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 24,
+      "canvasPt" : 32,
       "catalogField" : "imageName",
       "collection" : "purrfect_tap",
       "fallback" : {
@@ -170,27 +184,24 @@
         "status" : "fallback"
       },
       "id" : "cos_paw_life",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 5010,
+          "bytes" : 6201,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_life.imageset\/cos_paw_life@2x.png",
-          "pixels" : "48x48",
+          "pixels" : "64x64",
           "scale" : "2x"
         },
         {
-          "bytes" : 10041,
+          "bytes" : 11569,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_life.imageset\/cos_paw_life@3x.png",
-          "pixels" : "72x72",
+          "pixels" : "96x96",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
-      "role" : "life icon (active)",
-      "scaleFrom3xSource" : 1.03,
-      "slot" : "lifeIcon",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 58,
           "w" : 67,
@@ -206,12 +217,22 @@
         "description" : "bottom strip, Purrfect life icon (active)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 15051,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
+      "role" : "life icon (active)",
+      "scaleFrom3xSource" : 0.09375,
+      "slot" : "lifeIcon",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_paw_life.png",
+        "pixels" : "1024x1024",
+        "sha256" : "43379a1f0893be3c96a73c4d7e7ea023d45d5e6d27c99b68fe1b5a5a5c308cbe"
+      },
+      "totalBytes" : 17770,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 24,
+      "canvasPt" : 32,
       "catalogField" : "secondaryImageName",
       "collection" : "purrfect_tap",
       "fallback" : {
@@ -240,27 +261,24 @@
         "status" : "fallback"
       },
       "id" : "cos_paw_life_lost",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 4865,
+          "bytes" : 6056,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_life_lost.imageset\/cos_paw_life_lost@2x.png",
-          "pixels" : "48x48",
+          "pixels" : "64x64",
           "scale" : "2x"
         },
         {
-          "bytes" : 9251,
+          "bytes" : 11310,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_life_lost.imageset\/cos_paw_life_lost@3x.png",
-          "pixels" : "72x72",
+          "pixels" : "96x96",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
-      "role" : "life icon (lost)",
-      "scaleFrom3xSource" : 1.0600000000000001,
-      "slot" : "lifeIcon",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 57,
           "w" : 65,
@@ -276,12 +294,22 @@
         "description" : "bottom strip, Purrfect life icon (lost)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 14116,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
+      "role" : "life icon (lost)",
+      "scaleFrom3xSource" : 0.09375,
+      "slot" : "lifeIcon",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_paw_life_lost.png",
+        "pixels" : "1024x1024",
+        "sha256" : "c23bbf67dd704c635fe81417f50ff693fc7e0c7f100a732f26dff24ad26924ed"
+      },
+      "totalBytes" : 17366,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 24,
+      "canvasPt" : 32,
       "catalogField" : "imageName",
       "collection" : "boom_mode",
       "fallback" : {
@@ -310,27 +338,24 @@
         "status" : "fallback"
       },
       "id" : "cos_boom_life",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 4897,
+          "bytes" : 3784,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_life.imageset\/cos_boom_life@2x.png",
-          "pixels" : "48x48",
+          "pixels" : "64x64",
           "scale" : "2x"
         },
         {
-          "bytes" : 9747,
+          "bytes" : 6975,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_life.imageset\/cos_boom_life@3x.png",
-          "pixels" : "72x72",
+          "pixels" : "96x96",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
-      "role" : "life icon (active)",
-      "scaleFrom3xSource" : 0.94999999999999996,
-      "slot" : "lifeIcon",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 73,
           "w" : 62,
@@ -346,12 +371,22 @@
         "description" : "bottom strip, Boom life icon (active)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 14644,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
+      "role" : "life icon (active)",
+      "scaleFrom3xSource" : 0.09375,
+      "slot" : "lifeIcon",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_boom_life.png",
+        "pixels" : "1024x1024",
+        "sha256" : "0d135e88ed063f7757f76d0329f5b37b9c0891817d68b5d840831ef6183347ee"
+      },
+      "totalBytes" : 10759,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
       "upscaled" : false
     },
     {
-      "canvasPt" : 24,
+      "canvasPt" : 32,
       "catalogField" : "secondaryImageName",
       "collection" : "boom_mode",
       "fallback" : {
@@ -380,27 +415,24 @@
         "status" : "fallback"
       },
       "id" : "cos_boom_life_lost",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 4471,
+          "bytes" : 3955,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_life_lost.imageset\/cos_boom_life_lost@2x.png",
-          "pixels" : "48x48",
+          "pixels" : "64x64",
           "scale" : "2x"
         },
         {
-          "bytes" : 8441,
+          "bytes" : 7431,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_life_lost.imageset\/cos_boom_life_lost@3x.png",
-          "pixels" : "72x72",
+          "pixels" : "96x96",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
-      "role" : "life icon (lost)",
-      "scaleFrom3xSource" : 0.94999999999999996,
-      "slot" : "lifeIcon",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 73,
           "w" : 65,
@@ -416,12 +448,22 @@
         "description" : "bottom strip, Boom life icon (lost)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 12912,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 256×256 px (or PDF vector), single icon centred with ≤ 6% margin, no baked panel\/shadow; active + lost pair drawn on the same silhouette.",
+      "role" : "life icon (lost)",
+      "scaleFrom3xSource" : 0.09375,
+      "slot" : "lifeIcon",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_boom_life_lost.png",
+        "pixels" : "1024x1024",
+        "sha256" : "0b17e7a0244fd954f3985c57f1f8871f0554ca505e593159304eb1d15032712e"
+      },
+      "totalBytes" : 11386,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
       "upscaled" : false
     },
     {
-      "canvasPt" : 72,
+      "canvasPt" : 96,
       "catalogField" : "emblemImageName",
       "collection" : "quack_attack",
       "fallback" : {
@@ -450,27 +492,24 @@
         "status" : "fallback"
       },
       "id" : "cos_quack_emblem",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 22693,
+          "bytes" : 24674,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_emblem.imageset\/cos_quack_emblem@2x.png",
-          "pixels" : "144x144",
+          "pixels" : "192x192",
           "scale" : "2x"
         },
         {
-          "bytes" : 45277,
+          "bytes" : 46449,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_emblem.imageset\/cos_quack_emblem@3x.png",
-          "pixels" : "216x216",
+          "pixels" : "288x288",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 512×512 px (or PDF vector), character only (no text, no button body), consistent light direction with life icons.",
-      "role" : "tap-button emblem",
-      "scaleFrom3xSource" : 1.03,
-      "slot" : "tapButton",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 126,
           "w" : 201,
@@ -486,12 +525,22 @@
         "description" : "row Quack Attack, column THEME (hero duck, text excluded)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 67970,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 512×512 px (or PDF vector), character only (no text, no button body), consistent light direction with life icons.",
+      "role" : "tap-button emblem",
+      "scaleFrom3xSource" : 0.28125,
+      "slot" : "tapButton",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_quack_emblem.png",
+        "pixels" : "1024x1024",
+        "sha256" : "016076ef1e826c2dd7d5febebf4bd6622bea09238418922c5a7048cdaafd1e2d"
+      },
+      "totalBytes" : 71123,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 72,
+      "canvasPt" : 96,
       "catalogField" : "emblemImageName",
       "collection" : "purrfect_tap",
       "fallback" : {
@@ -520,27 +569,24 @@
         "status" : "fallback"
       },
       "id" : "cos_paw_emblem",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 28064,
+          "bytes" : 27993,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_emblem.imageset\/cos_paw_emblem@2x.png",
-          "pixels" : "144x144",
+          "pixels" : "192x192",
           "scale" : "2x"
         },
         {
-          "bytes" : 55531,
+          "bytes" : 52488,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_emblem.imageset\/cos_paw_emblem@3x.png",
-          "pixels" : "216x216",
+          "pixels" : "288x288",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 512×512 px (or PDF vector), character only (no text, no button body), consistent light direction with life icons.",
-      "role" : "tap-button emblem",
-      "scaleFrom3xSource" : 1.26,
-      "slot" : "tapButton",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 120,
           "w" : 165,
@@ -556,12 +602,22 @@
         "description" : "row Purrfect Tap, column THEME (hero paw, text excluded)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 83595,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 512×512 px (or PDF vector), character only (no text, no button body), consistent light direction with life icons.",
+      "role" : "tap-button emblem",
+      "scaleFrom3xSource" : 0.28125,
+      "slot" : "tapButton",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_paw_emblem.png",
+        "pixels" : "1024x1024",
+        "sha256" : "df28a1880968a8ea27a132d78deb5473ffbdf03142e66aa0a7f7ed422d91a566"
+      },
+      "totalBytes" : 80481,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 72,
+      "canvasPt" : 96,
       "catalogField" : "emblemImageName",
       "collection" : "boom_mode",
       "fallback" : {
@@ -590,27 +646,24 @@
         "status" : "fallback"
       },
       "id" : "cos_boom_emblem",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 27397,
+          "bytes" : 21690,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_emblem.imageset\/cos_boom_emblem@2x.png",
-          "pixels" : "144x144",
+          "pixels" : "192x192",
           "scale" : "2x"
         },
         {
-          "bytes" : 52589,
+          "bytes" : 40600,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_emblem.imageset\/cos_boom_emblem@3x.png",
-          "pixels" : "216x216",
+          "pixels" : "288x288",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 512×512 px (or PDF vector), character only (no text, no button body), consistent light direction with life icons.",
-      "role" : "tap-button emblem",
-      "scaleFrom3xSource" : 1.28,
-      "slot" : "tapButton",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 120,
           "w" : 162,
@@ -626,12 +679,22 @@
         "description" : "row Boom Mode, column THEME (hero bomb, text excluded)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 79986,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 512×512 px (or PDF vector), character only (no text, no button body), consistent light direction with life icons.",
+      "role" : "tap-button emblem",
+      "scaleFrom3xSource" : 0.28125,
+      "slot" : "tapButton",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_boom_emblem.png",
+        "pixels" : "1024x1024",
+        "sha256" : "de795b2286334f060c76313ea076b4fd73337eba52e651cbadc62854902485fd"
+      },
+      "totalBytes" : 62290,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 36,
+      "canvasPt" : 56,
       "catalogField" : "imageName",
       "collection" : "quack_attack",
       "fallback" : {
@@ -660,27 +723,24 @@
         "status" : "fallback"
       },
       "id" : "cos_quack_feather",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 6380,
+          "bytes" : 9041,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_feather.imageset\/cos_quack_feather@2x.png",
-          "pixels" : "72x72",
+          "pixels" : "112x112",
           "scale" : "2x"
         },
         {
-          "bytes" : 13167,
+          "bytes" : 17079,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_feather.imageset\/cos_quack_feather@3x.png",
-          "pixels" : "108x108",
+          "pixels" : "168x168",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
-      "role" : "effect sprite (feather)",
-      "scaleFrom3xSource" : 0.83999999999999997,
-      "slot" : "lifeLostEffect",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 89,
           "w" : 121,
@@ -696,12 +756,22 @@
         "description" : "row Quack Attack, column LIFE LOST (main feather)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 19547,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
+      "role" : "effect sprite (feather)",
+      "scaleFrom3xSource" : 0.1640625,
+      "slot" : "lifeLostEffect",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_quack_feather.png",
+        "pixels" : "1024x1024",
+        "sha256" : "9ecb7fcdbebbe5adb289f3d327af3447c027ff7db6acbf63d9918970b2ed4b52"
+      },
+      "totalBytes" : 26120,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
       "upscaled" : false
     },
     {
-      "canvasPt" : 96,
+      "canvasPt" : 168,
       "catalogField" : "imageName",
       "collection" : "quack_attack",
       "fallback" : {
@@ -730,27 +800,24 @@
         "status" : "fallback"
       },
       "id" : "cos_quack_gameover",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 31172,
+          "bytes" : 63049,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_gameover.imageset\/cos_quack_gameover@2x.png",
-          "pixels" : "192x192",
+          "pixels" : "336x336",
           "scale" : "2x"
         },
         {
-          "bytes" : 60731,
+          "bytes" : 119894,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/QuackAttack\/cos_quack_gameover.imageset\/cos_quack_gameover@3x.png",
-          "pixels" : "288x288",
+          "pixels" : "504x504",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
-      "role" : "effect sprite (sad duck)",
-      "scaleFrom3xSource" : 1.3300000000000001,
-      "slot" : "gameOverEffect",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 110,
           "w" : 208,
@@ -766,12 +833,22 @@
         "description" : "row Quack Attack, column GAME OVER (sad duck in puddle; rain + feathers excluded)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 91903,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
+      "role" : "effect sprite (sad duck)",
+      "scaleFrom3xSource" : 0.4921875,
+      "slot" : "gameOverEffect",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_quack_gameover.png",
+        "pixels" : "1024x1024",
+        "sha256" : "41f63f603660f238a789e460142fb43acad293eb852fb6c854880f7f7e656ca0"
+      },
+      "totalBytes" : 182943,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 96,
+      "canvasPt" : 168,
       "catalogField" : "imageName",
       "collection" : "purrfect_tap",
       "fallback" : {
@@ -800,27 +877,24 @@
         "status" : "fallback"
       },
       "id" : "cos_paw_gameover",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 41753,
+          "bytes" : 71059,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_gameover.imageset\/cos_paw_gameover@2x.png",
-          "pixels" : "192x192",
+          "pixels" : "336x336",
           "scale" : "2x"
         },
         {
-          "bytes" : 79812,
+          "bytes" : 133897,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/PurrfectTap\/cos_paw_gameover.imageset\/cos_paw_gameover@3x.png",
-          "pixels" : "288x288",
+          "pixels" : "504x504",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
-      "role" : "effect sprite (dizzy cat)",
-      "scaleFrom3xSource" : 1.29,
-      "slot" : "gameOverEffect",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 170,
           "w" : 214,
@@ -836,12 +910,22 @@
         "description" : "row Purrfect Tap, column GAME OVER (dizzy cat + spiral; dizzy dashes excluded)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 121565,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
+      "role" : "effect sprite (dizzy cat)",
+      "scaleFrom3xSource" : 0.4921875,
+      "slot" : "gameOverEffect",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_paw_gameover.png",
+        "pixels" : "1024x1024",
+        "sha256" : "a2127474eba9cac4e4acc0b54872fb1fd204b42be3b6873b4c4e3e9062b4bb1d"
+      },
+      "totalBytes" : 204956,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
-      "canvasPt" : 96,
+      "canvasPt" : 168,
       "catalogField" : "imageName",
       "collection" : "boom_mode",
       "fallback" : {
@@ -870,27 +954,24 @@
         "status" : "fallback"
       },
       "id" : "cos_boom_gameover",
-      "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
+      "importedBy" : "scripts\/cosmetics\/import_masters.swift",
+      "license" : "Original SVG fallback authored for PerfectTap (docs\/cosmetics\/ART_PROVENANCE.md). Dev\/QA only unless the owner approves.",
       "outputs" : [
         {
-          "bytes" : 57701,
+          "bytes" : 78577,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_gameover.imageset\/cos_boom_gameover@2x.png",
-          "pixels" : "192x192",
+          "pixels" : "336x336",
           "scale" : "2x"
         },
         {
-          "bytes" : 113423,
+          "bytes" : 143089,
           "file" : "ios\/PerfectTap\/Assets.xcassets\/Cosmetics\/BoomMode\/cos_boom_gameover.imageset\/cos_boom_gameover@3x.png",
-          "pixels" : "288x288",
+          "pixels" : "504x504",
           "scale" : "3x"
         }
       ],
-      "readiness" : "provisional",
-      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
-      "role" : "effect sprite (mushroom boom)",
-      "scaleFrom3xSource" : 1.26,
-      "slot" : "gameOverEffect",
-      "source" : {
+      "ownerApproval" : "Owner, 2026-12-03 (chat): ship the original SVG fallbacks in 1.2.0",
+      "previousSource" : {
         "contentRect" : {
           "h" : 194,
           "w" : 220,
@@ -906,9 +987,19 @@
         "description" : "row Boom Mode, column GAME OVER (mushroom boom)",
         "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp"
       },
-      "totalBytes" : 171124,
-      "transparency" : "RGBA PNG, panel background keyed to alpha (region grow + 1 px matte)",
-      "upscaled" : true
+      "readiness" : "fallback",
+      "replacementSpec" : "Transparent PNG master ≥ 512×512 px, single element, no background panel, glow optional (renderer adds its own).",
+      "role" : "effect sprite (mushroom boom)",
+      "scaleFrom3xSource" : 0.4921875,
+      "slot" : "gameOverEffect",
+      "source" : {
+        "file" : "design\/cosmetics\/fallback-masters\/cos_boom_gameover.png",
+        "pixels" : "1024x1024",
+        "sha256" : "ac1e410a49540ee6f9410fb9820d4c6a61bc67fb571493d2d9a89bdc71994a7d"
+      },
+      "totalBytes" : 221666,
+      "transparency" : "RGBA PNG exported from a transparent master (import_masters.swift)",
+      "upscaled" : false
     },
     {
       "catalogField" : "imageName",
@@ -972,7 +1063,8 @@
     }
   ],
   "generator" : "scripts\/cosmetics\/extract_assets.swift",
+  "importer" : "scripts\/cosmetics\/import_masters.swift",
   "license" : "Owner-supplied concept art (theme_event_sheet_v1). Ownership\/licence to be confirmed by the owner before release.",
   "sheet" : "design\/cosmetics\/source\/theme_event_sheet_v1.webp",
-  "totalBytes" : 720363
+  "totalBytes" : 937717
 }

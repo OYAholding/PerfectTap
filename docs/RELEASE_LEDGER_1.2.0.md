@@ -13,12 +13,12 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | Integration HEAD | `aa7f2e0` (= release/1.2.0) |
 | release/1.2.0 | `aa7f2e0` (fast-forward from `724d5f3`; PR #14 → main, unified scope) |
 | feature/modular-cosmetic-studio | `9f3f0ea`; PR #15 auto-marked **MERGED** (contained in release/1.2.0) |
-| main | `8defb4f` (ancestor of release; PR #12 and #13 already in release) |
+| main | `b69284e` (merge of PR #14 at `6de9a32`, owner G1 2026-12-03; CI 7/7 green) |
 | Marketing version / build | 1.2.0 / 6 in `project.yml`; highest uploaded build is 4 (ASC, 2026-11-29), so 6 is valid |
 | Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
 | ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
-| Stage | Engineering complete; CI green on PR #14 (`ddf6a00`). **Waiting on owner:** G1 merge to main, agreements/banking/tax, prices, final art/audio, deploy approval, G-ECON |
-| Next authorized action | CI green on PR #14, then **owner G1** (merge PR #14 into main). In parallel, the owner does agreements/banking/tax and the approvals in `docs/OWNER_APPROVAL_PACKET_1.2.0.he.md` |
+| Stage | Merged to main (`b69284e`). **Waiting on owner:** agreements/banking/tax, prices, final art/audio (blocks the RC tag), deploy approval, G-ECON |
+| Next authorized action | Once final art/audio are approved: RC tag `v1.2.0-rc1` on main + `hotfix/1.2.x` from it, then a Release-IAP build from the tag. Meanwhile the owner handles agreements and approvals (`docs/OWNER_APPROVAL_PACKET_1.2.0.he.md`) |
 
 ## Architecture decisions (plan V3)
 
@@ -75,7 +75,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | F review | independent review of every security change | Passed (client 3 rounds, server 4 rounds, SIGN-OFF) |
 | Full regression + perf 4×3 | on one SHA | Passed (`9d13c27`: 20/20 suites; perf 12/12) |
 | release/1.2.0 merge | integration → release | Passed (`aa7f2e0`, fast-forward) |
-| G1 | PR #14 → main | Awaiting owner (after the gates above) |
+| G1 | PR #14 → main | Passed (owner-authorized 2026-12-03; `b69284e`; CI on main 7/7) |
 | Final art and audio | owner approval | Awaiting owner |
 | RC tag | `v1.2.0-rcN` | Not run |
 | G3/G4 | IAP prices and creation (9 products) | Awaiting owner (agreements first) |
@@ -130,3 +130,5 @@ Not run in this pass: `IAPReviewScreenshotTests` (screenshots to be re-captured 
 | 2026-11-29 | `ddf6a00` | GitHub CI on PR #14 (push + pull_request runs) | **7/7 jobs green**: release-guards, secret-scan, edge-functions, backend, ios-unit-tests, ios-storekit-tests, ios-release-build |
 | 2026-12-03 | — | Read-only ASC check (`asc_check`, `iap_reconcile` dry run) | Unchanged: live 1.1.0 (4) Ready for Sale; no 1.2.0 version; 9/9 IAPs MISSING. Agreements are not readable via the API |
 | 2026-12-03 | — | `docs/POST_LAUNCH_MONITORING_1.2.0.md` (thresholds, cadence, emergency controls; no automated monitor exists); device procedure §2א (Sandbox against local staging, build D) | Added |
+| 2026-12-03 | `6de9a32` | PR #14 CI: `backend` failed in the pull_request run because the runner's port 55624 was already in use (Supabase did not start; no test ran). Reran the failed job | 7/7 green after the rerun |
+| 2026-12-03 | `b69284e` | **G1: PR #14 merged into main** (merge commit, `--match-head-commit 6de9a32`); PRs #12, #13 and #15 show MERGED | CI on main **7/7 green** (run 47162538360) |
