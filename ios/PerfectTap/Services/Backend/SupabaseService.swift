@@ -344,9 +344,6 @@ final class SupabaseService: GameBackend {
         if code == "invalid_environment" || code == "environment_mismatch" {
             os.Logger(subsystem: "com.perfecttap.app", category: "Purchases")
                 .error("verify-purchase \(code, privacy: .public) (HTTP \(httpStatus, privacy: .public)): kept unfinished, not credited")
-            if code == "environment_mismatch" {
-                Task { @MainActor in PurchaseEnvironmentNotice.shared.flag() }
-            }
             return .invalidEnvironment
         }
         return definitiveRejections.contains(code) ? .rejected(code) : .unavailable
@@ -534,6 +531,13 @@ final class SupabaseService: GameBackend {
     func saveProfile(_ profile: PlayerProfile) async {
         guard let uid = currentUID else { return }
         profile.save()   // local first, always
+        // Never send one account's profile to another server account (e.g. a
+        // profile kept from another environment while an account switch is
+        // being resolved). The owner's next save carries it.
+        guard profile.uid.isEmpty || profile.uid.lowercased() == uid.lowercased() else {
+            log("save_profile skipped: profile belongs to another account")
+            return
+        }
         let payload = BackendCodec.encodeProfile(profile)
         // Serialise writes so a stale snapshot can never overwrite a newer one.
         let previous = profileSaveChain

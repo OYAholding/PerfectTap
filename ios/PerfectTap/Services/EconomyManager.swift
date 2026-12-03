@@ -48,6 +48,7 @@ final class EconomyManager {
     /// launched with an account: economy outbox, client policy (cache cleared
     /// and re-fetched) and the server copy of Studio ownership + loadout.
     func accountDidChange() {
+        ProfileSyncMonitor.shared.reset()
         service.accountDidChange()
         EconomyRuntime.shared.accountDidChange()
         Task { await syncCosmeticsFromServer() }

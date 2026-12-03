@@ -459,6 +459,7 @@ begin
     perform private.fail('player_unavailable');
   end if;
   return jsonb_build_object('schemaVersion', 1, 'opponent', p_other,
+    'friendship_state', private.friendship_state(uid, p_other),
     'record', private.duel_record(uid, p_other),
     'recent', coalesce((select jsonb_agg(m order by m->>'completed_at' desc) from (
         select h as m from private.get_match_history(100, null) h

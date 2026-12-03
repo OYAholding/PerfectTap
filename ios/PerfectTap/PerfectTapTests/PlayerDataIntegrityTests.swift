@@ -4,6 +4,7 @@ import XCTest
 /// Player data integrity (1.2.0): the reported "Best 455 instead of 4,070"
 /// (RC-1 codec overwrite, RC-3 Home), provenance labels and the
 /// environment rule for local data.
+@MainActor
 final class PlayerDataIntegrityTests: XCTestCase {
 
     // MARK: RC-1 codec
@@ -126,8 +127,57 @@ final class PlayerDataIntegrityTests: XCTestCase {
         XCTAssertFalse(ProfileEnvironmentGuard.mayCarry(from: "sbx-1", toEnvironment: "Production", defaults: d))
         XCTAssertFalse(ProfileEnvironmentGuard.mayCarry(from: "prod-1", toEnvironment: nil, defaults: d),
                        "unknown target environment fails closed")
-        XCTAssertTrue(ProfileEnvironmentGuard.mayCarry(from: "old-1.1-uid", toEnvironment: "Production", defaults: d),
-                      "1.1.x accounts were all Production")
+        XCTAssertFalse(ProfileEnvironmentGuard.mayCarry(from: "never-seen-uid", toEnvironment: "Production", defaults: d),
+                       "an account whose environment was never confirmed fails closed")
+    }
+
+    func testLegacyProfileIsSeededAsProductionOnlyOnce() {
+        let d = isolatedDefaults()
+        ProfileEnvironmentGuard.seedLegacyProfileIfNeeded(uid: "legacy-1.1", defaults: d)
+        XCTAssertEqual(ProfileEnvironmentGuard.environment(of: "legacy-1.1", defaults: d), "Production",
+                       "data installed by 1.1.x (Production only) is seeded at the first 1.2.0 launch")
+        ProfileEnvironmentGuard.seedLegacyProfileIfNeeded(uid: "demo-later", defaults: d)
+        XCTAssertNil(ProfileEnvironmentGuard.environment(of: "demo-later", defaults: d),
+                     "later unknown accounts are never assumed Production")
+        XCTAssertFalse(ProfileEnvironmentGuard.mayCarry(from: "demo-later", toEnvironment: "Production", defaults: d))
+    }
+
+    func testMismatchAlertsOncePerTransactionAndAccount() {
+        let notice = PurchaseEnvironmentNotice(defaults: isolatedDefaults())
+        notice.markMismatch(transactionID: 42, uid: "U1")
+        XCTAssertTrue(notice.isPresented)
+        notice.isPresented = false
+        notice.markMismatch(transactionID: 42, uid: "u1")
+        XCTAssertFalse(notice.isPresented, "the same transaction never alerts twice")
+        XCTAssertTrue(notice.isMismatched(transactionID: 42, uid: "U1"))
+        XCTAssertFalse(notice.isMismatched(transactionID: 42, uid: "U2"), "it can still belong to another account")
+    }
+
+    func testProvisionalGrantIsWithdrawnWithoutTombstone() {
+        var ledger = EntitlementLedger()
+        let event = PurchaseEvent(transactionID: 7, productID: "com.perfecttap.removeads", isRevoked: false)
+        _ = ledger.process(event, serverAcknowledged: false)
+        XCTAssertTrue(ledger.hasProcessed(7))
+        XCTAssertFalse(ledger.forgetProvisional(7).isEmpty, "the provisional unlock is removed")
+        XCTAssertFalse(ledger.hasProcessed(7), "no tombstone: it can still be delivered to its own account")
+    }
+
+    func testResultActionsFollowServerState() {
+        XCTAssertTrue(SocialActionRules.canRematch(FriendshipState.none))
+        XCTAssertTrue(SocialActionRules.canRematch(.friend))
+        XCTAssertFalse(SocialActionRules.canRematch(nil), "unknown: no actions")
+        XCTAssertFalse(SocialActionRules.canRematch(.blocked))
+        XCTAssertFalse(SocialActionRules.canRematch(.unavailable))
+    }
+
+    func testSyncMonitorPlannedRefusalNeverHidesARealOne() {
+        let m = ProfileSyncMonitor.shared
+        m.reset()
+        m.recordFailure(code: "username_taken")
+        m.recordFailure(code: "economy_transition")
+        XCTAssertEqual(m.failureCode, "username_taken")
+        m.reset()
+        XCTAssertFalse(m.needsAttention)
     }
 
     func testIsolatedProfileIsArchivedNotDeleted() {

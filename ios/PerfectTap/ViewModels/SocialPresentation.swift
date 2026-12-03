@@ -165,3 +165,14 @@ enum SocialPresentation {
         return q
     }
 }
+
+/// Which actions a result screen may offer for an opponent, from the server's
+/// friendship state (nil = unknown or unavailable ⇒ none).
+enum SocialActionRules {
+    static func canRematch(_ state: FriendshipState?) -> Bool {
+        switch state {
+        case .friend?, .none?, .pendingOut?, .pendingIn?: return true
+        default: return false
+        }
+    }
+}

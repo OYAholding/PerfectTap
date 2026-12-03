@@ -16,6 +16,10 @@ struct DuelResultsView: View {
     @State private var rematchSent = false
     @State private var rematchError: String? = nil
     @State private var friendUIDs: Set<String>? = nil
+    /// Server view of the opponent (recent players): nil until known. A missing
+    /// entry means unavailable (blocked / deleted / other environment): no actions.
+    @State private var opponentState: FriendshipState? = nil
+    @State private var opponentStateLoaded = false
     @State private var isSendingFriendRequest = false
     @State private var friendRequestMessage: String? = nil
     @State private var friendRequestFailed = false
@@ -55,6 +59,7 @@ struct DuelResultsView: View {
                 let uids = await Backend.shared.loadFriendUIDs()
                 friendUIDs = Set(uids.map { $0.lowercased() })
             }
+            Task { await loadOpponentState() }
             listener = Backend.shared.listenDuel(duelId: duelId) { d in
                 duel = d
                 recordDuelStatsIfNeeded(d)
@@ -145,9 +150,14 @@ struct DuelResultsView: View {
 
             // Buttons
             VStack(spacing: 12) {
-                rematchButton(duel: duel, opponentUID: opponentUID, opponentName: theirName)
+                if opponentUID == nil || SocialActionRules.canRematch(opponentState) {
+                    rematchButton(duel: duel, opponentUID: opponentUID, opponentName: theirName)
+                } else if opponentStateLoaded {
+                    Text("This player isn't available for a rematch.")
+                        .font(.system(size: 12)).foregroundColor(.white.opacity(0.5))
+                }
 
-                if let opponentUID, friendUIDs?.contains(opponentUID) == false {
+                if let opponentUID, opponentState == FriendshipState.none {
                     addFriendButton(opponentUID: opponentUID, opponentName: theirName)
                 }
 
@@ -174,6 +184,15 @@ struct DuelResultsView: View {
 
     private var rematchGradient: LinearGradient {
         LinearGradient(colors: [Color(red: 0.95, green: 0.24, blue: 0.37), Color(red: 0.98, green: 0.45, blue: 0.10)], startPoint: .leading, endPoint: .trailing)
+    }
+
+    private func loadOpponentState() async {
+        // The duel may still be loading: wait briefly for the opponent id.
+        for _ in 0..<10 where duel == nil { try? await Task.sleep(nanoseconds: 300_000_000) }
+        guard let duel, let opponent = Self.opponentUID(in: duel, myUID: profile.uid) else { return }
+        guard let recent = await Backend.shared.loadRecentPlayers(limit: 50) else { return }   // unknown: no actions
+        opponentState = recent.first { $0.uid == opponent.lowercased() }?.friendshipState
+        opponentStateLoaded = true
     }
 
     @ViewBuilder

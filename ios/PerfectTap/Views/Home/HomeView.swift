@@ -25,6 +25,7 @@ struct HomeView: View {
     @State private var updateNoticeDismissed = false
     /// Server-side bests per layer (verified / legacy / season / week); nil until loaded.
     @State private var bests: PlayerBests? = nil
+    @State private var bestsUID: String? = nil
     @State private var showBests = false
 
     var body: some View {
@@ -143,7 +144,10 @@ struct HomeView: View {
                 await DuelSettlement.settle()
                 let fetchGeneration = Backend.shared.currentUID
                     .map { EconomyManager.shared.studioPurchaseGeneration(uid: $0) } ?? 0
-                if let loaded = await Backend.shared.loadMyBests(), !Task.isCancelled { bests = loaded }
+                let uidNow = Backend.shared.currentUID
+                if bestsUID != uidNow { bests = nil; bestsUID = uidNow }   // never another account's bests
+                if let loaded = await Backend.shared.loadMyBests(), !Task.isCancelled,
+                   Backend.shared.currentUID == uidNow { bests = loaded }
                 let updated = await Backend.shared.loadProfile()
                 // Home may already be covered by a game: changing the shared
                 // theme then re-rendered the whole game screen mid-round.

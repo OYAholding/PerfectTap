@@ -211,7 +211,7 @@ struct FriendDetailView: View {
         return VStack(spacing: 8) {
             sectionTitle("DUEL RECORD")
             HStack(spacing: 8) {
-                statCard(label: "W–L–T", value: SocialPresentation.recordText(record), color: .green)
+                statCard(label: "W–L–T", value: duelRecord == nil ? "—" : SocialPresentation.recordText(record), color: .green)
                 statCard(label: "Win Rate", value: SocialPresentation.winRateText(record.winRate), color: SocialStyle.gold)
             }
             .accessibilityElement(children: .ignore)
@@ -550,9 +550,13 @@ struct FriendDetailView: View {
             outgoingToUIDs: outgoing.map(\.toUID),
             blockedUIDs: blocked.map(\.uid)
         )
-        if state != .blocked, let serverState = headToHead?.recent.first?.friendshipState,
-           serverState == .unavailable || serverState == .deleted {
+        // The server's answer wins. No answer (player unavailable, or the
+        // request failed) offers no actions: fail closed, never "Add Friend"
+        // from an empty list that may just be a failed load.
+        if let serverState = headToHead?.friendshipState {
             state = serverState
+        } else if headToHead == nil {
+            state = .unavailable
         }
         friendshipState = state
     }

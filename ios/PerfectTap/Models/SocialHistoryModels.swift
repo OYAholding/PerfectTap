@@ -178,6 +178,13 @@ struct HeadToHead: Decodable, Equatable {
     let opponent: String
     let record: DuelRecord
     let recent: [MatchHistoryEntry]
+    /// The server's view of the relationship (single source of truth for actions).
+    let friendshipState: FriendshipState?
+
+    enum CodingKeys: String, CodingKey {
+        case opponent, record, recent
+        case friendshipState = "friendship_state"
+    }
 }
 
 struct PlayerSearchResult: Decodable, Identifiable, Equatable {
@@ -298,7 +305,13 @@ final class ProfileSyncMonitor: ObservableObject {
     @Published private(set) var failureCode: String?
 
     func recordSuccess() { if failureCode != nil { failureCode = nil } }
-    func recordFailure(code: String) { failureCode = code }
+    func recordFailure(code: String) {
+        // A planned, temporary refusal never hides a real one.
+        if code == "economy_transition", let current = failureCode, current != code { return }
+        failureCode = code
+    }
+    /// Account changed: the previous account's sync state does not apply.
+    func reset() { failureCode = nil }
 
     var needsAttention: Bool {
         guard let code = failureCode else { return false }
@@ -316,5 +329,23 @@ final class PurchaseEnvironmentNotice: ObservableObject {
 
     static let message = "This purchase was made in a test environment that doesn't match this game account, so it wasn't added. It's kept for review and you won't lose it. Use the account the purchase belongs to, or contact support."
 
-    func flag() { isPresented = true }
+    private static let storeKey = "perfecttap_purchase_environment_mismatches"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    private func key(_ transactionID: UInt64, _ uid: String) -> String { "\(uid.lowercased()):\(transactionID)" }
+
+    /// Remembers (on disk) that this transaction does not belong to this
+    /// account's environment, and alerts once per transaction and account.
+    func markMismatch(transactionID: UInt64, uid: String) {
+        var seen = Set(defaults.stringArray(forKey: Self.storeKey) ?? [])
+        guard seen.insert(key(transactionID, uid)).inserted else { return }
+        defaults.set(Array(seen.suffix(500)), forKey: Self.storeKey)
+        isPresented = true
+    }
+
+    func isMismatched(transactionID: UInt64, uid: String) -> Bool {
+        (defaults.stringArray(forKey: Self.storeKey) ?? []).contains(key(transactionID, uid))
+    }
 }

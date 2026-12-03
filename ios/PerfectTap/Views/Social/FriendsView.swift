@@ -809,7 +809,7 @@ private struct MatchHistoryRow: View {
 
     var body: some View {
         let row = self.row
-        let hidden = !row.canOpenProfile && (entry.opponent.unavailable || entry.opponent.deleted)
+        let hidden = !row.canOpenProfile
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Text(hidden ? "👤" : ShopItem.avatarEmoji(for: entry.opponent.avatar)).font(.system(size: 24))
