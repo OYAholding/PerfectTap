@@ -149,7 +149,7 @@ final class CosmeticQATests: XCTestCase {
         h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_700, itemID: duckButtonID))
         let item = CosmeticCatalog.item(id: duckButtonID)!
         let flow = CosmeticPurchaseFlow()
-        let request = CosmeticPurchaseFlow.Request.item(item, price: 300)
+        let request = CosmeticPurchaseFlow.Request.item(item, price: 1_000)
         async let a: Void = flow.confirm(request)
         async let b: Void = flow.confirm(request)
         _ = await (a, b)
@@ -167,7 +167,7 @@ final class CosmeticQATests: XCTestCase {
         // The confirmed price is the catalog's; the request carries the id only
         // (the server prices it).
         let cheap = await economy.buyCosmeticItem(forgedCheap, expectedPrice: 1)
-        XCTAssertEqual(cheap, .priceChanged(current: 300), "a forged price is never accepted as confirmed")
+        XCTAssertEqual(cheap, .priceChanged(current: 1_000), "a forged price is never accepted as confirmed")
         XCTAssertTrue(h.remote.purchases.isEmpty)
         h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_700, itemID: duckButtonID))
         let batch = await economy.buyCosmeticItems([forgedCheap])
@@ -294,7 +294,7 @@ final class CosmeticQATests: XCTestCase {
         XCTAssertNotNil(itemRequest, "an open policy offers the purchase")
         let bundleRequest = CosmeticPurchaseFlow.Request.bundle(economy.bundleQuote(quack), name: "Quack Attack")
         let itemsRequest = CosmeticPurchaseFlow.Request.items([duck, CosmeticCatalog.item(id: "quack_attack.haptics")!],
-                                                              price: 300 + ShopItem.cosmeticPrice("quack_attack.haptics"))
+                                                              price: 1_000 + ShopItem.cosmeticPrice("quack_attack.haptics"))
         // The cached (UI) decision is still open; the fresh re-fetch before the
         // purchase now says contained.
         economy.cosmeticGateProvider = { .open }

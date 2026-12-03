@@ -44,19 +44,19 @@ final class CosmeticShopTests: XCTestCase {
         let quote = economy.bundleQuote(quack)
         XCTAssertEqual(quote.ownedCount, 0)
         XCTAssertEqual(quote.totalCount, 9)
-        XCTAssertEqual(quote.totalListValue, 1_620)
+        XCTAssertEqual(quote.totalListValue, 5_500)
         XCTAssertEqual(quote.completionPrice, ShopItem.cosmeticBundlePrice(quack))
-        XCTAssertEqual(quote.completionPrice, 1_100)
+        XCTAssertEqual(quote.completionPrice, 3_750)
         XCTAssertLessThan(quote.completionPrice, quote.missingListValue)
-        XCTAssertEqual(quote.savings, 520)
+        XCTAssertEqual(quote.savings, 1_750)
     }
 
     func testBundlePriceIsProRatedByMissingListValue() {
-        setOwned([duckButtonID])   // 300 of 1620 list value owned
+        setOwned([duckButtonID])   // 1000 of 5500 list value owned
         let quote = economy.bundleQuote(quack)
         XCTAssertEqual(quote.ownedCount, 1)
-        XCTAssertEqual(quote.missingListValue, 1_320)
-        XCTAssertEqual(quote.completionPrice, 896, "round(1100 × 1320 / 1620) = round(896.3)")
+        XCTAssertEqual(quote.missingListValue, 4_500)
+        XCTAssertEqual(quote.completionPrice, 3068, "round(1100 × 1320 / 1620) = round(3068.3)")
         XCTAssertFalse(quote.missingItemIDs.contains(duckButtonID))
     }
 
@@ -105,9 +105,9 @@ final class CosmeticShopTests: XCTestCase {
         XCTAssertFalse(economy.cosmeticPurchasesAvailable)
         XCTAssertFalse(economy.canPurchaseCosmetic(item(duckButtonID)))
         XCTAssertFalse(economy.canPurchaseCosmeticBundle(quack))
-        let bundle = await economy.buyCosmeticBundle(quack, expectedPrice: 1_100)
+        let bundle = await economy.buyCosmeticBundle(quack, expectedPrice: 3_750)
         XCTAssertTrue(bundle.isUnavailable, "\(bundle)")
-        let single = await economy.buyCosmeticItem(item(duckButtonID), expectedPrice: 300)
+        let single = await economy.buyCosmeticItem(item(duckButtonID), expectedPrice: 1_000)
         XCTAssertTrue(single.isUnavailable, "\(single)")
         let batch = await economy.buyCosmeticItems([item(duckButtonID), item(pawLivesID)])
         XCTAssertTrue(batch.granted.isEmpty)
@@ -140,9 +140,9 @@ final class CosmeticShopTests: XCTestCase {
     func testServerBundlePurchaseAppliesTheServerResult() async {
         let h = StudioServerHarness.install()
         defer { h.cleanUp() }
-        h.remote.bundleResponse = .success(.init(status: "applied", balance: 3_900, itemIDs: quack.itemIDs, charged: 1_100))
-        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 1_100)
-        XCTAssertEqual(result, .purchased(granted: quack.itemIDs, charged: 1_100))
+        h.remote.bundleResponse = .success(.init(status: "applied", balance: 3_900, itemIDs: quack.itemIDs, charged: 3_750))
+        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 3_750)
+        XCTAssertEqual(result, .purchased(granted: quack.itemIDs, charged: 3_750))
         XCTAssertEqual(h.remote.bundlePurchases.map(\.bundleID), [quack.id], "one request, bundle id only")
         XCTAssertEqual(h.gateChecks, [.cosmetic], "policy re-checked immediately before the purchase")
         XCTAssertEqual(coins(), 3_900, "the balance is the server's")
@@ -159,9 +159,9 @@ final class CosmeticShopTests: XCTestCase {
         defer { h.cleanUp() }
         let missing = quack.itemIDs.filter { $0 != duckButtonID }
         h.remote.bundleResponse = .success(.init(status: "applied", balance: 4_104,
-                                                 itemIDs: missing + ["theme_fire", "boom_mode.tapButton"], charged: 896))
-        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 896)
-        XCTAssertEqual(result, .purchased(granted: missing, charged: 896))
+                                                 itemIDs: missing + ["theme_fire", "boom_mode.tapButton"], charged: 3068))
+        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 3068)
+        XCTAssertEqual(result, .purchased(granted: missing, charged: 3068))
         XCTAssertFalse(profile().ownedItems.contains("theme_fire"))
         XCTAssertFalse(profile().ownedItems.contains("boom_mode.tapButton"))
     }
@@ -170,8 +170,8 @@ final class CosmeticShopTests: XCTestCase {
         setOwned([duckButtonID])
         let h = StudioServerHarness.install()
         defer { h.cleanUp() }
-        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 1_100)
-        XCTAssertEqual(result, .priceChanged(current: 896))
+        let result = await economy.buyCosmeticBundle(quack, expectedPrice: 3_750)
+        XCTAssertEqual(result, .priceChanged(current: 3068))
         XCTAssertTrue(h.remote.bundlePurchases.isEmpty, "nothing is sent")
         XCTAssertEqual(coins(), 5_000)
     }
@@ -215,8 +215,8 @@ final class CosmeticShopTests: XCTestCase {
         defer { h.cleanUp() }
         h.remote.purchaseResponse = .success(.init(status: "applied", balance: 4_000))
         let items = [item(duckButtonID), item(pawLivesID), item("boom_mode.tapSound"), item(pawLivesID)]
-        XCTAssertEqual(economy.cosmeticItemsPrice(items, in: profile()), 200 + 250)
-        let batch = await economy.buyCosmeticItems(items, expectedPrice: 450)
+        XCTAssertEqual(economy.cosmeticItemsPrice(items, in: profile()), 700 + 850)
+        let batch = await economy.buyCosmeticItems(items, expectedPrice: 1_550)
         XCTAssertEqual(batch.granted, [pawLivesID, "boom_mode.tapSound"])
         XCTAssertNil(batch.stoppedBy)
         XCTAssertEqual(h.remote.purchases.map(\.itemID), [pawLivesID, "boom_mode.tapSound"])
@@ -307,14 +307,14 @@ final class CosmeticShopTests: XCTestCase {
         setOwned([duckButtonID])
         flow.requestBundle(quack, profile: profile(), spendable: 5_000)
         guard case .bundle(let quote, _)? = flow.pending else { return XCTFail("expected bundle confirmation") }
-        XCTAssertEqual(quote.completionPrice, 896)
+        XCTAssertEqual(quote.completionPrice, 3068)
         XCTAssertEqual(coins(), 5_000, "requesting never charges")
         XCTAssertEqual(h.remote.totalCalls, 0)
 
         flow.pending = nil
         flow.requestItem(item(pawLivesID), spendable: 10)
         XCTAssertNil(flow.pending)
-        XCTAssertEqual(flow.message, "Not enough coins. You need 190 more.")
+        XCTAssertEqual(flow.message, "Not enough coins. You need 690 more.")
     }
 
     // MARK: Equip
@@ -483,14 +483,14 @@ final class CosmeticShopTests: XCTestCase {
         model.tryCollection(CosmeticCatalog.collection(id: "quack_attack")!)
         let isOwned: (CosmeticItem) -> Bool = { self.economy.isCosmeticOwned($0, in: self.profile()) }
         XCTAssertEqual(model.unownedItems(isOwned: isOwned).count, 8)
-        XCTAssertEqual(economy.cosmeticItemsPrice(model.unownedItems(isOwned: isOwned), in: profile()), 1_620 - 300)
+        XCTAssertEqual(economy.cosmeticItemsPrice(model.unownedItems(isOwned: isOwned), in: profile()), 5_500 - 1_000)
 
-        XCTAssertEqual(economy.cheaperBundle(for: model.unownedItems(isOwned: isOwned), in: profile())?.quote.completionPrice, 896,
+        XCTAssertEqual(economy.cheaperBundle(for: model.unownedItems(isOwned: isOwned), in: profile())?.quote.completionPrice, 3068,
                        "a whole missing set is offered at the bundle rate")
         let flow = CosmeticPurchaseFlow()
         flow.requestItems(model.unownedItems(isOwned: isOwned), profile: profile(), spendable: 5_000)
         guard case .bundle(let quote, _)? = flow.pending else { return XCTFail("expected bundle-rate confirmation") }
-        XCTAssertEqual(quote.completionPrice, 896)
+        XCTAssertEqual(quote.completionPrice, 3068)
         XCTAssertNil(economy.cheaperBundle(for: [item(pawLivesID)], in: profile()))
 
         var equipped: [String] = []
@@ -582,7 +582,7 @@ final class CosmeticShopTests: XCTestCase {
         XCTAssertEqual(CoinFormat.string(300, locale: en), "300")
         XCTAssertEqual(CoinFormat.string(0, locale: en), "0")
         XCTAssertEqual(CoinFormat.string(1_234_567, locale: en), "1,234,567")
-        XCTAssertEqual(CoinFormat.coins(1_620, locale: en), "1,620 coins")
+        XCTAssertEqual(CoinFormat.coins(5_500, locale: en), "5,500 coins")
         XCTAssertEqual(CoinFormat.coins(1, locale: en), "1 coin")
         XCTAssertEqual(CoinFormat.string(1_100), CoinFormat.string(1_100, locale: .current))
     }
@@ -590,10 +590,10 @@ final class CosmeticShopTests: XCTestCase {
     func testBundleAccessibilityLabelReadsNaturally() {
         let quote = economy.bundleQuote(quack)
         XCTAssertEqual(studioBundleAccessibilityLabel(quote),
-                       "Unlock bundle, \(CoinFormat.coins(1_100)), \(CoinFormat.string(1_620)) if bought separately")
+                       "Unlock bundle, \(CoinFormat.coins(3_750)), \(CoinFormat.string(5_500)) if bought separately")
         setOwned([duckButtonID])
         XCTAssertEqual(studioBundleAccessibilityLabel(economy.bundleQuote(quack)),
-                       "Complete set, \(CoinFormat.coins(896)), \(CoinFormat.string(1_320)) if bought separately")
+                       "Complete set, \(CoinFormat.coins(3068)), \(CoinFormat.string(4_500)) if bought separately")
     }
 
     func testStudioSourcesUseTheShopCoinGlyphNotTheEmoji() throws {
