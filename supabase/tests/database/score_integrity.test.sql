@@ -8,7 +8,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(40);
+select plan(41);
 
 insert into private.sandbox_identity_allowlist (email, ticket, reason, created_by)
 values ('sbx@score.local', 'T-S', 'pgtap sandbox identity', 'pgtap');
@@ -124,6 +124,9 @@ select is(pg_temp.verified('5c000000-0000-0000-0000-000000000009', 'classic', 50
 select ok(not exists (select 1 from private.period_bests where user_id = '5c000000-0000-0000-0000-000000000009')
   and not exists (select 1 from public.leaderboard_scores where user_id = '5c000000-0000-0000-0000-000000000009'),
   'but never reaches a competitive board');
+select pg_temp.as_user('5c000000-0000-0000-0000-000000000009');
+select is((select count(*)::int from get_period_leaderboard('week', 'classic', 10)), 0,
+  'L2: a Sandbox identity never reads the Production period boards');
 select pg_temp.as_user('5c000000-0000-0000-0000-000000000002');
 select is((select array_agg(username) from get_period_leaderboard('week', 'classic', 10)), array['score_owner'],
   'weekly board: verified Production identities only');

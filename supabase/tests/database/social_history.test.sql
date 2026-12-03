@@ -10,7 +10,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(59);
+select plan(68);
 
 insert into private.sandbox_identity_allowlist (email, ticket, reason, created_by)
 values ('sbx@social.local', 'T-SO', 'pgtap sandbox identity', 'pgtap');
@@ -219,6 +219,49 @@ select ok(exists (select 1 from public.duels where code = 'OLD001'), 'completed 
 select pg_temp.as_user('50c00000-0000-0000-0000-000000000001');
 select is((select count(*)::int from get_recent_players(10) r where r->>'username' = 'gone_four'), 0,
   'a deleted player is not a recent player');
+
+-- ====================== security review regressions ======================
+-- H1: a restored Firebase friend who blocked the claimer cannot break the claim.
+select pg_temp.as_admin();
+insert into legacy.players (firebase_uid, username, friend_code, data) values
+  ('fb_h1_a', 'h1_alpha', 'H1AAAA', '{"username":"h1_alpha","coins":1}'::jsonb),
+  ('fb_h1_b', 'h1_bravo', 'H1BBBB', '{"username":"h1_bravo","coins":2}'::jsonb);
+insert into legacy.friendships (uid_a, uid_b) values ('fb_h1_a', 'fb_h1_b');
+insert into auth.users (id, email, aud, role) values
+  ('50c00000-0000-0000-0000-0000000000a1', 'h1a@social.local', 'authenticated', 'authenticated'),
+  ('50c00000-0000-0000-0000-0000000000b1', 'h1b@social.local', 'authenticated', 'authenticated');
+select public.claim_legacy_profile('50c00000-0000-0000-0000-0000000000a1', 'fb_h1_a');
+insert into public.blocks (blocker, blocked) values ('50c00000-0000-0000-0000-0000000000a1', '50c00000-0000-0000-0000-0000000000b1');
+select is(public.claim_legacy_profile('50c00000-0000-0000-0000-0000000000b1', 'fb_h1_b')->>'status', 'claimed',
+  'H1: a block cannot break someone else''s legacy claim');
+select ok(not exists (select 1 from public.friendships where '50c00000-0000-0000-0000-0000000000b1' in (user_a, user_b)),
+  'H1: the blocked pair is simply not restored as friends');
+-- M2: a blocker is hidden from the blocked player even in direct reads; self-reported counters are not readable.
+insert into public.blocks (blocker, blocked) values ('50c00000-0000-0000-0000-000000000003', '50c00000-0000-0000-0000-000000000002');
+select pg_temp.as_user('50c00000-0000-0000-0000-000000000002');
+select is((select count(*)::int from public.profiles where id = '50c00000-0000-0000-0000-000000000003'), 0,
+  'M2: the blocker is not readable by the blocked player (direct select)');
+select throws_ok($$ select public_data from public.profiles limit 1 $$, '42501', null,
+  'M2: self-reported public_data is not directly readable');
+-- L1 / L3: one answer for unknown, other-environment and blocked-by-them.
+select throws_ok($$ select block_player('50c00000-0000-0000-0000-000000000009') $$, 'P0001', 'player_unavailable',
+  'L1: cannot block across environments');
+select throws_ok($$ select get_head_to_head('50c00000-0000-0000-0000-00000000ffff') $$, 'P0001', 'player_unavailable',
+  'L3: an unknown uid looks like any unavailable player');
+select throws_ok($$ select get_duel_record('50c00000-0000-0000-0000-000000000003') $$, 'P0001', 'player_unavailable',
+  'L3: so does a player who blocked the caller');
+-- search: '_' is a literal character, not a LIKE wildcard
+select pg_temp.as_user('50c00000-0000-0000-0000-000000000001');
+select is((select count(*)::int from search_players('eth_n')), 0, 'search treats _ literally');
+-- P5: deletion through any path anonymises the opponent's history.
+select pg_temp.as_admin();
+insert into auth.users (id, email, aud, role) values ('50c00000-0000-0000-0000-0000000000d5', 'p5@social.local', 'authenticated', 'authenticated');
+select pg_temp.as_user('50c00000-0000-0000-0000-0000000000d5'); select save_profile('{"username":"p5_direct"}'::jsonb);
+select pg_temp.as_admin();
+select pg_temp.duel('P5DEL1', '50c00000-0000-0000-0000-0000000000d5', 10, '50c00000-0000-0000-0000-000000000001', 20, true, interval '1 day');
+delete from auth.users where id = '50c00000-0000-0000-0000-0000000000d5';      -- no purge_account_data call
+select is((select host_name from public.duels where code = 'P5DEL1'), 'Deleted player',
+  'P5: a dashboard/admin deletion also anonymises');
 
 select * from finish();
 rollback;

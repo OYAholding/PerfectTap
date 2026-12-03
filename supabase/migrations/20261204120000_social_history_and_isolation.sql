@@ -78,14 +78,41 @@ revoke all on function private.rls_same_env(uuid) from public, anon, service_rol
 grant execute on function private.rls_same_env(uuid) to authenticated;
 
 drop policy "profiles readable by signed-in players" on public.profiles;
+-- Same environment and not blocked by that player. Definer: the caller cannot
+-- see the block row itself (blocks RLS), so the check must not run as the caller.
+create or replace function private.rls_profile_visible(p_other uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.rls_same_env(p_other)
+     and not exists (select 1 from public.blocks b where b.blocker = p_other and b.blocked = (select auth.uid()))
+$$;
+revoke all on function private.rls_profile_visible(uuid) from public, anon, service_role;
+grant execute on function private.rls_profile_visible(uuid) to authenticated;
 create policy "profiles readable within the same environment" on public.profiles for select to authenticated
-  using (private.rls_same_env(id));
+  using (private.rls_profile_visible(id));
+-- Self-reported counters (public_data) are served only through get_player_profiles.
+revoke select on table public.profiles from authenticated;
+grant select (id, username, avatar, level, created_at, updated_at) on table public.profiles to authenticated;
 drop policy "leaderboard readable by signed-in players" on public.leaderboard_scores;
 create policy "leaderboard readable within the same environment" on public.leaderboard_scores for select to authenticated
   using (private.rls_same_env(user_id));
 
 -- ---------------------------------------------------------------------------
 -- C. Shared helpers
+-- ---------------------------------------------------------------------------
+-- True when `other` exists in the caller's environment and has not blocked
+-- the caller. Never raises: unknown, other-environment and blocked-by-them all
+-- look the same to the caller (security review L3).
+create or replace function private.player_visible(me uuid, other uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select other is not null and other <> me
+     and exists (select 1 from private.account_environment a
+                 join private.account_environment b on b.user_id = me
+                 where a.user_id = other and a.environment = b.environment)
+     and not exists (select 1 from public.blocks where blocker = other and blocked = me)
+$$;
+revoke all on function private.player_visible(uuid, uuid) from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- ---------------------------------------------------------------------------
 create or replace function private.friendship_state(me uuid, other uuid)
 returns text language sql stable security definer set search_path = '' as $$
@@ -142,7 +169,7 @@ language plpgsql security definer set search_path = '' as $$
 declare d public.duels; them record; inv public.duel_invitations;
 begin
   if p_to is null or p_to = p_from then perform private.fail('cannot_invite_self'); end if;
-  if private.env_of(p_from) <> private.env_of(p_to) or private.is_blocked_pair(p_from, p_to) then
+  if not private.player_visible(p_from, p_to) or private.is_blocked_pair(p_from, p_to) then
     perform private.fail('player_unavailable');
   end if;
   -- Lapse stale pending invites for this pair so they stop blocking.
@@ -176,7 +203,7 @@ returns uuid language plpgsql security definer set search_path = '' as $$
 declare me record; them record; rid uuid;
 begin
   if p_to = p_from then perform private.fail('cannot_add_self'); end if;
-  if private.env_of(p_from) <> private.env_of(p_to) or private.is_blocked_pair(p_from, p_to) then
+  if not private.player_visible(p_from, p_to) or private.is_blocked_pair(p_from, p_to) then
     perform private.fail('player_unavailable');
   end if;
   if private.are_friends(p_from, p_to) then perform private.fail('already_friends'); end if;
@@ -211,7 +238,7 @@ begin
   -- NULL (not an exception) so the rate-limit hit commits: friend codes can't be enumerated.
   -- Another environment or a blocked pair looks exactly like an unknown code.
   if target is null then return null; end if;
-  if target <> uid and (private.env_of(target) <> private.env_of(uid) or private.is_blocked_pair(uid, target)) then
+  if target <> uid and (not private.player_visible(uid, target) or private.is_blocked_pair(uid, target)) then
     return null;
   end if;
   return private.create_friend_request(uid, target);
@@ -331,6 +358,19 @@ begin
     and not exists (select 1 from public.blocks b where b.blocker = pr.id and b.blocked = uid);
 end $$;
 
+-- Every deletion path (Edge Function, dashboard, admin API) anonymises the
+-- deleted player's snapshot in the opponents' history before the FK nulls it.
+create or replace function private.anonymize_deleted_player()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.duels set host_name = 'Deleted player', host_avatar = 'avatar_default' where host_id = old.id;
+  update public.duels set guest_name = 'Deleted player', guest_avatar = 'avatar_default' where guest_id = old.id;
+  return old;
+end $$;
+revoke all on function private.anonymize_deleted_player() from public, anon, authenticated, service_role;
+create trigger anonymize_deleted_player before delete on auth.users
+  for each row execute function private.anonymize_deleted_player();
+
 -- ---------------------------------------------------------------------------
 -- E. New player-facing RPCs (private definer bodies, public invoker wrappers)
 -- ---------------------------------------------------------------------------
@@ -401,8 +441,7 @@ returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare uid uuid := private.require_uid(); target uuid := coalesce(p_user, uid);
 begin
-  if target <> uid and (private.env_of(target) <> private.env_of(uid)
-                        or exists (select 1 from public.blocks where blocker = target and blocked = uid)) then
+  if target <> uid and not private.player_visible(uid, target) then
     perform private.fail('player_unavailable');
   end if;
   return jsonb_build_object('schemaVersion', 1, 'uid', target,
@@ -416,9 +455,7 @@ returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare uid uuid := private.require_uid();
 begin
-  if p_other is null or p_other = uid then perform private.fail('invalid_player'); end if;
-  if private.env_of(p_other) <> private.env_of(uid)
-     or exists (select 1 from public.blocks where blocker = p_other and blocked = uid) then
+  if p_other is null or p_other = uid or not private.player_visible(uid, p_other) then
     perform private.fail('player_unavailable');
   end if;
   return jsonb_build_object('schemaVersion', 1, 'opponent', p_other,
@@ -434,7 +471,7 @@ language plpgsql security definer set search_path = '' as $$
 declare uid uuid := private.require_uid();
 begin
   perform private.check_rate(uid, 'friend_request', 10, interval '1 minute');
-  if p_uid is null then perform private.fail('invalid_player'); end if;
+  if p_uid is null then perform private.fail('player_unavailable'); end if;
   return private.create_friend_request(uid, p_uid);
 end $$;
 
@@ -454,8 +491,13 @@ language plpgsql security definer set search_path = '' as $$
 declare uid uuid := private.require_uid();
 begin
   perform private.check_rate(uid, 'block_player', 30, interval '1 minute');
-  if p_uid is null or p_uid = uid then perform private.fail('invalid_player'); end if;
-  if not exists (select 1 from auth.users where id = p_uid) then perform private.fail('invalid_player'); end if;
+  if p_uid is null or p_uid = uid then perform private.fail('player_unavailable'); end if;
+  -- Same environment only; unknown and other-environment uids look identical.
+  if not exists (select 1 from private.account_environment a
+                 join private.account_environment b on b.user_id = uid
+                 where a.user_id = p_uid and a.environment = b.environment) then
+    perform private.fail('player_unavailable');
+  end if;
   insert into public.blocks (blocker, blocked) values (uid, p_uid) on conflict do nothing;
   delete from public.friendships where user_a = least(uid, p_uid) and user_b = greatest(uid, p_uid);
   update public.friend_requests set status = 'cancelled', responded_at = now()
@@ -481,6 +523,7 @@ begin
   select jsonb_build_object('uid', b.blocked, 'username', coalesce(pr.username, ''), 'avatar', coalesce(pr.avatar, 'default'),
                             'blocked_at', b.created_at)
   from public.blocks b left join public.profiles pr on pr.id = b.blocked
+  join private.account_environment ae on ae.user_id = b.blocked and ae.environment = private.env_of(uid)
   where b.blocker = uid order by b.created_at desc;
 end $$;
 
@@ -496,7 +539,7 @@ begin
                             'friendship_state', private.friendship_state(uid, pr.id))
   from public.profiles pr
   join private.account_environment ae on ae.user_id = pr.id and ae.environment = me
-  where lower(pr.username) like q || '%' and pr.id <> uid and pr.username <> ''
+  where lower(pr.username) like replace(q, '_', '\_') || '%' and pr.id <> uid and pr.username <> ''
     and not private.is_blocked_pair(uid, pr.id)
   order by lower(pr.username) = q desc, pr.username
   limit 20;

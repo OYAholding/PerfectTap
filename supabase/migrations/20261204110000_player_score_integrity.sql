@@ -25,11 +25,11 @@ returns jsonb language sql immutable set search_path = '' as $$
     select k, max(v)::bigint as v from (
       select key as k, trunc((value::text)::numeric) as v
       from jsonb_each(case when jsonb_typeof(a) = 'object' then a else '{}'::jsonb end)
-      where jsonb_typeof(value) = 'number'
+      where jsonb_typeof(value) = 'number' and (value::text)::numeric between 0 and 10000000
       union all
       select key, trunc((value::text)::numeric)
       from jsonb_each(case when jsonb_typeof(b) = 'object' then b else '{}'::jsonb end)
-      where jsonb_typeof(value) = 'number') x
+      where jsonb_typeof(value) = 'number' and (value::text)::numeric between 0 and 10000000) x
     group by k) y
 $$;
 revoke all on function private.jsonb_merge_max(jsonb, jsonb) from public, anon, authenticated, service_role;
@@ -433,6 +433,11 @@ begin
   join private.legacy_claims c
     on c.firebase_uid = case when f.uid_a = p_firebase_uid then f.uid_b else f.uid_a end
   where (f.uid_a = p_firebase_uid or f.uid_b = p_firebase_uid) and c.user_id <> p_user
+    -- Never restore across environments or onto a blocked pair: the pair guard
+    -- would raise and roll back the whole claim (security review H1).
+    and private.env_of(c.user_id) = private.env_of(p_user)
+    and not exists (select 1 from public.blocks b
+                    where (b.blocker = p_user and b.blocked = c.user_id) or (b.blocker = c.user_id and b.blocked = p_user))
   on conflict do nothing;
   get diagnostics n_friends = row_count;
 
@@ -546,6 +551,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare uid uuid := private.require_uid(); pk record; k text;
 begin
   if p_period not in ('season', 'week') then perform private.fail('invalid_period'); end if;
+  if private.env_of(uid) <> 'Production' then return; end if;   -- competitive boards are Production-only
   select * into pk from private.current_period_keys(uid);
   k := case p_period when 'season' then pk.season_key else pk.week_key end;
   return query

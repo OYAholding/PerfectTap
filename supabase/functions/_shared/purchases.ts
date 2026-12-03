@@ -57,10 +57,14 @@ export function isRestorableNonConsumable(productId?: string): boolean {
  *   transaction to a different anonymous installation after reinstall
  * - the ledger insert is idempotent (unique transaction id)
  */
+/** Account environment of the caller ("Production" | "Sandbox"), null when it cannot be read. */
+export type AccountEnvironmentLookup = () => PromiseLike<string | null>;
+
 export async function recordVerifiedTransaction(
   tx: DecodedTransaction,
   callerId: string,
   record: RecordRpc,
+  accountEnvironment?: AccountEnvironmentLookup,
 ): Promise<Outcome> {
   if (!tx.transactionId || !tx.productId) {
     return { status: 400, body: { error: "invalid_transaction" } };
@@ -70,6 +74,19 @@ export async function recordVerifiedTransaction(
   }
   if (!tx.environment || !ACCEPTED_ENVIRONMENTS.has(tx.environment)) {
     return { status: 400, body: { error: "invalid_environment" } };
+  }
+  // Owner decision 2026-12-03: a transaction from another environment than
+  // the account's server-assigned one is never honoured, not even as a local
+  // restore of a non-consumable (fail closed when the lookup fails).
+  if (accountEnvironment) {
+    const env = await accountEnvironment();
+    if (!env) return { status: 500, body: { error: "environment_unassigned" } };
+    if (env !== tx.environment) {
+      return {
+        status: 409,
+        body: { error: "environment_mismatch", retryable: false },
+      };
+    }
   }
   const localRestore = isRestorableNonConsumable(tx.productId) &&
     (!tx.appAccountToken ||

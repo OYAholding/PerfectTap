@@ -158,6 +158,15 @@ $$;
 revoke all on function public.get_my_environment() from public, anon, service_role;
 grant execute on function private.get_my_environment(), public.get_my_environment() to authenticated;
 
+-- verify-purchase (service role) checks the caller's environment before it
+-- honours anything, including a local restore of a non-consumable.
+create or replace function public.edge_account_environment(p_user uuid)
+returns text language sql stable security definer set search_path = '' as $$
+  select environment from private.account_environment where user_id = p_user
+$$;
+revoke all on function public.edge_account_environment(uuid) from public, anon, authenticated;
+grant execute on function public.edge_account_environment(uuid) to service_role;
+
 -- ---------------------------------------------------------------------------
 -- C. Economy runtime: one row per environment
 -- ---------------------------------------------------------------------------
@@ -1659,11 +1668,15 @@ begin
   perform private.convert_pending_iap_coins(p_user, run.config_version, 'reconcile:' || p_run_id::text);
   -- Coin purchases held per transaction while this account was not
   -- authoritative: credited now, once each (unless the hold is on).
+  -- SKIP LOCKED: a row a concurrent verify-purchase holds is credited by that
+  -- call itself (it waits for this account's economy row, then sees the
+  -- snapshot); waiting here would invert the ledger -> economy lock order.
   if not (private.economy_runtime_share(run.environment)).fulfillment_hold then
     for h in select pl.environment, pl.transaction_id from private.purchase_ledger pl
              where pl.user_id = p_user and pl.environment = run.environment
                and pl.fulfillment_status = 'received_pending_fulfillment' and pl.revoked_at is null
-             order by pl.created_at, pl.transaction_id loop
+             order by pl.created_at, pl.transaction_id
+             for update of pl skip locked loop
       perform private.fulfill_purchase(h.environment, h.transaction_id);
     end loop;
   end if;
@@ -2177,6 +2190,10 @@ begin
       raise exception '% must be owner-only', f;
     end if;
   end loop;
+  if has_function_privilege('authenticated', 'public.edge_account_environment(uuid)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.edge_account_environment(uuid)', 'EXECUTE') then
+    raise exception 'edge_account_environment must be service-role only';
+  end if;
   if exists (select 1 from auth.users u where not exists (
                select 1 from private.account_environment ae where ae.user_id = u.id)) then
     raise exception 'account_environment backfill incomplete';
