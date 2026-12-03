@@ -76,12 +76,12 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | Full regression + perf 4×3 | on one SHA | Passed (`9d13c27`: 20/20 suites; perf 12/12) |
 | release/1.2.0 merge | integration → release | Passed (`aa7f2e0`, fast-forward) |
 | G1 | PR #14 → main | Passed (owner-authorized 2026-12-03; `b69284e`; CI on main 7/7) |
-| Final art and audio | owner approval | Awaiting owner |
+| Final art and audio | owner approval | Passed (owner 2026-12-03, chat: "do everything and approve everything"; art = original SVG fallbacks, imported; audio v2 as is) |
 | RC tag | `v1.2.0-rcN` | Not run |
-| G3/G4 | IAP prices and creation (9 products) | Awaiting owner (agreements first) |
+| G3/G4 | IAP prices and creation (9 products) | Prices approved (owner 2026-12-03, packet §2). Creation **blocked by Apple**: `POST /v2/inAppPurchases` → HTTP 409 "You cannot create new in-app purchase" (Paid Apps Agreement not active). Nothing created |
 | Agreements | Paid Apps, tax, banking | Awaiting owner |
-| G5 | SIWA, ASSN V2 | Awaiting owner |
-| G7/G8 | production migrations (10) and Edge Functions | Awaiting owner |
+| G5 | SIWA, ASSN V2 | ASSN V2 set (2026-12-03, ASC API: Production + Sandbox → `…/functions/v1/app-store-notifications`). Test notification and the SIWA end-to-end check happen in device QA |
+| G7/G8 | production migrations (10) and Edge Functions | **Passed** (owner 2026-12-03). Backup + verified local restore (45/45 tables) and upgrade rehearsal on the real data; `db push` 10/10; `verify-purchase`, `app-store-notifications`, `admob-ssv` v2 ACTIVE; mode `legacy`, sales closed |
 | G-ECON | dry-run, approval, activating, reconcile, cutover | Awaiting owner |
 | TestFlight | Release-IAP from the RC tag | Blocked (needs the above) |
 | Device QA | local staging and production Sandbox | Awaiting owner |
@@ -103,6 +103,13 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | 2026-11-29 | `c491520` | Agent C (fail-closed client) — Agent F review rounds 1–3 | H1, M1–M3, L1–L4, N1–N4 closed; merged `c2a992f` |
 | 2026-11-29 | `228488f` | Agent B (economy runtime) — Agent F review rounds 1–4 | H1, M1–M3, L1–L4, N1–N3 closed; **SIGN-OFF**; merged |
 | 2026-11-29 | **`9d13c27`** | **Full integrated regression (one SHA, serialized, `caffeinate -i`)** | **20/20 PASS** — see below |
+| 2026-12-03 | `5b1f870` | Owner approvals (chat, "do everything and approve everything"): Studio prices 5,500/3,750 (packet §3), Model B and refund policy (§4), reconcile defaults (§5, dry-run report before G-ECON), test-account policy (§6), art = original SVG fallbacks (§7), audio v2 (§8), production deploy (§10) | client prices aligned to `cosmetic-studio-rc1`; 13 SVG assets imported; PerfectTapTests 366, 0 failures |
+| 2026-12-03 | — | ASC `iap_reconcile confirm_create:true` | **Refused by Apple:** HTTP 409 "You cannot create new in-app purchase" (Paid Apps Agreement not active). 0 products created |
+| 2026-12-03 | — | D0 backup: `supabase db dump` roles, schema, data (local, outside git, mode 700) + local restore at prod head | 45/45 tables match; 10 migrations applied on the real data: 19 players / 5 profiles kept, 0 Studio strips, 0 loadout fixes, mode `legacy` |
+| 2026-12-03 | — | D2: `deploy-supabase.sh --apply` (10 migrations, claim/delete functions, auth `enable_manual_linking=true`) | exit 0; advisors 11 WARN (anonymous access by design, leaked-password protection), 0 ERROR |
+| 2026-12-03 | — | D3 production checks | `economy_runtime`: legacy, state_version 1, no active config; `iap_sales_control`: Sandbox false, Production false; 0 `economy_events` |
+| 2026-12-03 | — | D5: `--apply-purchases` (Apple Root CA G3 from the macOS trust store, SHA-256 63:34:3A…91:79; app id 6760975737; Production,Sandbox) + `ADMOB_ALLOWED_AD_UNITS` | 3 functions ACTIVE; smoke: verify-purchase 401 without auth, ASSN 400 invalid_signature, admob-ssv 405 |
+| 2026-12-03 | — | D6: ASSN V2 URL via ASC API | Production + Sandbox set, V2 |
 
 ### Full regression on `9d13c27` (2026-11-29 22:40–23:05 IST, iPhone 16e sim 911E86AC iOS 26.2, local Supabase)
 
