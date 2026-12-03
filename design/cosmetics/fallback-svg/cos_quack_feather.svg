@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- PerfectTap fallback art (original, hand-authored SVG). Quack Attack Life Lost sprite: a soft, glossy
+       cream duck feather, centred and balanced for rotation. Key light top-left. Dev/QA fallback only. -->
+  <defs>
+    <radialGradient id="vane" cx="0.34" cy="0.28" r="0.85">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.35" stop-color="#FFFBEA"/>
+      <stop offset="0.75" stop-color="#FFE9A8"/>
+      <stop offset="1" stop-color="#F2C85C"/>
+    </radialGradient>
+    <linearGradient id="quill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF3C9"/>
+      <stop offset="1" stop-color="#E0A93A"/>
+    </linearGradient>
+    <radialGradient id="spec" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="cuts" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <path d="M 700 420 L 590 470 L 700 445 Z" fill="#000000"/>
+      <path d="M 690 640 L 585 650 L 680 668 Z" fill="#000000"/>
+      <path d="M 330 560 L 440 590 L 335 585 Z" fill="#000000"/>
+    </mask>
+    <clipPath id="vaneClip"><path d="M 512 130 C 605 190 664 310 664 470 C 664 625 612 760 540 850 L 522 876 L 502 876 C 428 790 366 650 364 480 C 362 320 420 195 512 130 Z"/></clipPath>
+  </defs>
+  <g transform="translate(512 512) scale(1.2) translate(-512 -512) rotate(-38 512 512) translate(0 -8)">
+    <g mask="url(#cuts)" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M 512 130 C 605 190 664 310 664 470 C 664 625 612 760 540 850 L 522 876 L 502 876 C 428 790 366 650 364 480 C 362 320 420 195 512 130 Z" fill="url(#vane)" stroke="#B98A2E" stroke-width="11"/>
+      <g clip-path="url(#vaneClip)" fill="none">
+        <path d="M 512 130 C 605 190 664 310 664 470 C 664 625 612 760 540 850 L 522 876 L 502 876 C 428 790 366 650 364 480 C 362 320 420 195 512 130 Z" transform="translate(-14 -14)" stroke="#FFFFFF" stroke-width="18" opacity="0.0"/>
+        <path d="M 512 130 C 605 190 664 310 664 470 C 664 625 612 760 540 850 L 522 876 L 502 876 C 428 790 366 650 364 480 C 362 320 420 195 512 130 Z" transform="translate(-16 -10)" stroke="#E5B54A" stroke-width="26" opacity="0.45"/>
+        <!-- barbs -->
+        <g stroke="#E3BE63" stroke-width="5" opacity="0.75">
+          <path d="M 516 260 C 560 250 600 268 640 300"/>
+          <path d="M 516 360 C 570 350 620 372 662 410"/>
+          <path d="M 516 480 C 570 476 625 500 664 540"/>
+          <path d="M 516 600 C 565 600 610 625 640 660"/>
+          <path d="M 512 300 C 470 290 430 310 398 340"/>
+          <path d="M 512 420 C 460 412 410 436 370 470"/>
+          <path d="M 512 540 C 460 536 410 560 374 600"/>
+          <path d="M 512 660 C 470 660 430 690 410 720"/>
+        </g>
+      </g>
+    </g>
+    <!-- quill -->
+    <path d="M 512 150 C 520 400 520 650 514 930" fill="none" stroke="#9C6A12" stroke-width="20" stroke-linecap="round"/>
+    <path d="M 512 150 C 520 400 520 650 514 930" fill="none" stroke="url(#quill)" stroke-width="10" stroke-linecap="round"/>
+    <!-- specular -->
+    <ellipse cx="450" cy="380" rx="34" ry="150" transform="rotate(8 450 380)" fill="url(#spec)" opacity="0.9"/>
+    <circle cx="462" cy="250" r="10" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+</svg>

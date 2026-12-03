@@ -110,6 +110,13 @@ enum BackendCodec {
         p.equippedTapFX    = data["equipped_tapfx"] as? String ?? "fx_default"
         p.equippedTrail    = data["equipped_trail"] as? String ?? "trail_none"
         p.equippedBadge    = data["equipped_badge"] as? String ?? ""
+        // Missing key / null / non-object ⇒ nil (no server value: keep the
+        // local loadout; the server likewise keeps its stored value, contract
+        // §6). An object keeps only the slots and ids this build understands,
+        // never throws and never grants ownership.
+        if let raw = data[CosmeticLoadoutSync.wireKey] as? [String: Any] {
+            p.equippedCosmetics = CosmeticLoadoutSync.encode(CosmeticLoadoutSync.decode(raw))
+        }
         p.dailyRewardStreak    = intValue(data["daily_reward_streak"]) ?? 0
         p.dailyRewardLastClaim = data["daily_reward_last_claim"] as? String ?? ""
         p.activeChallenge  = data["active_challenge"] as? String ?? ""
@@ -118,6 +125,7 @@ enum BackendCodec {
         p.seasonPremium    = data["season_premium"] as? Bool ?? false
         p.seasonAdProgress = intValue(data["season_ad_progress"]) ?? 0
         p.seasonClaimedTiers = (data["season_claimed_tiers"] as? [Any] ?? []).compactMap { intValue($0) }
+        p.seasonProgressNumber = intValue(data["season_progress_number"])
         p.questsJSON       = data["quests_json"] as? String ?? "{}"
         p.achievements     = data["achievements"] as? [String] ?? []
         p.completedChallenges = data["completed_challenges"] as? [String] ?? []
@@ -200,6 +208,7 @@ enum BackendCodec {
             "season_premium": p.seasonPremium,
             "season_ad_progress": p.seasonAdProgress,
             "season_claimed_tiers": p.seasonClaimedTiers,
+            "season_progress_number": p.seasonProgressNumber ?? SeasonSchedule.current().number,
             "quests_json": p.questsJSON,
             "achievements": p.achievements,
             "completed_challenges": p.completedChallenges,
@@ -218,6 +227,10 @@ enum BackendCodec {
                 "highestCombo": p.stats.highestCombo,
             ]
         ]
+        // Sent only when known: an absent key keeps the stored server value.
+        if let loadout = p.equippedCosmetics {
+            data[CosmeticLoadoutSync.wireKey] = CosmeticLoadoutSync.encode(CosmeticLoadoutSync.decode(loadout))
+        }
         if let boost = p.boost {
             data["boost"] = ["value": boost.value, "used": boost.used, "games": boost.games]
         } else {

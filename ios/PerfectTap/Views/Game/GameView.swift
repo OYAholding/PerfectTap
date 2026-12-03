@@ -6,6 +6,7 @@ struct GameView: View {
     @EnvironmentObject var router: AppRouter
     @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.effectsLevel) private var effects
     @StateObject private var vm = GameViewModel()
 
     @State private var feedbackID: UUID = UUID()
@@ -14,6 +15,13 @@ struct GameView: View {
     @State private var showQuitConfirm: Bool = false
     @State private var hasBootstrapped: Bool = false
     @State private var equippedTapFX: String = "fx_default"
+    /// Equipped cosmetics, resolved once per round at bootstrap (never per tap).
+    @State private var cosmetics: ResolvedCosmetics = .defaults
+    @State private var tapEffectTrigger: CosmeticEffectTrigger? = nil
+    @State private var lifeLostTrigger: CosmeticEffectTrigger? = nil
+    @State private var cosmeticEffectSequence: Int = 0
+    /// Lives as of the last scored tap, to detect a life lost on this tap.
+    @State private var trackedLives: Int = 0
 
     var body: some View {
         ZStack {
@@ -21,15 +29,31 @@ struct GameView: View {
             themeManager.current.backgroundColor
                 .ignoresSafeArea()
 
+            // gameContent stays mounted under the countdown overlay. Swapping it
+            // in at GO built the tap bar / HUD for the first time on the first
+            // frame of play (measured: one ~620–720 ms stall right at GO in the
+            // first round after launch, docs/perf). Now it is built once, behind
+            // the 3-2-1, and never rebuilt at GO or after a resume countdown.
+            gameContent
+                .accessibilityHidden(isCountingDown)
+
             if case .countdown(let n) = vm.phase {
                 countdownOverlay(number: n)
-            } else {
-                gameContent
             }
 
-            // Particle effects for PERFECT/GREAT
-            ParticleEffectView(accuracy: vm.lastTapAccuracy, trigger: feedbackID, equippedFX: equippedTapFX)
-                .allowsHitTesting(false)
+            // Particle effects for PERFECT/GREAT (Effects setting: Full only).
+            // Kept exactly as before while the Perfect Effect slot is the
+            // default "Classic Particles"; a themed Perfect Effect replaces them.
+            if effects.showsParticles && usesLegacyParticles {
+                ParticleEffectView(accuracy: legacyParticleAccuracy, trigger: feedbackID, equippedFX: equippedTapFX,
+                                   themeColors: themeManager.current.particleColors)
+                    .allowsHitTesting(false)
+            }
+
+            // Themed cosmetic effects (not mounted at all for the default loadout).
+            if hasThemedEffects {
+                cosmeticEffectLayers
+            }
 
             if vm.showReviveModal {
                 ReviveModalView(
@@ -40,22 +64,53 @@ struct GameView: View {
                 .transition(.opacity)
             }
         }
+        .overlayPreferenceValue(LivesCenterAnchorKey.self) { anchor in
+            if hasThemedEffects {
+                GeometryReader { geo in
+                    CosmeticEffectLayer(resolved: cosmetics, trigger: lifeLostTrigger,
+                                        origin: lifeLostOrigin(anchor: anchor, in: geo))
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
         .navigationBarHidden(true)
+        // The TAP button sits just above the home indicator: make the first
+        // edge swipe not leave/pause the game (each pause forced a 3-2-1 that
+        // felt like a freeze).
+        .defersSystemGestures(on: .bottom)
+        .persistentSystemOverlays(.hidden)
         .onAppear {
-            guard !hasBootstrapped else { return }
+            guard !hasBootstrapped else {
+                // Re-appeared after a full-screen cover: restart a stopped clock.
+                vm.resumeAfterViewReappeared()
+                if vm.phase != .finished { SoundEngine.shared.startBgMusic() }
+                return
+            }
             hasBootstrapped = true
+            let bootstrap = Perf.begin("game.viewBootstrap")
+            defer { bootstrap.end() }
             let profile = PlayerProfile.load() ?? PlayerProfile()
             equippedTapFX = profile.equippedTapFX
+            // One resolve per round: picks up purchases/refunds/account switches
+            // made since the last round; image lookups happen here, not on tap.
+            let store = CosmeticLoadoutStore.shared
+            store.refresh()
+            cosmetics = store.resolved
+            // Images were normally decoded off the main thread at Home appear
+            // (QA-16), so these are memory hits; `warm` covers a loadout changed
+            // since then (async, no-op when already warm). Nothing loads on tap.
+            CosmeticImageCache.shared.preload(cosmetics)
+            CosmeticSpriteCache.shared.preload(cosmetics)
+            CosmeticEffectAssets.warm(cosmetics)
             vm.soundEngine = SoundEngine.shared
             vm.hapticsEngine = HapticsEngine.shared
             vm.onGameFinished = { [weak router] result in
-                // Pop to root first, then push game over — prevents nav stack growth
-                router?.popToRoot()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    router?.push(.gameOver(result))
-                }
+                // Single stack replacement: bounded stack, Home is never re-shown.
+                router?.replaceStack(with: [.gameOver(result)])
             }
-            vm.setup(mode: mode, profile: profile)
+            vm.setup(mode: mode, profile: profile, cosmetics: cosmetics)
+            trackedLives = vm.lives
             SoundEngine.shared.startBgMusic()
         }
         .onDisappear {
@@ -68,7 +123,7 @@ struct GameView: View {
         // Keyed on a per-tap counter so repeated identical results
         // (PERFECT → PERFECT) still show the popup and particles.
         .onChange(of: vm.tapSequence) { _ in
-            withAnimation(.easeOut(duration: 0.15)) {
+            withAnimation(effects.animatesFeedback ? .easeOut(duration: 0.15) : nil) {
                 showAccuracy = true
             }
             feedbackID = UUID()
@@ -77,6 +132,11 @@ struct GameView: View {
             let work = DispatchWorkItem { showAccuracy = false }
             hideAccuracyWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
+            emitCosmeticEffects()
+        }
+        // Revive refills lives: re-baseline so the refill isn't seen as a change.
+        .onChange(of: vm.lives) { newLives in
+            if newLives > trackedLives { trackedLives = newLives }
         }
         .onChange(of: scenePhase) { phase in
             switch phase {
@@ -97,6 +157,11 @@ struct GameView: View {
         }
     }
 
+    private var isCountingDown: Bool {
+        if case .countdown = vm.phase { return true }
+        return false
+    }
+
     // MARK: - Main game content
     private var gameContent: some View {
         VStack(spacing: 0) {
@@ -109,6 +174,8 @@ struct GameView: View {
                     HStack(alignment: .top) {
                         if mode == .zen {
                             zenStatsView
+                        } else if mode == .practice {
+                            practiceHeaderView
                         } else {
                             scoreView
                         }
@@ -122,9 +189,11 @@ struct GameView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
             } else {
-                // Focus mode: minimal — just a quit button
-                HStack {
+                // Minimal mode: no score/combo. Lives stay visible — they
+                // were hidden before, so a run could end without warning.
+                HStack(spacing: 12) {
                     Spacer()
+                    if mode.usesLives { livesView }
                     quitButton
                 }
                 .padding(.horizontal, 24)
@@ -142,6 +211,7 @@ struct GameView: View {
                 TapBarView(
                     indicatorRelay: vm.indicatorRelay,
                     theme: themeManager.current,
+                    glowStrength: effects.glowStrength,
                     hideZones: mode.hidesZones,
                     perfectZoneScale: vm.tapBarPerfectZoneScale,
                     strictPerfectOnly: mode == .precision
@@ -159,7 +229,7 @@ struct GameView: View {
                         Color.clear.frame(height: 40)
                     }
                 }
-                .animation(.easeOut(duration: 0.2), value: showAccuracy)
+                .animation(effects.animatesFeedback ? .easeOut(duration: 0.2) : nil, value: showAccuracy)
             }
 
             Spacer()
@@ -201,6 +271,18 @@ struct GameView: View {
         }
     }
 
+    private var practiceHeaderView: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("PRACTICE")
+                .font(.system(size: 22, weight: .black))
+                .foregroundColor(.white)
+            Text("\(Int(mode.timerDuration / 60)) MIN • FIXED PACE")
+                .font(.system(size: 9, weight: .bold))
+                .tracking(2)
+                .foregroundColor(.white.opacity(0.35))
+        }
+    }
+
     private var zenStatsView: some View {
         HStack(spacing: 16) {
             statColumn(value: "\(vm.zenPerfects)", label: "PERFECT", color: Color(red: 0.52, green: 0.98, blue: 0.71))
@@ -217,14 +299,10 @@ struct GameView: View {
     }
 
     private var livesView: some View {
-        let maxLives = mode.initialLives ?? 3
-        return HStack(spacing: 4) {
-            ForEach(0..<maxLives, id: \.self) { i in
-                Circle()
-                    .frame(width: 10, height: 10)
-                    .foregroundColor(i < vm.lives ? Color(red: 0.92, green: 0.27, blue: 0.27) : Color.white.opacity(0.15))
-            }
-        }
+        CosmeticLivesView(item: cosmetics.item(for: .lifeIcon), maxLives: mode.initialLives ?? 3, lives: vm.lives)
+            // Where the life-lost burst starts, on every screen size (QA-04: a
+            // fixed fraction of the screen missed the icons on iPad).
+            .anchorPreference(key: LivesCenterAnchorKey.self, value: .center) { $0 }
     }
 
     private var timerView: some View {
@@ -246,8 +324,8 @@ struct GameView: View {
                     .foregroundStyle(
                         LinearGradient(colors: [themeManager.current.accentColor, themeManager.current.barGradient.1], startPoint: .leading, endPoint: .trailing)
                     )
-                    .transition(.scale.combined(with: .opacity))
-                    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: vm.combo)
+                    .transition(effects.animatesFeedback ? .scale.combined(with: .opacity) : .opacity)
+                    .animation(effects.animatesFeedback ? .spring(response: 0.3, dampingFraction: 0.6) : nil, value: vm.combo)
             } else {
                 Color.clear.frame(height: 56)
             }
@@ -260,7 +338,12 @@ struct GameView: View {
             Text(acc.rawValue)
                 .font(.system(size: 22, weight: .black))
                 .foregroundColor(accuracyColor(acc))
-            if let timing = vm.lastTapTiming {
+            if mode == .practice, let ms = vm.lastTapErrorMs {
+                // Knowledge of results: how far from centre, in milliseconds.
+                Text(Self.formatError(ms))
+                    .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.6))
+            } else if let timing = vm.lastTapTiming {
                 // Coaching hint: which way to adjust next time.
                 Text(timing.rawValue)
                     .font(.system(size: 11, weight: .heavy))
@@ -274,10 +357,17 @@ struct GameView: View {
             }
         }
         .id(feedbackID)
-        .transition(.asymmetric(
-            insertion: .offset(y: -10).combined(with: .opacity),
-            removal: .offset(y: -20).combined(with: .opacity)
-        ))
+        .transition(effects.animatesFeedback
+            ? .asymmetric(insertion: .offset(y: -10).combined(with: .opacity),
+                          removal: .offset(y: -20).combined(with: .opacity))
+            : .opacity)
+    }
+
+    /// "12 ms LATE" / "8 ms EARLY" / "ON TIME" (|error| < 1 ms).
+    static func formatError(_ ms: Double) -> String {
+        let rounded = Int(abs(ms).rounded())
+        if rounded == 0 { return "ON TIME" }
+        return "\(rounded) ms \(ms < 0 ? "EARLY" : "LATE")"
     }
 
     private func accuracyColor(_ acc: TapAccuracy) -> Color {
@@ -293,20 +383,92 @@ struct GameView: View {
     private var tapButton: some View {
         // Touch-DOWN input: scores the instant the finger lands, using the
         // touch's own timestamp (a SwiftUI Button only fires on release).
-        TouchDownTapArea(accessibilityLabel: "TAP!", onTouchDown: { timestamp in
+        //
+        // The skin only draws; the hit area is still this 80 pt full-width
+        // area. The default skin keeps the generic press feedback it always
+        // had, a themed skin draws its own press from the same touch state.
+        let skin = cosmetics.item(for: .tapButton)
+        return TouchDownTapArea(accessibilityLabel: "TAP!", appliesDefaultPressStyle: skin.isDefault,
+                                onTouchDown: { timestamp in
             vm.handleTap(touchTimestamp: timestamp)
-        }) {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(buttonGradient)
-                .frame(height: 80)
-                .overlay(
-                    Text("TAP!")
-                        .font(.system(size: 24, weight: .black))
-                        .tracking(4)
-                        .foregroundColor(.white)
-                )
-                .shadow(color: modeShadowColor.opacity(0.3), radius: 20)
+        }) { isPressed in
+            CosmeticTapButtonSkin(item: skin, fallbackColors: modeColors, isPressed: isPressed)
+                .shadow(color: tapButtonShadowColor(for: skin).opacity(0.3),
+                        radius: skin.isDefault ? 20 : 20 * effects.glowStrength)
                 .accessibilityHidden(true)
+        }
+    }
+
+    private func tapButtonShadowColor(for skin: CosmeticItem) -> Color {
+        guard !skin.isDefault, let first = skin.assets.palette.first else { return modeShadowColor }
+        return first.color
+    }
+
+    // MARK: - Cosmetic effects
+
+    /// Default Perfect Effect = the pre-Studio ParticleEffectView.
+    private var usesLegacyParticles: Bool {
+        cosmetics.item(for: .perfectEffect).assets.effectStyle == .legacyParticles
+    }
+
+    /// Accuracy fed to the legacy particles. With a themed Tap Effect, GREAT is
+    /// drawn by that effect, so the legacy view only keeps PERFECT (one burst
+    /// per tap, never two stacked).
+    private var legacyParticleAccuracy: TapAccuracy? {
+        guard hasThemedStyle(.tapEffect) else { return vm.lastTapAccuracy }
+        return vm.lastTapAccuracy == .perfect ? .perfect : nil
+    }
+
+    private func hasThemedStyle(_ slot: CosmeticSlot) -> Bool {
+        switch cosmetics.item(for: slot).assets.effectStyle {
+        case nil, .some(CosmeticEffectStyle.none), .some(.legacyParticles): return false
+        default: return true
+        }
+    }
+
+    private var hasThemedEffects: Bool {
+        [CosmeticSlot.tapEffect, .perfectEffect, .missEffect, .lifeLostEffect].contains(where: hasThemedStyle)
+    }
+
+    /// Accuracy events burst from the TAP button (short, low on screen, so the
+    /// timing zones stay readable); a lost life bursts at the lives HUD.
+    @ViewBuilder private var cosmeticEffectLayers: some View {
+        CosmeticEffectLayer(resolved: cosmetics, trigger: tapEffectTrigger,
+                            origin: UnitPoint(x: 0.5, y: 0.79))   // above the TAP label (QA-11)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+
+    }
+
+    /// Unit-space origin of the life-lost burst: the lives HUD when it is on
+    /// screen, otherwise the TAP button. Pulled inward just enough that the
+    /// whole burst stays inside the safe area (QA-24: on iPad the ring was cut
+    /// by the screen edges and covered the status-bar clock).
+    private func lifeLostOrigin(anchor: Anchor<CGPoint>?, in geo: GeometryProxy) -> UnitPoint {
+        guard mode.usesLives, let anchor, geo.size.width > 0, geo.size.height > 0 else {
+            return UnitPoint(x: 0.5, y: 0.86)
+        }
+        let insets = geo.safeAreaInsets
+        let p = CosmeticEffectBounds.clampedOrigin(geo[anchor], in: geo.size,
+                                                   safeTop: insets.top, safeLeading: insets.leading,
+                                                   safeBottom: insets.bottom, safeTrailing: insets.trailing)
+        return UnitPoint(x: p.x / geo.size.width, y: p.y / geo.size.height)
+    }
+
+    /// Called once per scored tap (after scoring). Emits the accuracy event and,
+    /// when this tap cost a life, a separate life-lost event on its own layer.
+    private func emitCosmeticEffects() {
+        let lostLife = vm.lives < trackedLives
+        trackedLives = vm.lives
+        guard hasThemedEffects, let accuracy = vm.lastTapAccuracy else { return }
+        let event = CosmeticEvent(accuracy: accuracy)
+        if let slot = event.effectSlot, hasThemedStyle(slot) {
+            cosmeticEffectSequence &+= 1
+            tapEffectTrigger = CosmeticEffectTrigger(event: event, sequence: cosmeticEffectSequence)
+        }
+        if lostLife, hasThemedStyle(.lifeLostEffect) {
+            cosmeticEffectSequence &+= 1
+            lifeLostTrigger = CosmeticEffectTrigger(event: .lifeLost, sequence: cosmeticEffectSequence)
         }
     }
 
@@ -361,6 +523,7 @@ struct GameView: View {
         case .hardcoreCombo: return [Color(red: 0.980, green: 0.100, blue: 0.100), Color(red: 0.980, green: 0.500, blue: 0.100)]
         case .tinyWindow:    return [Color(red: 0.500, green: 0.100, blue: 0.800), Color(red: 0.800, green: 0.200, blue: 0.600)]
         case .focus:         return [Color(red: 0.300, green: 0.300, blue: 0.350), Color(red: 0.500, green: 0.500, blue: 0.550)]
+        case .practice:      return [Color(red: 0.130, green: 0.600, blue: 0.680), Color(red: 0.220, green: 0.480, blue: 0.760)]
         default:             return [themeManager.current.barGradient.0, themeManager.current.barGradient.1]
         }
     }
@@ -375,10 +538,10 @@ struct GameView: View {
                 Text("\(number)")
                     .font(.system(size: 120, weight: .black))
                     .foregroundStyle(modeGradient)
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 2.0).combined(with: .opacity),
-                        removal: .scale(scale: 0.5).combined(with: .opacity)
-                    ))
+                    .transition(effects.animatesFeedback
+                        ? .asymmetric(insertion: .scale(scale: 2.0).combined(with: .opacity),
+                                      removal: .scale(scale: 0.5).combined(with: .opacity))
+                        : .opacity)
                     .id(number)
                     .animation(.easeOut(duration: 0.25), value: number)
 
@@ -404,7 +567,8 @@ struct GameView: View {
         case .rush:          return "30 SECONDS"
         case .hardcoreCombo: return "DON'T BREAK"
         case .tinyWindow:    return "TINY TARGET"
-        case .focus:         return "BREATHE • NO SCORE"
+        case .focus:         return "NO SCORE"
+        case .practice:      return "SAME PACE EVERY TIME"
         default:             return "GET READY"
         }
     }
@@ -417,5 +581,14 @@ struct TapButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
             .opacity(configuration.isPressed ? 0.85 : 1.0)
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+    }
+}
+
+
+/// Centre of the lives HUD, for placing the life-lost burst.
+private struct LivesCenterAnchorKey: PreferenceKey {
+    static var defaultValue: Anchor<CGPoint>? = nil
+    static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) {
+        value = value ?? nextValue()
     }
 }

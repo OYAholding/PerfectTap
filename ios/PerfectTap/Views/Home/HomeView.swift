@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var showTutorial = !UserDefaults.standard.bool(forKey: "perfecttap_tutorial_done")
     @State private var isWatchingAd = false
     @State private var showAdReward = false
+    @State private var homeRewardClaimedToday = false
     @State private var pendingFriendRequests = 0
     @State private var pendingDuelInvitations = 0
     @State private var incomingRequestsRaw: [FriendRequest] = []
@@ -17,6 +18,11 @@ struct HomeView: View {
     @State private var incomingInviteListener: Any? = nil
     @State private var outgoingInviteListener: Any? = nil
     @State private var badgeRefreshTask: Task<Void, Never>? = nil
+    @State private var cloudRefreshTask: Task<Void, Never>? = nil
+    @ObservedObject private var economyStatus = EconomyManager.shared.service.status
+    /// `minSupportedBuild` notice (UX only, never blocks play).
+    @ObservedObject private var economyRuntime = EconomyRuntime.shared
+    @State private var updateNoticeDismissed = false
 
     var body: some View {
         ZStack {
@@ -76,10 +82,17 @@ struct HomeView: View {
 
                     secondaryRow(
                         left:  ("cart.fill",  "SHOP", { router.push(.shop) }),
-                        right: ("questionmark.circle.fill", "HOW TO PLAY", {
-                            showTutorial = true
-                        })
+                        right: ("chart.line.uptrend.xyaxis", "PROGRESS", { router.push(.timingProgress) })
                     )
+                    .padding(.bottom, 10)
+
+                    Button { showTutorial = true } label: {
+                        Label("HOW TO PLAY", systemImage: "questionmark.circle.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(1.5)
+                            .foregroundColor(.white.opacity(0.45))
+                            .padding(.vertical, 8)
+                    }
 
                     // Watch Ad for Coins
                     watchAdForCoinsButton
@@ -100,22 +113,51 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showTutorial) {
             TutorialView { showTutorial = false }
         }
+        // Never over a running round or the tutorial; dismissible, once per launch.
+        .sheet(isPresented: Binding(
+            get: { economyRuntime.updateRequirement != .none && !updateNoticeDismissed
+                   && !showTutorial && !router.isGameOnStack },
+            set: { if !$0 { updateNoticeDismissed = true } })) {
+            AppUpdateNoticeView(requirement: economyRuntime.updateRequirement) { updateNoticeDismissed = true }
+        }
         .navigationBarHidden(true)
         .onAppear {
+            if Perf.probeEnabled { FrameMonitor.shared.context = "home" }
             profile = PlayerProfile.load() ?? PlayerProfile()
-            themeManager.current = AppTheme.named(profile.equippedTheme)
+            themeManager.apply(profile: profile)
             startBadgeListeners()
+            // QA-16: decode the equipped cosmetics' art and effect sprites off the
+            // main thread before PLAY, so the round bootstrap only hits memory.
+            DispatchQueue.main.async { CosmeticEffectAssets.warm(CosmeticLoadoutStore.shared.resolved) }
             // Cloud refresh in background; also retry unsent duel scores and
             // count results of duels the opponent finished meanwhile.
-            Task {
+            cloudRefreshTask?.cancel()
+            cloudRefreshTask = Task {
                 await DuelSettlement.settle()
-                if let updated = await Backend.shared.loadProfile() {
-                    profile = updated
-                    themeManager.current = AppTheme.named(profile.equippedTheme)
+                let fetchGeneration = Backend.shared.currentUID
+                    .map { EconomyManager.shared.studioPurchaseGeneration(uid: $0) } ?? 0
+                let updated = await Backend.shared.loadProfile()
+                // Home may already be covered by a game: changing the shared
+                // theme then re-rendered the whole game screen mid-round.
+                guard !Task.isCancelled, let updated else { return }
+                // Server Studio ownership + loadout (revoked / stripped ids
+                // fall back to Classic). Local data only, no extra request.
+                EconomyManager.shared.applyServerCosmetics(updated, fetchGeneration: fetchGeneration)
+                profile = updated
+                themeManager.apply(profile: profile)
+                // Flag ON only (no network with the legacy economy): show the
+                // server-confirmed balance, never a local one.
+                let economy = EconomyManager.shared.service
+                if economy.isAuthoritative {
+                    await economy.flush(reason: .foreground)
+                    guard !Task.isCancelled else { return }
+                    profile = PlayerProfile.load() ?? profile
                 }
             }
         }
         .onDisappear {
+            cloudRefreshTask?.cancel()
+            cloudRefreshTask = nil
             stopBadgeListeners()
         }
     }
@@ -144,7 +186,7 @@ struct HomeView: View {
                 )
 
             if !profile.username.isEmpty {
-                let avatarEmoji = ShopItem.avatars.first(where: { $0.id == profile.equippedAvatar })?.icon ?? "😊"
+                let avatarEmoji = ShopItem.avatarEmoji(for: profile.equippedAvatar)
                 Text("\(avatarEmoji) \(profile.username) • Lv.\(profile.level)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white.opacity(0.4))
@@ -174,6 +216,12 @@ struct HomeView: View {
                 Text("\(profile.coins)")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                if economyStatus.pendingCoins > 0 {
+                    Text("+\(economyStatus.pendingCoins) pending")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.5))
+                        .accessibilityLabel("\(economyStatus.pendingCoins) coins pending server confirmation")
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(Color(red: 0.98, green: 0.73, blue: 0.26).opacity(0.1))
@@ -245,12 +293,26 @@ struct HomeView: View {
             guard !isWatchingAd else { return }
             isWatchingAd = true
             Task {
-                let watched = await AdManager.shared.showRewardedAd(placement: .doubleCoins)
+                let verification = await Backend.shared.authoritativeDayVerification(forceRefresh: true)
+                guard let day = verification.dayKey,
+                      RewardClaimLimiter.shared.canClaim(.homeCoins, day: day, userID: Backend.shared.currentUID) else {
+                    isWatchingAd = false
+                    homeRewardClaimedToday = true
+                    return
+                }
+                let economy = EconomyManager.shared.service
+                let claimIndex = RewardClaimLimiter.shared.nextClaimIndex(
+                    for: .homeCoins, day: day, userID: Backend.shared.currentUID)
+                let ssv = economy.rewardedVerification(for: .homeCoins, claimIndex: claimIndex,
+                                                                 referenceEventKey: nil)
+                let watched = await AdManager.shared.showRewardedAd(placement: .homeCoins, verification: ssv)
                 isWatchingAd = false
-                if watched {
-                    let reward = 25
-                    EconomyManager.shared.addCoins(reward, source: .dailyReward)
+                if watched, RewardClaimLimiter.shared.record(.homeCoins, day: day, userID: Backend.shared.currentUID) {
+                    // Flag OFF: local credit. Flag ON: the SSV callback credits
+                    // the ledger; the amount shows as pending until confirmed.
+                    economy.rewardedAdCompleted(.homeCoins, legacyCoins: EconomyConfig.current.homeRewardedCoins)
                     profile = PlayerProfile.load() ?? PlayerProfile()
+                    homeRewardClaimedToday = true
                     showAdReward = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
                         showAdReward = false
@@ -265,7 +327,7 @@ struct HomeView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 18))
                         .foregroundColor(.green)
-                    Text("+25 COINS!")
+                    Text("+\(EconomyConfig.current.homeRewardedCoins) COINS!")
                         .font(.system(size: 14, weight: .black))
                         .tracking(1)
                         .foregroundColor(.green)
@@ -273,7 +335,7 @@ struct HomeView: View {
                     Image(systemName: "play.rectangle.fill")
                         .font(.system(size: 18))
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
-                    Text("WATCH AD — FREE COINS")
+                    Text(homeRewardClaimedToday ? "DAILY AD REWARD CLAIMED" : "WATCH OPTIONAL AD — +\(EconomyConfig.current.homeRewardedCoins) COINS")
                         .font(.system(size: 14, weight: .black))
                         .tracking(1)
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
@@ -285,7 +347,7 @@ struct HomeView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(red: 0.98, green: 0.73, blue: 0.26).opacity(0.2)))
             .cornerRadius(16)
         }
-        .disabled(isWatchingAd || showAdReward)
+        .disabled(isWatchingAd || showAdReward || homeRewardClaimedToday)
     }
 
     private func quickActionBadgeButton(icon: String, label: String, color: Color, badge: Int, action: @escaping () -> Void) -> some View {
@@ -383,5 +445,55 @@ struct HomeView: View {
             pendingFriendRequests = counts.friendRequests
             pendingDuelInvitations = counts.duelInvitations
         }
+    }
+}
+
+// MARK: - Update notice (minSupportedBuild, UX only)
+
+/// "Update required" screen. Gameplay is never blocked: the player can close it
+/// and keep playing. The App Store link opens PerfectTap's page.
+struct AppUpdateNoticeView: View {
+    let requirement: AppUpdateRequirement
+    let onDismiss: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Image(systemName: "arrow.down.app.fill")
+                    .font(.system(size: 52))
+                    .foregroundColor(Color(red: 0.22, green: 0.82, blue: 0.98))
+                    .accessibilityHidden(true)
+                Text(requirement.title)
+                    .font(.title2.weight(.black))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(requirement.message)
+                    .font(.body)
+                    .foregroundColor(.white.opacity(0.75))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    openURL(AppUpdateRequirement.appStoreURL)
+                } label: {
+                    Text("Update on the App Store")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Color(red: 0.98, green: 0.73, blue: 0.26))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .accessibilityHint("Opens PerfectTap in the App Store")
+                Button("Keep playing", action: onDismiss)
+                    .font(.headline)
+                    .foregroundColor(.white.opacity(0.8))
+                    .frame(minHeight: 44)
+            }
+            .padding(24)
+        }
+        .background(Color(red: 0.039, green: 0.039, blue: 0.059).ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("appUpdateNotice")
     }
 }

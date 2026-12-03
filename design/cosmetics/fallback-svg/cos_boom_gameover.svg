@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- PerfectTap fallback art (original, hand-authored SVG). Boom Mode Game Over: a friendly cartoon
+       explosion burst (layered rounded spikes, hot core) with a few glossy bomb-shell fragments.
+       No smoke, sparks or text (drawn natively). Key light top-left. Dev/QA fallback only. -->
+  <defs>
+    <radialGradient id="outer" cx="0.42" cy="0.4" r="0.62">
+      <stop offset="0" stop-color="#FFD24A"/>
+      <stop offset="0.55" stop-color="#FF8C14"/>
+      <stop offset="1" stop-color="#E2430C"/>
+    </radialGradient>
+    <radialGradient id="mid" cx="0.42" cy="0.4" r="0.62">
+      <stop offset="0" stop-color="#FFF3A6"/>
+      <stop offset="0.6" stop-color="#FFCC40"/>
+      <stop offset="1" stop-color="#FFA51E"/>
+    </radialGradient>
+    <radialGradient id="core" cx="0.42" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#FFFBE0"/>
+      <stop offset="1" stop-color="#FFE878"/>
+    </radialGradient>
+    <radialGradient id="shell" cx="0.32" cy="0.28" r="0.85">
+      <stop offset="0" stop-color="#9C9CBC"/>
+      <stop offset="0.45" stop-color="#38384D"/>
+      <stop offset="1" stop-color="#15151F"/>
+    </radialGradient>
+    <radialGradient id="spec" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="512,87 584,221 696,162 715,283 876,261 784,409 917,463 810,548 909,663 754,679 771,805 656,786 614,925 512,812 417,896 370,783 219,843 273,677 131,657 214,548 90,461 237,408 190,290 307,281 314,136 440,221" fill="url(#outer)" stroke="#8A1E00" stroke-width="16"/>
+    <polygon points="562,194 608,309 716,284 709,390 838,421 732,515 820,607 700,636 709,746 605,724 555,847 478,730 374,803 362,680 252,674 289,574 174,507 301,447 244,334 367,340 389,232 482,282" fill="url(#mid)" stroke="#E06A00" stroke-width="10"/>
+    <polygon points="526,307 571,380 654,365 642,448 716,491 653,547 682,627 597,629 569,709 502,657 429,699 411,616 328,602 368,527 313,462 392,431 392,346 472,373" fill="url(#core)" stroke="#FFC233" stroke-width="8"/>
+    <!-- bomb-shell fragments -->
+    <g stroke="#0B0B12" stroke-width="10">
+      <path d="M 170 250 C 200 210 260 205 290 230 L 250 300 Z" fill="url(#shell)"/>
+      <path d="M 820 180 C 860 200 880 250 862 290 L 800 250 Z" fill="url(#shell)"/>
+      <path d="M 160 760 C 150 720 175 680 215 670 L 230 745 Z" fill="url(#shell)"/>
+      <path d="M 840 760 C 860 800 840 850 800 860 L 780 790 Z" fill="url(#shell)"/>
+    </g>
+    <g fill="#FFFFFF" opacity="0.8">
+      <ellipse cx="205" cy="238" rx="18" ry="7" transform="rotate(-30 205 238)"/>
+      <ellipse cx="842" cy="215" rx="7" ry="16" transform="rotate(-20 842 215)"/>
+      <ellipse cx="170" cy="725" rx="6" ry="15"/>
+      <ellipse cx="840" cy="790" rx="6" ry="14" transform="rotate(-20 840 790)"/>
+    </g>
+    <!-- gloss -->
+    <ellipse cx="420" cy="330" rx="120" ry="44" transform="rotate(-28 420 330)" fill="url(#spec)"/>
+    <circle cx="372" cy="318" r="12" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+</svg>

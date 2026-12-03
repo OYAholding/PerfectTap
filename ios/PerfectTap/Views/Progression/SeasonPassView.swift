@@ -8,7 +8,10 @@ struct SeasonPassView: View {
     @State private var showRewardUnavailableAlert = false
     @State private var rewardUnavailableMessage = ""
 
-    private static let adsRequired = 50
+    private static let adsRequired = EconomyConfig.current.seasonAdsRequired
+    /// Current season cycle, computed from the date. The profile's season
+    /// fields are rolled over to it on load (`applySeasonRollover`).
+    private let season = SeasonSchedule.current()
 
     private var currentTier: Int { profile.seasonTier }
     private var tierProgress: Double {
@@ -83,11 +86,11 @@ struct SeasonPassView: View {
         VStack(spacing: 8) {
             HStack {
                 Text("⚡")
-                Text("Season 1: Neon Nights")
+                Text(season.title)
                     .font(.system(size: 16, weight: .black))
                     .foregroundColor(.white)
             }
-            Text("Mar 1 – May 31, 2026")
+            Text(season.displayRange)
                 .font(.system(size: 11)).tracking(2)
                 .foregroundColor(.white.opacity(0.4))
             Text("Tier \(max(1, currentTier)) / 30")
@@ -182,8 +185,26 @@ struct SeasonPassView: View {
                 guard !isWatchingAd else { return }
                 isWatchingAd = true
                 Task {
-                    let success = await AdManager.shared.showRewardedAd(placement: .seasonPassUnlock)
-                    if success {
+                    let verification = await Backend.shared.authoritativeDayVerification(forceRefresh: true)
+                    guard let day = verification.dayKey else {
+                        rewardUnavailableMessage = "Connect to verify today's optional reward limit."
+                        showRewardUnavailableAlert = true
+                        isWatchingAd = false
+                        return
+                    }
+                    guard RewardClaimLimiter.shared.canClaim(.seasonProgress, day: day, userID: Backend.shared.currentUID) else {
+                        rewardUnavailableMessage = "Today's season ad progress has already been claimed."
+                        showRewardUnavailableAlert = true
+                        isWatchingAd = false
+                        return
+                    }
+                    let claimIndex = RewardClaimLimiter.shared.nextClaimIndex(
+                        for: .seasonProgress, day: day, userID: Backend.shared.currentUID)
+                    let ssv = EconomyManager.shared.service.rewardedVerification(
+                        for: .seasonProgress, claimIndex: claimIndex, referenceEventKey: nil)
+                    let success = await AdManager.shared.showRewardedAd(placement: .seasonPassUnlock,
+                                                                        verification: ssv)
+                    if success, RewardClaimLimiter.shared.record(.seasonProgress, day: day, userID: Backend.shared.currentUID) {
                         profile = EconomyManager.shared.updateProfile { profile in
                             profile.seasonAdProgress += 1
                             if profile.seasonAdProgress >= Self.adsRequired {
@@ -217,7 +238,21 @@ struct SeasonPassView: View {
 
     // MARK: - Claim Tier Rewards
 
+    /// N2: claims decide on a known coin path. Undetermined (offline, no
+    /// fresh policy) ⇒ nothing is claimed or marked; the player retries online.
     private func claimTierRewards(_ tier: SeasonTier) {
+        Task { @MainActor in
+            let path = await EconomyManager.shared.resolvedCoinPath()
+            guard path != .undetermined else {
+                rewardUnavailableMessage = "Rewards are temporarily unavailable. Please try again when you're online."
+                showRewardUnavailableAlert = true
+                return
+            }
+            claimTierRewards(tier, authoritative: path == .authoritative)
+        }
+    }
+
+    private func claimTierRewards(_ tier: SeasonTier, authoritative: Bool) {
         profile = EconomyManager.shared.updateProfile { profile in
             guard tier.id <= profile.seasonTier else { return }
 
@@ -226,11 +261,11 @@ struct SeasonPassView: View {
             if !alreadyClaimed {
                 // First-time claim: grant free reward
                 if let reward = tier.freeReward {
-                    _ = grantReward(reward, tierID: tier.id, profile: &profile)
+                    _ = grantReward(reward, tierID: tier.id, authoritative: authoritative, profile: &profile)
                 }
                 // Grant premium reward too if premium is already unlocked
                 if profile.seasonPremium, let reward = tier.premiumReward {
-                    let granted = grantReward(reward, tierID: tier.id, profile: &profile)
+                    let granted = grantReward(reward, tierID: tier.id, authoritative: authoritative, profile: &profile)
                     if granted {
                         // Mark premium reward as granted so it won't double-grant later
                         let marker = "sp_prem_\(tier.id)"
@@ -242,8 +277,14 @@ struct SeasonPassView: View {
                 // Already claimed free, but user unlocked premium later —
                 // grant the premium reward if not already granted
                 let marker = "sp_prem_\(tier.id)"
-                if !profile.ownedItems.contains(marker) {
-                    let granted = grantReward(reward, tierID: tier.id, profile: &profile)
+                if !profile.ownedItems.contains(marker), authoritative {
+                    // Replaying the tier after the unlock pays only the item (server).
+                    EconomyManager.shared.service.recordGrant(
+                        .seasonTier(seasonID: season.id, tier: tier.id), legacyCoins: 0,
+                        countsTowardTotalEarned: false, profile: &profile, decidedPath: .authoritative)
+                    profile.ownedItems.append(marker)
+                } else if !profile.ownedItems.contains(marker) {
+                    let granted = grantReward(reward, tierID: tier.id, authoritative: authoritative, profile: &profile)
                     if granted {
                         profile.ownedItems.append(marker)
                     }
@@ -252,11 +293,22 @@ struct SeasonPassView: View {
         }
     }
 
-    private func grantReward(_ reward: SeasonReward, tierID: Int, profile: inout PlayerProfile) -> Bool {
+    private func grantReward(_ reward: SeasonReward, tierID: Int, authoritative: Bool,
+                             profile: inout PlayerProfile) -> Bool {
+        // L4: the authoritative check applies to every item reward (the old
+        // `case .avatar, .theme, .badge where …` bound the `where` to `.badge` only).
+        if Self.itemRewardIsServerGranted(reward.type, authoritative: authoritative) {
+            // `season_tier` grants the premium item server side when the
+            // profile has season_premium; the outbox result adds it locally.
+            return true
+        }
         switch reward.type {
         case .coins(let amount):
-            profile.coins += amount
-            profile.stats.totalCoinsEarned += amount
+            // Same path as the item grants of this claim (decided before it).
+            EconomyManager.shared.service.recordGrant(
+                .seasonTier(seasonID: season.id, tier: tierID), legacyCoins: amount,
+                countsTowardTotalEarned: true, profile: &profile,
+                decidedPath: authoritative ? .authoritative : .legacy)
             return true
         case .avatar(let id):
             guard knownAvatarRewardIDs.contains(id) else {
@@ -286,6 +338,15 @@ struct SeasonPassView: View {
                 profile.ownedItems.append(id)
             }
             return true
+        }
+    }
+
+    /// Item rewards (avatar, theme, badge) are granted by the server on the
+    /// authoritative path; on the legacy path they are granted locally.
+    static func itemRewardIsServerGranted(_ type: SeasonReward.RewardType, authoritative: Bool) -> Bool {
+        switch type {
+        case .coins: return false
+        case .avatar, .theme, .badge: return authoritative
         }
     }
 

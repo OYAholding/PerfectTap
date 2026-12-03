@@ -1,0 +1,21 @@
+// PerfectTap monetization capability ceiling: APP STORE IAP against LOCAL STAGING.
+// QA ONLY (configuration Release-IAP-Staging). Same capabilities as Release-IAP, but
+// the app talks to a local Supabase (`supabase start` on the Mac) so all nine IAPs and
+// Cosmetic Studio coin purchases can be exercised with a real Sandbox Apple Account on
+// a physical iPhone WITHOUT activating the production economy.
+//   * Installed via Xcode only. fastlane `build`/`beta` refuse this configuration and
+//     scripts/qa/assert-built-flags.sh rejects its PT_MONETIZATION_PROFILE.
+//   * Run scripts/qa/write-staging-xcconfig.sh after `supabase start` to write the
+//     git-ignored Staging.local.xcconfig with this Mac's LAN URL and the LOCAL
+//     publishable key. Without it the app points at localhost (Simulator only).
+PT_MONETIZATION_PROFILE = AppStoreIAPStaging
+PT_IAP_CATALOG_ENABLED = YES
+PT_IAP_SERVER_VERIFICATION_ENABLED = YES
+PT_IAP_COIN_PACKS_ENABLED = YES
+PT_IAP_REMOVE_ADS_ENABLED = YES
+PT_IAP_PREMIUM_SKINS_ENABLED = YES
+PT_IAP_LOCAL_STOREKIT_TESTING = NO
+PT_AUTHORITATIVE_ECONOMY_ENABLED = YES
+PT_STAGING_SUPABASE_URL = http:/$()/localhost:54321
+PT_STAGING_SUPABASE_KEY =
+#include? "Staging.local.xcconfig"
