@@ -215,3 +215,16 @@ Deno.test("notification environment comes only from signed data and must agree",
   assertEquals(notificationEnvironment("Xcode", "Xcode"), null);
   assertEquals(notificationEnvironment(null, null), null);
 });
+
+Deno.test("maps an environment mismatch to 409, never a grant or a definitive rejection", async () => {
+  const { rpc } = fakeRpc({ data: "environment_mismatch", error: null });
+  const out = await recordVerifiedTransaction(
+    { ...base, productId: "com.perfecttap.coins.500" },
+    caller,
+    rpc,
+  );
+  assertEquals(out, {
+    status: 409,
+    body: { error: "environment_mismatch", retryable: false },
+  });
+});

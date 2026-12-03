@@ -50,7 +50,7 @@ supabase migration up --local 2>&1 | grep -E "Applying|Finished|rror" | tail -12
 echo "head after: $(q -c "select max(version) from supabase_migrations.schema_migrations")"
 AFTER=$(snap); echo "after:  $AFTER"
 [[ "$BEFORE" == "$AFTER" ]] && echo "PRESERVED: player data identical after the 10 migrations" || echo "DIFFERENT"
-echo "runtime: $(q -c "select mode || ' / sv ' || state_version || ' / cfg ' || coalesce(active_config_version,'-') from private.economy_runtime")"
+echo "runtime: $(q -c "select string_agg(environment || ': ' || mode || ' / sv ' || state_version || ' / cfg ' || coalesce(active_config_version,'-'), '; ' order by environment) from private.economy_runtime")"
 echo "economy rows: $(q -c "select count(*) || ' rows, statuses ' || string_agg(distinct legacy_status, ',') || ', confirmed=profile coins: ' || bool_and(e.confirmed_balance = (pd.data->>'coins')::bigint) from private.economy e join private.profile_data pd on pd.id = e.user_id")"
 echo "no_ads preserved: $(q -c "select bool_and(e.no_ads = coalesce((pd.data->>'no_ads')::boolean,false)) from private.economy e join private.profile_data pd on pd.id = e.user_id")"
 echo "active configs: $(q -c "select count(*) from private.economy_configs where active") ; enabled products: $(q -c "select count(*) from private.iap_products where enabled") ; sales: $(q -c "select string_agg(environment||'='||sales_enabled, ',') from private.iap_sales_control")"

@@ -75,22 +75,24 @@ select is((pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->>'coins')::bigi
 select is((pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->>'season_premium')::boolean, true, 'earned season premium is kept');
 
 -- ---------- purchases ----------
-select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-1', 't-1', 'com.perfecttap.coins.8000', 'Sandbox', now()),
-  'granted', 'coin pack granted');
-select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-1', 't-1', 'com.perfecttap.coins.8000', 'Sandbox', now()),
-  'already_granted', 'same transaction is granted once');
-select is((select pending_iap_coins from private.economy where user_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 8000::bigint,
-  'coins wait for the next save');
+select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-1', 't-1', 'com.perfecttap.coins.8000', 'Production', now()),
+  'fulfillment_held', 'legacy economy: a coin pack is held per transaction');
+select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-1', 't-1', 'com.perfecttap.coins.8000', 'Production', now()),
+  'fulfillment_held', 'a redelivery stays held (the client never finishes it)');
+select ok(coalesce((select pending_iap_coins from private.economy where user_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 0) = 0
+  and (select fulfillment_status from private.purchase_ledger where environment = 'Production' and transaction_id = 't-1')
+      = 'received_pending_fulfillment',
+  'no aggregate pending counter: the transaction itself waits');
 
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
-select public.save_profile('{"coins":19000}'::jsonb);   -- 11000 + 8000 IAP (hourly budget already spent)
+select public.save_profile('{"coins":19000}'::jsonb);   -- client claims 11000 + 8000 (hourly budget already spent)
 select pg_temp.as_admin();
-select is((pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->>'coins')::bigint, 19000::bigint,
-  'IAP coins are accepted on top of a spent hourly budget');
-select is((select pending_iap_coins from private.economy where user_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 0::bigint,
-  'pending IAP coins consumed by the save');
+select is((pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->>'coins')::bigint, 11000::bigint,
+  'unfulfilled IAP coins cannot be claimed by a client save');
+select is((select count(*)::int from private.purchase_ledger where transaction_id = 't-1'), 1,
+  'the held transaction is recorded exactly once');
 
-select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-2', 't-2', 'com.perfecttap.skin.glitchmode', 'Sandbox', now()),
+select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-2', 't-2', 'com.perfecttap.skin.glitchmode', 'Production', now()),
   'granted', 'premium skin granted');
 select ok(pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->'owned_items' ? 'theme_glitch', 'skin added to the stored profile');
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
@@ -98,7 +100,7 @@ select public.save_profile('{"coins":19000,"owned_items":["theme_fire"],"equippe
 select pg_temp.as_admin();
 select ok(pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->'owned_items' ? 'theme_glitch', 'a stale client save cannot lose a paid skin');
 
-select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-3', 't-3', 'com.perfecttap.removeads', 'Sandbox', now()),
+select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-3', 't-3', 'com.perfecttap.removeads', 'Production', now()),
   'granted', 'remove ads granted');
 select is((pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->>'no_ads')::boolean, true, 'no_ads set server-side');
 
@@ -113,18 +115,18 @@ select is((pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->>'coins')::bigi
   'refunded coins debited (19000 - 8000), never below zero');
 
 -- ---------- replay / ordering ----------
-select throws_ok($$ select public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000002', 't-3', 't-3', 'com.perfecttap.removeads', 'Sandbox', now()) $$,
+select throws_ok($$ select public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000002', 't-3', 't-3', 'com.perfecttap.removeads', 'Production', now()) $$,
   'P0001', 'owned_by_other_account', 'another player replaying a signed transaction is refused');
-select is(public.revoke_purchase('t-9', now(), 'com.perfecttap.skin.neonpulse', 't-9', 'Sandbox'), 'revoked',
+select is(public.revoke_purchase('t-9', now(), 'com.perfecttap.skin.neonpulse', 't-9', 'Production'), 'revoked',
   'refund before the purchase was recorded leaves a tombstone');
-select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000002', 't-9', 't-9', 'com.perfecttap.skin.neonpulse', 'Sandbox', now()),
+select is(public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000002', 't-9', 't-9', 'com.perfecttap.skin.neonpulse', 'Production', now()),
   'revoked', 'a refunded transaction delivered later is not granted');
 select ok(not exists (select 1 from private.economy where user_id = 'aaaaaaaa-0000-0000-0000-000000000002'
                       and 'theme_neonpulse' = any(premium_items)), 'tombstoned skin was not added');
 
 -- Two transactions for the same skin (e.g. Family Sharing + own purchase): refunding one keeps it.
-select public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-10', 't-10', 'com.perfecttap.skin.cosmicgold', 'Sandbox', now());
-select public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-11', 't-11', 'com.perfecttap.skin.cosmicgold', 'Sandbox', now());
+select public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-10', 't-10', 'com.perfecttap.skin.cosmicgold', 'Production', now());
+select public.record_verified_purchase('aaaaaaaa-0000-0000-0000-000000000001', 't-11', 't-11', 'com.perfecttap.skin.cosmicgold', 'Production', now());
 select public.revoke_purchase('t-10', now());
 select ok(pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->'owned_items' ? 'theme_cosmicgold',
   'skin kept while another valid transaction remains');
@@ -132,21 +134,21 @@ select ok(pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->'owned_items' ? 
 -- Notification UUID dedupe, refund reversal and signed-date ordering.
 select is(public.process_app_store_notification(
   'n-refund-1', 'REFUND', null, now(), 't-11', 't-11', 'com.perfecttap.skin.cosmicgold',
-  'Sandbox', 'aaaaaaaa-0000-0000-0000-000000000001', now()), 'revoked',
+  'Production', 'aaaaaaaa-0000-0000-0000-000000000001', now()), 'revoked',
   'notification refund revokes the last active skin transaction');
 select is(public.process_app_store_notification(
   'n-refund-1', 'REFUND', null, now(), 't-11', 't-11', 'com.perfecttap.skin.cosmicgold',
-  'Sandbox', 'aaaaaaaa-0000-0000-0000-000000000001', now()), 'duplicate',
+  'Production', 'aaaaaaaa-0000-0000-0000-000000000001', now()), 'duplicate',
   'notification UUID is idempotent');
 select is(public.process_app_store_notification(
   'n-reverse-1', 'REFUND_REVERSED', null, now() + interval '1 second', 't-11', 't-11',
-  'com.perfecttap.skin.cosmicgold', 'Sandbox', 'aaaaaaaa-0000-0000-0000-000000000001', null), 'reinstated',
+  'com.perfecttap.skin.cosmicgold', 'Production', 'aaaaaaaa-0000-0000-0000-000000000001', null), 'reinstated',
   'refund reversal reinstates the purchase');
 select ok(pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->'owned_items' ? 'theme_cosmicgold',
   'reinstated skin is restored');
 select is(public.process_app_store_notification(
   'n-refund-stale', 'REFUND', null, now() - interval '1 day', 't-11', 't-11',
-  'com.perfecttap.skin.cosmicgold', 'Sandbox', 'aaaaaaaa-0000-0000-0000-000000000001', now()), 'stale',
+  'com.perfecttap.skin.cosmicgold', 'Production', 'aaaaaaaa-0000-0000-0000-000000000001', now()), 'stale',
   'older notification cannot override a newer processed event');
 select ok(pg_temp.data('aaaaaaaa-0000-0000-0000-000000000001')->'owned_items' ? 'theme_cosmicgold',
   'stale refund did not remove the reinstated skin');

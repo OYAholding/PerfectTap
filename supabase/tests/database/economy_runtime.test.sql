@@ -10,7 +10,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(132);
+select plan(136);
 
 insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000001', 'rt1@test.local', 'authenticated', 'authenticated'),
@@ -26,6 +26,11 @@ insert into auth.users (id, email, aud, role) values
   ('b0b0b0b0-0000-0000-0000-000000000011', 'rt11@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000012', 'rt12@test.local', 'authenticated', 'authenticated'),
   ('b0b0b0b0-0000-0000-0000-000000000013', 'rt13@test.local', 'authenticated', 'authenticated');
+-- rt14 is a pre-provisioned Sandbox identity (allowlisted before the account exists).
+insert into private.sandbox_identity_allowlist (email, ticket, reason, created_by)
+values ('sbx14@test.local', 'T-SBX', 'test sandbox identity', 'pgtap');
+insert into auth.users (id, email, aud, role) values
+  ('b0b0b0b0-0000-0000-0000-000000000014', 'sbx14@test.local', 'authenticated', 'authenticated');
 
 create function pg_temp.as_user(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -40,10 +45,10 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
 create function pg_temp.sv() returns bigint language sql security definer as $$
-  select state_version from private.economy_runtime
+  select state_version from private.economy_runtime where environment = 'Production'
 $$;
 create function pg_temp.mode() returns text language sql security definer as $$
-  select mode from private.economy_runtime
+  select mode from private.economy_runtime where environment = 'Production'
 $$;
 create function pg_temp.coins(uid uuid) returns bigint language sql security definer as $$
   select (data->>'coins')::bigint from private.profile_data where id = uid
@@ -57,7 +62,7 @@ $$;
 create function pg_temp.batch_all() returns int language plpgsql as $$
 declare run uuid; n int; total int := 0;
 begin
-  select reconcile_run_id into run from private.economy_runtime;
+  select reconcile_run_id into run from private.economy_runtime where environment = 'Production';
   loop
     select count(*) into n from private.economy_reconcile_batch(run, 2);
     exit when n = 0;
@@ -71,10 +76,10 @@ $$;
 
 -- =========================== structure & privileges ===========================
 select pg_temp.as_admin();
-select is((select count(*)::int from private.economy_runtime), 1, 'exactly one runtime row');
+select is((select count(*)::int from private.economy_runtime), 2, 'one runtime row per environment (Production, Sandbox)');
 select is(pg_temp.mode(), 'legacy', 'seeded legacy (no active config)');
 select ok((select activated_at is null and active_config_version is null and not cosmetic_purchases_enabled
-           from private.economy_runtime), 'legacy shape: no activation, no config, cosmetics closed');
+           from private.economy_runtime where environment = 'Production'), 'legacy shape: no activation, no config, cosmetics closed');
 select throws_ok($$ insert into private.economy_runtime (id, mode) values (true, 'legacy') $$, null, null,
   'a second runtime row is impossible');
 select throws_like($$ update private.economy_runtime set mode = 'authoritative' $$,
@@ -83,19 +88,19 @@ select throws_like($$ delete from private.economy_runtime $$, '%cannot be delete
 select throws_like($$ update private.economy_configs set active = true, approved_by = 'x', approved_at = now()
                       where version = 'balanced-premium-rc1' $$,
   '%derived from private.economy_runtime%', 'economy_configs.active cannot be set outside the transition');
-select ok(not has_function_privilege('authenticated', 'private.economy_transition(text,bigint,text,text,jsonb,text,text)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'private.economy_transition(text,bigint,text,text,jsonb,text,text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'private.economy_transition(text,bigint,text,text,jsonb,text,text)', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'private.economy_transition(text,bigint,text,text,jsonb,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'private.economy_transition(text,bigint,text,text,jsonb,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.economy_transition(text,bigint,text,text,jsonb,text,text,text)', 'EXECUTE'),
   'transition is owner-only');
-select ok(not has_function_privilege('authenticated', 'private.set_economy_control(text,jsonb,bigint,text,text,text)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'private.set_economy_control(text,jsonb,bigint,text,text,text)', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'private.set_economy_control(text,jsonb,bigint,text,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'private.set_economy_control(text,jsonb,bigint,text,text,text,text)', 'EXECUTE'),
   'controls are owner-only');
 select ok(not has_function_privilege('service_role', 'private.economy_reconcile_batch(uuid,integer)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.economy_reconcile_batch(uuid,integer)', 'EXECUTE'),
   'reconcile batches are owner-only');
-select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'private.fulfill_held_purchases(integer,text,text)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'private.fulfill_held_purchases(integer,text,text)', 'EXECUTE'),
+select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'private.fulfill_held_purchases(integer,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.fulfill_held_purchases(integer,text,text,text)', 'EXECUTE'),
   'post-activation reconcile and held-purchase crediting are owner-only');
 select throws_like($$ truncate private.economy_runtime $$, '%cannot be truncated%', 'the runtime row cannot be truncated');
 select throws_like($$ truncate private.legacy_economy_snapshots $$, '%cannot be truncated%', 'snapshots cannot be truncated');
@@ -149,10 +154,12 @@ select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000002');
 select save_profile('{"coins":900500}'::jsonb);
 select pg_temp.as_admin();
 -- rt3: a paid Production pack still pending (not yet in the profile balance).
-select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000003', 'rp-3', 'com.perfecttap.coins.1200'), 'granted',
-  'legacy: coin pack recorded on the pending path');
-select is((select pending_iap_coins from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000003'),
-  1200::bigint, 'legacy: pending IAP coins wait');
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000003', 'rp-3', 'com.perfecttap.coins.1200'), 'fulfillment_held',
+  'legacy: a coin pack is held per transaction (never an aggregate counter)');
+select ok(coalesce((select pending_iap_coins from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000003'), 0) = 0
+  and (select fulfillment_status from private.purchase_ledger where environment = 'Production' and transaction_id = 'rp-3')
+      = 'received_pending_fulfillment',
+  'legacy: pending_iap_coins stays 0, the transaction itself waits');
 
 -- =========================== environment isolation ===========================
 select throws_ok($$ select pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000001', 'x-1', 'com.perfecttap.removeads', 'Xcode') $$,
@@ -162,30 +169,40 @@ select throws_ok($$ select pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000001', '
 insert into public.leaderboard_scores (mode, user_id, username, score) values
   ('classic', 'b0b0b0b0-0000-0000-0000-000000000004', 'rt_four', 4000),
   ('classic', 'b0b0b0b0-0000-0000-0000-000000000005', 'rt_five', 3000);
-select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000004', 'dup-1', 'com.perfecttap.removeads', 'Sandbox'), 'granted',
-  'Sandbox transaction recorded');
-select ok((select is_test_account from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000004'),
-  'first verified Sandbox transaction flags the account as a test account');
-select ok(not exists (select 1 from public.leaderboard_scores where user_id = 'b0b0b0b0-0000-0000-0000-000000000004'),
-  'flagging removes the test account from the leaderboard');
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000004', 'dup-1', 'com.perfecttap.removeads', 'Sandbox'),
+  'environment_mismatch', 'a Sandbox transaction on a Production account is an environment mismatch');
+select is(private.env_of('b0b0b0b0-0000-0000-0000-000000000004'), 'Production',
+  'a Sandbox transaction never converts a Production account');
+select ok(exists (select 1 from public.leaderboard_scores where user_id = 'b0b0b0b0-0000-0000-0000-000000000004'),
+  'a Sandbox transaction never deletes Production leaderboard rows');
+select ok((select fulfillment_status = 'environment_mismatch' and revoked_at is null from private.purchase_ledger
+           where environment = 'Sandbox' and transaction_id = 'dup-1')
+  and not coalesce((select no_ads from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000004'), false),
+  'the mismatch is kept in the ledger and grants nothing');
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000004', 'dup-1', 'com.perfecttap.removeads', 'Sandbox'),
+  'environment_mismatch', 'a redelivery of the mismatch stays a mismatch (never finished as granted)');
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000014', 'sbx-1', 'com.perfecttap.removeads', 'Sandbox'), 'granted',
+  'a pre-provisioned Sandbox identity is credited in the Sandbox environment');
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000014', 'sbx-2', 'com.perfecttap.removeads', 'Production'),
+  'environment_mismatch', 'a Production transaction on a Sandbox identity is a mismatch too');
 insert into public.leaderboard_scores (mode, user_id, username, score)
-values ('classic', 'b0b0b0b0-0000-0000-0000-000000000004', 'rt_four', 9999);
+values ('classic', 'b0b0b0b0-0000-0000-0000-000000000014', 'rt_sbx', 9999);
 select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000005');
-select is((select array_agg(username) from public.get_leaderboard('classic', 20)), array['rt_five'],
-  'a test account never appears on the leaderboard again');
+select is((select array_agg(username order by username) from public.get_leaderboard('classic', 20)), array['rt_five', 'rt_four'],
+  'a Sandbox identity never appears on the Production leaderboard');
 select pg_temp.as_admin();
 select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000001', 'dup-1', 'com.perfecttap.removeads', 'Production'), 'granted',
   'the same transaction id in Production is a different ledger row');
 select is((select count(*)::int from private.purchase_ledger where transaction_id = 'dup-1'), 2,
   'ledger uniqueness is (environment, transaction_id)');
-select ok(not (select is_test_account from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000001'),
-  'a Production transaction never flags an account');
+select is(private.env_of('b0b0b0b0-0000-0000-0000-000000000001'), 'Production',
+  'a Production transaction never changes the account environment');
 -- Duels never mix a test account with a real player.
 select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000005');
 create temp table duel_code on commit drop as select code from public.create_duel('duel');
-select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000004');
+select pg_temp.as_user('b0b0b0b0-0000-0000-0000-000000000014');
 select throws_ok(format($$ select * from public.join_duel(%L) $$, (select code from duel_code)), 'P0001', 'duel_unavailable',
-  'a test account cannot join a real player''s duel');
+  'a Sandbox identity cannot join a Production player''s duel');
 -- Sandbox notifications only touch Sandbox rows.
 select pg_temp.as_admin();
 select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000006', 'rp-6', 'com.perfecttap.skin.neonpulse'), 'granted',
@@ -253,11 +270,11 @@ select ok(not exists (select 1 from private.economy_configs where active), 'no a
 -- =========================== real activation ===========================
 select is(private.economy_transition('activating', pg_temp.sv(), 'pgtap activation for real', 'balanced-premium-rc1',
   '{"review_factor": 3}'::jsonb)->'params'->>'review_factor', '3', 'activation records its (owner-approved) thresholds');
--- A coin pack bought during the activation by a not yet reconciled player waits as pending.
-select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000005', 'ra-5', 'com.perfecttap.coins.500'), 'granted',
-  'activating: a paid transaction is still recorded');
-select is((select pending_iap_coins from private.economy where user_id = 'b0b0b0b0-0000-0000-0000-000000000005'),
-  500::bigint, 'activating: unreconciled account keeps it pending');
+-- A coin pack bought during the activation by a not yet reconciled player is held per transaction.
+select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000005', 'ra-5', 'com.perfecttap.coins.500'), 'fulfillment_held',
+  'activating: a paid transaction is recorded and held');
+select is((select fulfillment_status from private.purchase_ledger where environment = 'Production' and transaction_id = 'ra-5'),
+  'received_pending_fulfillment', 'activating: unreconciled account keeps the transaction itself pending');
 select throws_like($$ select private.economy_transition('authoritative', pg_temp.sv(), 'cutover too early') $$,
   '%unclassified%', 'cutover is refused while accounts are unclassified');
 select is(pg_temp.batch_all(), 8, 'batches reconcile every account (resumable, 2 per batch)');
@@ -265,17 +282,17 @@ select is((select count(*)::int from private.economy_resume_activation(100)), 0,
 select is((private.economy_activation_progress()->>'unclassified')::int, 0, 'progress: no unclassified account');
 select is(private.economy_transition('authoritative', pg_temp.sv(), 'pgtap cutover')->>'mode', 'authoritative',
   'cutover: activating -> authoritative');
-select ok((select activated_at is not null from private.economy_runtime)
+select ok((select activated_at is not null from private.economy_runtime where environment = 'Production')
   and (select active from private.economy_configs where version = 'balanced-premium-rc1'),
   'cutover sets activated_at and derives the active config');
 
 -- classification outcomes
 select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000002') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000002')
-  || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000002'), 'rejected:500:900500',
-  'rejected: opening = verified floor (paid Production coins), the gap stays in the profile, never deleted');
+  || ':' || pg_temp.coins('b0b0b0b0-0000-0000-0000-000000000002'), 'rejected:500:901000',
+  'rejected: opening = verified floor, the held pack is credited once per transaction, the gap stays in the profile');
 select is((select disputed_balance from private.legacy_economy_snapshots s
            join private.economy_reconcile_runs r on r.run_id = s.reconcile_run_id and r.status = 'completed'
-           where s.user_id = 'b0b0b0b0-0000-0000-0000-000000000002'), 900000::bigint, 'snapshot keeps the disputed gap');
+           where s.user_id = 'b0b0b0b0-0000-0000-0000-000000000002'), 900500::bigint, 'snapshot keeps the disputed gap (unverified client coins)');
 select is(pg_temp.status('b0b0b0b0-0000-0000-0000-000000000003') || ':' || pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000003'),
   'accepted:1400', 'accepted: legacy balance kept + pending pack credited');
 select is((select metadata->>'transaction_id' from private.economy_events
@@ -405,7 +422,7 @@ select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000003'), 1400::bigint, 'th
 select is((select f->>'fulfilled' || ':' || jsonb_array_length(f->'failed') || ':' || (f->>'remaining')
            from (select private.fulfill_held_purchases(100) as f) x), '2:1:1',
   'batched crediting: two credited, the failing row reported and skipped (no rollback)');
-select is((select fulfillment_hold from private.economy_runtime), false, 'the lift stays committed despite the failing row');
+select is((select fulfillment_hold from private.economy_runtime where environment = 'Production'), false, 'the lift stays committed despite the failing row');
 select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000003'), 2400::bigint, 'held purchases credited exactly once (+500 +500)');
 select is(pg_temp.rec('b0b0b0b0-0000-0000-0000-000000000003', 'rh-1', 'com.perfecttap.coins.500'), 'already_granted',
   'the client retry after the lift answers already_granted');
@@ -424,11 +441,11 @@ select is(pg_temp.bal('b0b0b0b0-0000-0000-0000-000000000003'), 2900::bigint, 'cr
 select throws_like($$ select private.economy_transition('legacy', pg_temp.sv(), 'go back to legacy') $$,
   '%illegal transition contained -> legacy%', 'contained -> legacy is impossible');
 select set_config('perfecttap.economy_runtime_writer', 'on', true);
-select throws_ok($$ update private.economy_runtime set mode = 'legacy', state_version = state_version + 1 $$,
+select throws_ok($$ update private.economy_runtime set mode = 'legacy', state_version = state_version + 1 where environment = 'Production' $$,
   '23514', null, 'even a raw write cannot return an activated economy to legacy (CHECK)');
 select throws_like($$ update private.economy_runtime set activated_at = now() - interval '1 day',
-                      state_version = state_version + 1 $$, '%immutable%', 'activated_at is immutable');
-select throws_like($$ update private.economy_runtime set note = 'x' $$, '%advance by exactly one%',
+                      state_version = state_version + 1 where environment = 'Production' $$, '%immutable%', 'activated_at is immutable');
+select throws_like($$ update private.economy_runtime set note = 'x' where environment = 'Production' $$, '%advance by exactly one%',
   'every raw write must advance state_version');
 select set_config('perfecttap.economy_runtime_writer', '', true);
 select throws_like($$ update private.economy_configs set approved_at = null, approved_by = null

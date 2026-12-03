@@ -7,7 +7,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(122);
+select plan(124);
 
 insert into auth.users (id, email, aud, role) values
   ('cccccccc-0000-0000-0000-000000000001', 'src1@test.local', 'authenticated', 'authenticated'),
@@ -29,7 +29,7 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
 create function pg_temp.sv() returns bigint language sql security definer as $$
-  select state_version from private.economy_runtime
+  select state_version from private.economy_runtime where environment = 'Production'
 $$;
 -- Owner activation through the audited runtime path (legacy → activating →
 -- reconcile batches → authoritative). Test database only.
@@ -39,7 +39,7 @@ begin
   update private.economy_configs set approved_by = coalesce(approved_by, 'pgtap'), approved_at = coalesce(approved_at, now())
   where version = v;
   perform private.economy_transition('activating', pg_temp.sv(), 'pgtap activation', v);
-  select reconcile_run_id into run from private.economy_runtime;
+  select reconcile_run_id into run from private.economy_runtime where environment = 'Production';
   loop
     select count(*) into n from private.economy_reconcile_batch(run, 1000);
     exit when n = 0;
@@ -106,9 +106,9 @@ select throws_ok($$ select pg_temp.ev('wheel', '{}'::jsonb) $$, 'P0001', 'econom
 select pg_temp.as_admin();
 update private.iap_products set enabled = true;
 select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000004', 'ts-pending', 'ts-pending',
-  'com.perfecttap.coins.500', 'Sandbox', now()), 'granted', 'inactive: coin pack uses the pending path');
-select is((select pending_iap_coins from private.economy where user_id = 'cccccccc-0000-0000-0000-000000000004'),
-  500::bigint, 'inactive: coins wait in pending_iap_coins');
+  'com.perfecttap.coins.500', 'Production', now()), 'fulfillment_held', 'inactive: a coin pack is held per transaction');
+select is((select fulfillment_status from private.purchase_ledger where environment = 'Production' and transaction_id = 'ts-pending'),
+  'received_pending_fulfillment', 'inactive: the transaction waits (no aggregate pending counter)');
 select throws_ok($$ select public.record_verified_rewarded_claim('cccccccc-0000-0000-0000-000000000004',
   gen_random_uuid(), 'home_rewarded', 'ad-inactive') $$, 'P0001', 'economy_disabled',
   'inactive: rewarded claims fail economy_disabled');
@@ -125,10 +125,10 @@ select ok(not has_function_privilege('authenticated', 'public.record_verified_re
   'anon/authenticated cannot record rewarded claims');
 select ok(has_function_privilege('service_role', 'public.record_verified_rewarded_claim(uuid,uuid,text,text,uuid,smallint)', 'EXECUTE'),
   'service role records rewarded claims');
-select ok(not has_function_privilege('authenticated', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text,text)', 'EXECUTE'),
   'anon/authenticated cannot run reconciliation');
-select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text)', 'EXECUTE'),
+select ok(not has_function_privilege('service_role', 'private.reconcile_legacy_economy(boolean,bigint,bigint,bigint,numeric,text,text,text,text)', 'EXECUTE'),
   'reconciliation is owner-only (not even the service role)');
 select ok(not has_function_privilege('authenticated', 'private.apply_economy_delta(uuid,uuid,text,bigint,text,jsonb)', 'EXECUTE')
   and not has_function_privilege('service_role', 'private.apply_economy_delta(uuid,uuid,text,bigint,text,jsonb)', 'EXECUTE'),
@@ -331,27 +331,32 @@ select is((pg_temp.data('cccccccc-0000-0000-0000-000000000003')->>'coins')::bigi
 select throws_ok($$ select pg_temp.ev('wheel', '{}') $$, 'P0001', 'legacy_review_required',
   'unreconciled account cannot earn yet');
 
--- pending IAP coins from the inactive era move into the ledger on next save
+-- the held inactive-era pack is credited once when StoreKit redelivers it (the client never finished it)
+select pg_temp.as_admin();
+select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000004', 'ts-pending', 'ts-pending',
+  'com.perfecttap.coins.500', 'Production', now()), 'already_granted', 'the held pack was credited once at reconcile; redelivery is idempotent');
+select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000004', 'ts-pending', 'ts-pending',
+  'com.perfecttap.coins.500', 'Production', now()), 'already_granted', 'a second redelivery is idempotent');
 select pg_temp.as_user('cccccccc-0000-0000-0000-000000000004');
 select save_profile('{"coins":0}'::jsonb);
 select is((pg_temp.data('cccccccc-0000-0000-0000-000000000004')->>'coins')::bigint, 1000::bigint,
   'inactive-era paid coins are credited, not lost, when coins become pinned');
 select pg_temp.as_admin();
 select is((select pending_iap_coins from private.economy where user_id = 'cccccccc-0000-0000-0000-000000000004'), 0::bigint,
-  'pending IAP coins drained exactly once');
+  'no aggregate pending coins');
 
 -- =========================== STOREKIT (active) ===========================
 select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000002', 'ta-1', 'ta-1',
-  'com.perfecttap.coins.500', 'Sandbox', now()), 'granted', 'active: coin pack granted');
+  'com.perfecttap.coins.500', 'Production', now()), 'granted', 'active: coin pack granted');
 select is(pg_temp.bal('cccccccc-0000-0000-0000-000000000002'), 518::bigint, 'active: pack credited to the ledger at once (18 + 500)');
 select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000002', 'ta-1', 'ta-1',
-  'com.perfecttap.coins.500', 'Sandbox', now()), 'already_granted', 'replayed transaction is not credited twice');
+  'com.perfecttap.coins.500', 'Production', now()), 'already_granted', 'replayed transaction is not credited twice');
 select throws_ok($$ select public.record_verified_purchase('cccccccc-0000-0000-0000-000000000001', 'ta-1', 'ta-1',
-  'com.perfecttap.coins.500', 'Sandbox', now()) $$, 'P0001', 'owned_by_other_account', 'a transaction never credits a second user');
+  'com.perfecttap.coins.500', 'Production', now()) $$, 'P0001', 'owned_by_other_account', 'a transaction never credits a second user');
 select is((select count(*)::int from private.economy_events
-  where event_key = private.iap_event_key('iap_coins', 'Sandbox', 'ta-1')), 1, 'exactly one ledger credit for the transaction');
+  where event_key = private.iap_event_key('iap_coins', 'Production', 'ta-1')), 1, 'exactly one ledger credit for the transaction');
 select is(public.record_verified_purchase('cccccccc-0000-0000-0000-000000000003', 'ta-3', 'ta-3',
-  'com.perfecttap.coins.500', 'Sandbox', now()), 'granted', 'pending-legacy account can buy coins');
+  'com.perfecttap.coins.500', 'Production', now()), 'granted', 'pending-legacy account can buy coins');
 select is((pg_temp.data('cccccccc-0000-0000-0000-000000000003')->>'coins')::bigint, 3500::bigint,
   'paid coins are added on top of the frozen legacy balance');
 
@@ -410,7 +415,7 @@ select throws_ok($$ insert into private.economy_grants (user_id, source, grant_k
           'eeeeeeee-0000-0000-0000-000000000001') $$,
   '23505', null, 'event_key uniqueness is enforced by a unique index');
 select throws_ok($$ insert into private.economy_events (user_id, kind, event_key, source, amount)
-  values ('cccccccc-0000-0000-0000-000000000001', 'ledger_delta', private.iap_event_key('iap_coins', 'Sandbox', 'ta-1'), 'iap_coins', 500) $$,
+  values ('cccccccc-0000-0000-0000-000000000001', 'ledger_delta', private.iap_event_key('iap_coins', 'Production', 'ta-1'), 'iap_coins', 500) $$,
   '23505', null, 'a transaction credit key is globally unique across users');
 
 -- =========================== RECONCILIATION ===========================

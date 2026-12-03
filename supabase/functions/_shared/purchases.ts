@@ -27,6 +27,7 @@ export type RecordRpc = (args: {
 export type Outcome =
   | { status: 200; body: { status: string } }
   | { status: 503; body: { status: "fulfillment_held"; retryable: true } }
+  | { status: 409; body: { error: "environment_mismatch"; retryable: false } }
   | { status: 400 | 403 | 409 | 500; body: { error: string } };
 
 export const BUNDLE_ID = "com.perfecttap.app";
@@ -120,6 +121,16 @@ export async function recordVerifiedTransaction(
     return {
       status: 503,
       body: { status: "fulfillment_held", retryable: true },
+    };
+  }
+  if (data === "environment_mismatch") {
+    // The signed environment differs from the account's server-assigned one
+    // (owner decision 2026-12-03): recorded for support, never credited in
+    // either environment. Not a definitive rejection: the app must NOT finish
+    // the transaction (the payment obligation stays open for review).
+    return {
+      status: 409,
+      body: { error: "environment_mismatch", retryable: false },
     };
   }
   return { status: 200, body: { status: data ?? "unknown" } };
