@@ -471,7 +471,7 @@ returns int language sql stable security definer set search_path = '' as $$
   select max(case when d.host_id = p_user then d.host_score else d.guest_score end)
   from public.duels d
   where d.status = 'completed' and (d.host_id = p_user or d.guest_id = p_user)
-    and (case when d.host_id = p_user then d.host_verified else d.guest_verified end)
+    and coalesce(d.host_verified, false) and coalesce(d.guest_verified, false)   -- verified completed match (R3)
 $$;
 revoke all on function private.multiplayer_best(uuid) from public, anon, authenticated, service_role;
 
