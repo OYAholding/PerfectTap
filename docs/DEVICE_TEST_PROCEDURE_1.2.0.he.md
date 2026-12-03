@@ -11,7 +11,8 @@
 | אודיו | AirPods או אוזניות Bluetooth, ואוזניות חוטיות אם יש. |
 | בילד A: פרופיילינג | Xcode → Product → **Profile** בתצורת **Release** על המכשיר (חתימת פיתוח). הדגלים כמו ב-App Store: מכירות כבויות. |
 | בילד B: Sandbox | **Release-IAP** מ-TestFlight פנימי (runbook שלב 10). דורש אישור העלאה. |
-| בילד C: קוסמטיקה (אופציונלי, QA-02 של PR #15) | Debug מהענף `feature/modular-cosmetic-studio`, שבו `PT_COSMETIC_STUDIO_ENABLED=YES`. נמדד רק כדי להשוות, ולא נחשב ראיית שחרור. |
+| בילד C: קוסמטיקה (QA-02) | **עודכן 3.12.2026:** Cosmetic Studio נמצא ב-1.2.0 והדגל `YES` בכל ה-Release. ממדדים את Classic, Quack Attack, Purrfect Tap ו-Boom Mode **בבילד A עצמו**, 3 ריצות לכל מראה. זו ראיית שחרור. |
+| בילד D: Sandbox מול staging מקומי (חדש) | תצורת **`Release-IAP-Staging`** שמותקנת דרך Xcode (Product → Run, עם חתימת פיתוח), מול Supabase מקומי ב-Mac. מאפשר לבדוק את כל 9 ה-IAP ואת רכישות ה-Studio **בלי** להפעיל את הכלכלה ב-Production. ההכנה בסעיף 2א. אי אפשר להעלות את הבילד הזה ל-Apple. |
 
 לפני כל מדידה: סוללה מעל 50%, בלי Low Power Mode, המכשיר לא חם, וכל האפליקציות האחרות סגורות. מריצים כל תרחיש 3 פעמים.
 
@@ -57,6 +58,29 @@
 - לוג `verify-purchase` / `app-store-notifications`
 
 בנוסף, אחרי refund של coin pack: היתרה יורדת עד אפס ולא נוצר חוב (`coin_debt` כבוי).
+
+## 2א. Sandbox מול staging מקומי (בילד D): לפני פריסה ל-Production
+
+תנאי פתיחה: ההסכמים פעילים, ו-9 המוצרים נוצרו ב-ASC. בלי זה StoreKit לא מחזיר מוצרים גם ב-Sandbox.
+
+הכנה. ה-Mac וה-iPhone צריכים להיות באותה רשת Wi-Fi:
+1. `supabase start`, ואחריו `supabase db reset --local`. כל 10 המיגרציות נטענות.
+2. `scripts/qa/write-staging-xcconfig.sh` כותב את כתובת ה-LAN של ה-Mac ואת המפתח המקומי. הקובץ לא נכנס ל-git.
+3. מצב כלכלה לבדיקה, ב-DB **המקומי בלבד**: מאשרים config מקומי, מבצעים `economy_transition` ל-`activating` ואחר כך ל-`authoritative`, ומפעילים `set_economy_control('cosmetic_purchases_enabled', true)`, `iap_products.enabled` ו-`iap_sales_control` עבור Sandbox. הפקודות המדויקות נמצאות בסעיף G-ECON של `docs/STAGING_AND_DEPLOY_PLAN_1.2.0.md`, ומריצים אותן מול ה-DB המקומי.
+4. ב-Xcode בוחרים scheme `PerfectTap` עם תצורת **Release-IAP-Staging** ומריצים על המכשיר. ב-iPhone: Settings → App Store → Sandbox Account.
+
+תרחישים, 3 פעמים כל אחד כשרלוונטי:
+- קניית כל אחת מ-4 חבילות המטבעות עם Sign in with Apple. היתרה מגיעה **מהשרת**, ויש שורת ledger אחת לכל עסקה.
+- קניית פריט Studio בודד, ואחר כך חבילה של אוסף שחלק מפריטיו כבר בבעלות. המחיר המחושב (proration) נכון ואין חיוב כפול.
+- Preview Studio לא משנה מטבעות, בעלות או סטטיסטיקה.
+- Remove Ads ו-4 הסקינים כאורח, ואחר כך Restore.
+- החלפת חשבון באמצע הזמנה: לא נגבה כלום מהחשבון השני.
+- מצב טיסה לפני קנייה: מוצגת ההודעה "רכישות לא זמינות זמנית", המשחק ממשיך, ושום דבר לא נקנה.
+- Containment: `pt-support.sh contain purchases` (מקומי) סוגר רכישות חדשות. רכישה שכבר שולמה מתממשת, ו-refund עדיין מעובד.
+- C2: `pt-support.sh hold on`: חבילת מטבעות נשארת לא מסוימת ולא מזוכה. אחרי `hold off` היא מזוכה פעם אחת בלבד.
+- loadout: מלבישים במכשיר אחד, מתחברים לאותו חשבון בסימולטור, וה-loadout מסונכרן.
+
+**מגבלה:** ASSN (התראות שרת של Apple) לא מגיע למכונה מקומית. refund ו-revocation דרך התראה נבדקים בסעיף 2, מול Production ב-Sandbox.
 
 ## 3. אודיו
 

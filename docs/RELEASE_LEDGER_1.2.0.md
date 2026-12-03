@@ -17,7 +17,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | Marketing version / build | 1.2.0 / 6 in `project.yml`; highest uploaded build is 4 (ASC, 2026-11-29), so 6 is valid |
 | Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
 | ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
-| Stage | Engineering gates passed; integrated into `release/1.2.0` at `aa7f2e0`; CI on PR #14 running; owner decisions pending |
+| Stage | Engineering complete; CI green on PR #14 (`ddf6a00`). **Waiting on owner:** G1 merge to main, agreements/banking/tax, prices, final art/audio, deploy approval, G-ECON |
 | Next authorized action | CI green on PR #14, then **owner G1** (merge PR #14 into main). In parallel, the owner does agreements/banking/tax and the approvals in `docs/OWNER_APPROVAL_PACKET_1.2.0.he.md` |
 
 ## Architecture decisions (plan V3)
@@ -127,3 +127,6 @@ Not run in this pass: `IAPReviewScreenshotTests` (screenshots to be re-captured 
 | 2026-11-29 | `9d13c27` | **Simulator perf gate 4 × 3** (`scripts/perf-run.sh` + `perf-gate.py`, baseline `after-1.2.0-default-run2.json`; iPhone 16e sim 911E86AC) | **12/12 PASS** — hitch 0.17–0.28 % (≤0.6), p99 16.67 ms (≤25), round-end→Game Over avg 44–98 ms (≤150), max 95–212 ms (≤250), memory 99–103 MB (≤150). Conditions in `docs/perf/unified-9d13c27-conditions.txt`: **battery power** (Low Power Mode off), load avg 4–16 (another project's Docker job running). Watch item: Quack Attack runs 1–2 and Purrfect run 2 had round-end→Game Over >50 % over baseline, still within limits; confirm on the physical device (QA-02). Simulator figures only; they do not measure touch-to-display or touch-to-audio latency. |
 | 2026-11-29 | `aa7f2e0` | `release/1.2.0` fast-forwarded to the verified integration HEAD; PR #14 description updated to the unified scope; PR #15 auto-merged; PR #14 CI triggered | Done |
 | 2026-11-29 | — | Cleanup: worktrees wt-b/c/d/e and perfect-tap-cosmetics removed with `git worktree remove` (no force) after checking they were clean and merged; ignored ASC review-contact files moved into the Lead worktree (still git-ignored); agent branches kept on origin as backups; scratch DerivedData removed | ~20 GB recovered (53 GB free) |
+| 2026-11-29 | `ddf6a00` | GitHub CI on PR #14 (push + pull_request runs) | **7/7 jobs green**: release-guards, secret-scan, edge-functions, backend, ios-unit-tests, ios-storekit-tests, ios-release-build |
+| 2026-12-03 | — | Read-only ASC check (`asc_check`, `iap_reconcile` dry run) | Unchanged: live 1.1.0 (4) Ready for Sale; no 1.2.0 version; 9/9 IAPs MISSING. Agreements are not readable via the API |
+| 2026-12-03 | — | `docs/POST_LAUNCH_MONITORING_1.2.0.md` (thresholds, cadence, emergency controls; no automated monitor exists); device procedure §2א (Sandbox against local staging, build D) | Added |
