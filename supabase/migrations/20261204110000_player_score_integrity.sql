@@ -103,7 +103,7 @@ with moved as (
   delete from public.leaderboard_scores l where l.session_id is null
   returning l.mode, l.user_id, l.username, l.score, l.max_combo)
 insert into private.legacy_leaderboard_archive (mode, user_id, username, score, max_combo, reason)
-select mode, user_id, username, score, max_combo, 'claimed Firebase score (no verified session)'
+select mode, user_id, username, score, max_combo, 'no verified game session (legacy claim or unverified write)'
 from moved
 on conflict (mode, user_id) do update set score = greatest(private.legacy_leaderboard_archive.score, excluded.score);
 

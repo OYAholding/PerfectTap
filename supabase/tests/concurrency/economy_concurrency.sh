@@ -23,7 +23,7 @@ asu() { printf "select set_config('request.jwt.claims', '{\"sub\":\"%s\",\"role\
 fail=0; check() { if [[ "$2" == "$3" ]]; then echo "ok - $1 ($2)"; else echo "not ok - $1 (got '$2', want '$3')"; fail=1; fi; }
 T=$(mktemp -d)
 
-[[ "$(q -c "select mode from private.economy_runtime")" == "legacy" ]] || { echo "needs a freshly reset (legacy) database"; exit 2; }
+[[ "$(q -c "select mode from private.economy_runtime where environment = 'Production'")" == "legacy" ]] || { echo "needs a freshly reset (legacy) database"; exit 2; }
 q >/dev/null <<SQL
 insert into auth.users (id, email, aud, role) values ('$U', 'conc@test.local', 'authenticated', 'authenticated');
 update private.economy_configs set approved_by = 'qa', approved_at = now() where version = 'cosmetic-studio-rc1';
@@ -34,7 +34,7 @@ SQL
 { asu; echo "begin; select save_profile('{\"coins\":10}'::jsonb); select pg_sleep(2); commit;"; } | q > "$T/t2a" 2>&1 &
 A=$!; sleep 0.5
 start=$(date +%s)
-q -c "select private.economy_transition('activating', (select state_version from private.economy_runtime), 'concurrency drill activation', 'cosmetic-studio-rc1')->>'mode'" > "$T/t2b" 2>&1
+q -c "select private.economy_transition('activating', (select state_version from private.economy_runtime where environment = 'Production'), 'concurrency drill activation', 'cosmetic-studio-rc1')->>'mode'" > "$T/t2b" 2>&1
 waited=$(( $(date +%s) - start ))
 wait $A
 check "T2 in-flight save committed" "$(grep -c ERROR "$T/t2a")" "0"
@@ -43,10 +43,10 @@ check "T2 transition applied" "$(grep -E '^activating$' "$T/t2b")" "activating"
 check "T2 next save refused" "$({ asu; echo "select save_profile('{\"coins\":20}'::jsonb);"; } | q 2>&1 | grep -oE 'economy_transition' | head -1)" "economy_transition"
 check "T2 the in-flight save landed before the freeze (coins 10)" "$(q -c "select data->>'coins' from private.profile_data where id = '$U'")" "10"
 
-q >/dev/null -c "select count(*) from private.economy_reconcile_batch((select reconcile_run_id from private.economy_runtime), 10000)"
+q >/dev/null -c "select count(*) from private.economy_reconcile_batch((select reconcile_run_id from private.economy_runtime where environment = 'Production'), 10000)"
 
 # T1 ---------------------------------------------------------------------------
-SV=$(q -c "select state_version from private.economy_runtime")
+SV=$(q -c "select state_version from private.economy_runtime where environment = 'Production'")
 q -c "begin; select private.economy_transition('authoritative', $SV, 'concurrency drill cutover A')->>'mode'; select pg_sleep(2); commit;" > "$T/t1a" 2>&1 &
 A=$!; sleep 0.5
 q -c "select private.economy_transition('authoritative', $SV, 'concurrency drill cutover B')->>'mode'" > "$T/t1b" 2>&1
@@ -57,7 +57,7 @@ check "T1 concurrent transition with the same state_version fails" "$(grep -oE '
 q >/dev/null <<SQL
 update private.economy_shop_items set enabled = true where config_version = 'cosmetic-studio-rc1';
 update private.economy_bundles set enabled = true where config_version = 'cosmetic-studio-rc1';
-select private.set_economy_control('cosmetic_purchases_enabled', 'true', (select state_version from private.economy_runtime), 'concurrency drill open cosmetics');
+select private.set_economy_control('cosmetic_purchases_enabled', 'true', (select state_version from private.economy_runtime where environment = 'Production'), 'concurrency drill open cosmetics');
 select private.support_adjust_balance('$U', 20000, 'qa', 'CONC-1', 'concurrency drill funding');
 SQL
 BAL0=$(q -c "select confirmed_balance from private.economy where user_id = '$U'")
