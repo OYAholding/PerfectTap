@@ -519,6 +519,19 @@ final class PurchaseManager: ObservableObject {
                                   isRevoked: transaction.revocationDate != nil,
                                   appAccountToken: transaction.appAccountToken,
                                   signedDate: transaction.signedDate)
+        // A StoreKit environment that differs from this account's server-assigned
+        // one is never granted, reapplied or finished here (owner decision
+        // 2026-12-03). Unknown account environment: the server decides.
+        if let storeEnvironment = Self.serverEnvironment(of: transaction),
+           let accountEnvironment = ProfileEnvironmentGuard.environment(of: uid),
+           storeEnvironment != accountEnvironment, !event.isRevoked {
+            PurchaseEnvironmentNotice.shared.markMismatch(transactionID: event.transactionID, uid: uid)
+        }
+        if PurchaseEnvironmentNotice.shared.isMismatched(transactionID: event.transactionID, uid: uid), !event.isRevoked {
+            _ = commit(ledger.forgetProvisional(event.transactionID))
+            scheduleRetry()
+            return .deferred
+        }
         let outcome = await deliver(event, jws: jws, reapplyOwned: origin != .purchaseFlow,
                                     bypassBackoff: origin != .transactionListener)
         switch outcome {
@@ -573,6 +586,12 @@ final class PurchaseManager: ObservableObject {
                 case .unavailable:
                     return .provisional(commit(reapplyOwned ? ownedEffects(for: event) : []))
                 case .invalidEnvironment:
+                    // Mismatch / invalid environment: withdraw a provisional
+                    // unlock, keep the transaction unfinished (no tombstone).
+                    if let uid = accountAtStart {
+                        PurchaseEnvironmentNotice.shared.markMismatch(transactionID: event.transactionID, uid: uid)
+                    }
+                    _ = commit(ledger.forgetProvisional(event.transactionID))
                     return .deferred
                 }
             }
@@ -596,8 +615,24 @@ final class PurchaseManager: ObservableObject {
             return .provisional(commit(ledger.process(event, serverAcknowledged: false)))
         case .invalidEnvironment:
             // Not an outage: nothing is granted, not even provisionally.
+            if let uid = accountAtStart {
+                PurchaseEnvironmentNotice.shared.markMismatch(transactionID: event.transactionID, uid: uid)
+            }
             return .deferred
         }
+    }
+
+    /// "Production" / "Sandbox" for App Store and TestFlight / Sandbox
+    /// transactions; nil for Xcode StoreKit testing (never reaches the server).
+    nonisolated static func serverEnvironment(of transaction: Transaction) -> String? {
+        if #available(iOS 16.0, *) {
+            switch transaction.environment {
+            case .production: return "Production"
+            case .sandbox: return "Sandbox"
+            default: return nil
+            }
+        }
+        return nil
     }
 
     private func commit(_ effects: [EntitlementEffect]) -> [EntitlementEffect] {

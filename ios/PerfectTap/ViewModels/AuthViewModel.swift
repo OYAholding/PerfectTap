@@ -65,6 +65,50 @@ final class AuthViewModel: ObservableObject {
     /// Adopts a profile produced by a sign-in / identity merge: local save,
     /// cloud save, then StoreKit reconciliation so the merge never wipes an
     /// entitlement the Apple ID owns, then the economy account switch.
+    /// Seam for tests: the server-assigned environment of the signed-in account.
+    var accountEnvironmentResolver: () async -> String? = { await Backend.shared.loadAccountEnvironment() }
+
+    /// Records the new account's environment and says whether this device's
+    /// local data (owned by `previousUID`) may move to it. Unknown ⇒ no.
+    func environmentAllowsCarry(previousUID: String?, newUID: String, fallback: String? = nil) async -> Bool {
+        var env: String? = nil
+        for attempt in 0..<3 {
+            env = await accountEnvironmentResolver()
+            if env != nil || attempt == 2 { break }
+            try? await Task.sleep(nanoseconds: UInt64(attempt + 1) * 700_000_000)
+        }
+        env = env ?? ProfileEnvironmentGuard.environment(of: newUID) ?? fallback
+        if let env { ProfileEnvironmentGuard.record(uid: newUID, environment: env) }
+        return ProfileEnvironmentGuard.mayCarry(from: previousUID, toEnvironment: env)
+    }
+
+    /// A fresh profile for an account whose environment differs from the
+    /// device's previous data (that data is archived, never merged).
+    private func isolatedProfile(for uid: String, archiving local: PlayerProfile, cloud: PlayerProfile?) -> PlayerProfile {
+        ProfileEnvironmentGuard.archive(local)
+        // This account's own data kept on the device earlier (an archive of
+        // the same uid) comes back; the server copy still wins where it has one.
+        if var cloud { cloud.uid = uid; ProfileEnvironmentGuard.removeArchive(uid: uid); return cloud }
+        if var own = ProfileEnvironmentGuard.archived(uid: uid) { own.uid = uid; return own }
+        var fresh = PlayerProfile()
+        fresh.uid = uid
+        fresh.friendCode = generateFriendCode()
+        return fresh
+    }
+
+    /// Isolated account whose server copy could not be read: local only, with
+    /// a retry message; the next launch / save resolves it from the server.
+    private func adoptLocallyOnly(_ profile: PlayerProfile, uid: String) async {
+        // Nothing is saved for this account yet (a placeholder would be pushed
+        // by the next save): the previous data is archived, the slot is
+        // cleared, and the next launch restores this account from the server.
+        _ = profile
+        PlayerProfile.clearSaved()
+        currentUID = uid
+        errorMessage = "Signed in, but your account's progress couldn't be loaded right now. It will appear when the connection is back."
+        EconomyManager.shared.accountDidChange()
+    }
+
     func adoptMergedProfile(_ profile: PlayerProfile, uid: String) async {
         profile.save()
         currentUID = uid
@@ -82,6 +126,23 @@ final class AuthViewModel: ObservableObject {
         Task {
             // Sign in anonymously (or reuse existing session)
             let firebaseUID = await Backend.shared.signInAnonymously()
+
+            // Data installed by 1.1.x (Production only) is recorded once.
+            ProfileEnvironmentGuard.seedLegacyProfileIfNeeded(uid: PlayerProfile.load()?.uid)
+            // A local profile of another environment never moves to this
+            // account (e.g. the App Review Sandbox demo account and a Production
+            // player on one device). A new anonymous account is always
+            // Production on the server, so that is the fallback when the
+            // environment cannot be read right now.
+            if let stale = PlayerProfile.load(), !stale.uid.isEmpty, let fbUID = firebaseUID, fbUID != stale.uid,
+               !(await environmentAllowsCarry(previousUID: stale.uid, newUID: fbUID,
+                                              fallback: ProfileEnvironmentGuard.production)) {
+                ProfileEnvironmentGuard.archive(stale)
+                PlayerProfile.clearSaved()
+            } else if let fbUID = firebaseUID, ProfileEnvironmentGuard.environment(of: fbUID) == nil,
+                      let env = await accountEnvironmentResolver() {
+                ProfileEnvironmentGuard.record(uid: fbUID, environment: env)
+            }
 
             if let profile = PlayerProfile.load(), !profile.uid.isEmpty {
                 // Existing profile found
@@ -220,6 +281,16 @@ final class AuthViewModel: ObservableObject {
                 var linked = local
                 linked.uid = result.uid
                 profile = linked
+            } else if !(await environmentAllowsCarry(previousUID: previousUID, newUID: result.uid)) {
+                let cloud = await Backend.shared.loadProfile()
+                let isolated = isolatedProfile(for: result.uid, archiving: local, cloud: cloud)
+                if cloud == nil {
+                    // The account's server copy could not be read: keep this
+                    // device-only until it can, never push a guess over it.
+                    await adoptLocallyOnly(isolated, uid: result.uid)
+                    return true
+                }
+                profile = isolated
             } else if let cloud = await Backend.shared.loadProfile() {
                 profile = await mergeForSignIn(local: local, cloud: cloud, uid: result.uid, previousUID: previousUID)
             } else {
@@ -228,6 +299,7 @@ final class AuthViewModel: ObservableObject {
                 profile = migrated
             }
             await adoptMergedProfile(profile, uid: result.uid)
+            if profile.username.isEmpty { authState = .needsUsername }
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -289,8 +361,18 @@ final class AuthViewModel: ObservableObject {
             let firebaseUID = try await Backend.shared.signInWithEmail(email: email, password: password)
             let localProfile = PlayerProfile.load() ?? PlayerProfile()
 
-            // Load cloud profile and apply explicit field-by-field deterministic merge.
-            if let cloudProfile = await Backend.shared.loadProfile() {
+            if !(await environmentAllowsCarry(previousUID: previousUID, newUID: firebaseUID)) {
+                // Another environment: never merge this device's data into it.
+                let cloud = await Backend.shared.loadProfile()
+                let isolated = isolatedProfile(for: firebaseUID, archiving: localProfile, cloud: cloud)
+                if cloud == nil {
+                    await adoptLocallyOnly(isolated, uid: firebaseUID)
+                } else {
+                    await adoptMergedProfile(isolated, uid: firebaseUID)
+                    if isolated.username.isEmpty { authState = .needsUsername }
+                }
+            } else if let cloudProfile = await Backend.shared.loadProfile() {
+                // Load cloud profile and apply explicit field-by-field deterministic merge.
                 let merged = await mergeForSignIn(local: localProfile, cloud: cloudProfile, uid: firebaseUID,
                                                   previousUID: previousUID)
                 await adoptMergedProfile(merged, uid: firebaseUID)
@@ -315,6 +397,22 @@ final class AuthViewModel: ObservableObject {
             await Backend.shared.signOut()
             let anonUID = await Backend.shared.signInAnonymously()
             let uid = anonUID ?? getOrCreateDeviceUID()
+            let previous = PlayerProfile.load()
+            // The new anonymous account is Production: a Sandbox identity's
+            // local data stays behind (archived), it never becomes a player's.
+            if let previous, !(await environmentAllowsCarry(previousUID: previous.uid, newUID: uid,
+                                                            fallback: ProfileEnvironmentGuard.production)) {
+                ProfileEnvironmentGuard.archive(previous)
+                PlayerProfile.clearSaved()
+                var fresh = PlayerProfile()
+                fresh.uid = uid
+                fresh.friendCode = generateFriendCode()
+                fresh.save()
+                currentUID = uid
+                authState = .needsUsername
+                EconomyManager.shared.accountDidChange()
+                return
+            }
             currentUID = uid
             var profile = PlayerProfile.load() ?? PlayerProfile()
             profile.uid = uid

@@ -264,23 +264,42 @@ on every snapshot.
   (operator calls) match a transaction only if it is unambiguous. Otherwise
   they raise `ambiguous_transaction`. Notifications always pass their signed
   environment, so a Sandbox notification can only touch Sandbox rows.
-- The first verified Sandbox transaction sets `economy.is_test_account`. This
-  is server-side and irreversible. It also:
-  - deletes the account's `leaderboard_scores` rows;
-  - stops future rows (trigger);
-  - makes the server refuse duels between a test account and a non-test
-    account (`duel_unavailable`).
-
-  Value is credited only after the flag is set, so Sandbox value stays only
-  on test-flagged accounts, and those are excluded from competitive surfaces.
-  - Accounts that already had a non-Production ledger row were backfilled as
-    test accounts by the migration.
-  - Purchases are **not** blocked for test accounts. The App Review account
-    becomes a test account after its first Sandbox coin purchase and can
-    still buy Studio items.
-  - Pending-coin conversion only attributes Production and Sandbox rows.
-  - **Owner to confirm:** a TestFlight purchase on a real account flags that
-    account.
+- **Account environment (owner decision 2026-12-03, migration 20261204100000;
+  supersedes the earlier "first Sandbox transaction flags the account" rule):**
+  - Every account has exactly one environment in `private.account_environment`,
+    assigned when the auth user is created and immutable afterwards.
+    Production is the default. Sandbox is assigned only when the account's
+    email was put on `private.sandbox_identity_allowlist` by an operator
+    (`private.support_allow_sandbox_identity`, audited) **before** the account
+    existed. No account is ever converted, not even an empty one.
+  - `private.env_of(uid)` fails closed (`environment_unassigned`).
+    `private.is_test_account(uid)` is now `env_of(uid) = 'Sandbox'`;
+    `economy.is_test_account` is deprecated and never written.
+  - `mark_test_account` and its `leaderboard_scores` deletion are removed. A
+    Sandbox transaction never changes or deletes Production scores,
+    leaderboards, friendships, history, balances or entitlements.
+  - A verified transaction whose signed environment differs from the account
+    environment is recorded with `fulfillment_status = environment_mismatch`,
+    credits nothing in either environment and is answered HTTP 409
+    `environment_mismatch`; the app keeps it unfinished (never a provisional
+    unlock). Support closes it only via
+    `private.support_resolve_environment_mismatch` (refund advised / void).
+  - The App Review account is a dedicated, pre-provisioned Sandbox identity.
+- **Runtime per environment:** `private.economy_runtime` has one row per
+  environment (primary key `environment`). Transitions, controls, holds,
+  reconcile runs and the client policy are environment-scoped
+  (`p_environment`, default `Production`). Sandbox can run the authoritative
+  economy while Production stays legacy. `economy_configs.active` mirrors the
+  Production runtime only.
+- **Transaction-level accounting:** `pending_iap_coins` is frozen (a trigger
+  refuses any increase). A coin pack that arrives while its account is not
+  authoritative stays `received_pending_fulfillment` and is credited once
+  (`iap_event_key`) when that account is reconciled or StoreKit redelivers it.
+  A historical aggregate that cannot be attributed goes to
+  `private.unattributed_iap_review` and is only credited or voided by
+  `private.support_resolve_unattributed_iap` (deterministic key from the
+  review id). Legacy reconciliation counts paid coins and refunds in the
+  run's own environment only.
 
 ## 6. Loadout (`equipped_cosmetics`)
 

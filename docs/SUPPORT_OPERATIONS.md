@@ -83,6 +83,20 @@ never be returned to `legacy` after activation.
 - A Studio item can only be granted through a ledger purchase; there is no
   support shortcut (the storage guard strips any unpaid Studio id).
 
+## Environment identity, mismatches, unattributed coins, best-score repair (20261204100000 / 20261204110000)
+
+Owner-only SQL functions (not anon / authenticated / service_role). Every call is audited in `private.support_actions`.
+
+| Task | Function | Notes |
+|---|---|---|
+| Pre-provision a Sandbox identity (App Review demo, QA) | `private.support_allow_sandbox_identity(email, operator, ticket, reason)` | Refused if any account already uses the email: existing accounts are never converted. The account must then be created with that email. |
+| Close an environment mismatch | `private.support_resolve_environment_mismatch(environment, transaction_id, 'refund_advised' \| 'void', operator, ticket, reason)` | Only after checking with Apple. Never credits either environment. |
+| Resolve an unattributed historical coin amount | `private.support_resolve_unattributed_iap(review_id, 'credit' \| 'void', operator, ticket, reason)` | Credit needs the account's authoritative economy; deterministic key from the review id (idempotent). |
+| Repair personal bests from verified records | `scripts/ops/reconcile_best_scores.sql` (dry run by default; `-v apply=true -v operator=… -v ticket=… -v reason=…`) | One-way: raises `profiles.best_scores` to the verified best; never lowers, never writes leaderboards, never promotes self-reported or Firebase values. Owner approval required for apply. |
+| Status per environment | `scripts/support/pt-support.sh status` | Shows both runtime rows and `economy_activation_progress('Production' / 'Sandbox')`, incl. mismatches and open review items. |
+
+Recovery procedure for an unresolved transaction (`received_pending_fulfillment`, `environment_mismatch`, unattributed review): 1) look it up (`support_purchase_lookup` / progress), 2) verify with Apple (App Store Server API / `iap_reconcile` dry run), 3) decide (fulfil to its owner in its own environment, advise refund, or void), 4) apply through the function above (idempotent), 5) the audit row is written by the function. Never credit another environment; never finish a transaction before its value is persisted.
+
 ## Refund policy (RC, owner-approved for testing 2026-11-27)
 
 Refunded coin packs deduct the available balance down to zero; spent coins

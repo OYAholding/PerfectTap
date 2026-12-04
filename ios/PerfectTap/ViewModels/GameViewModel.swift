@@ -725,6 +725,7 @@ final class GameViewModel: ObservableObject {
 
         let isNewBest = scoreRef > profile.bestScore(for: mode) && scoreRef > 0
         profile.updateBestScore(scoreRef, for: mode)
+        if mode.trackScore { LastPlayedMode.record(mode) }
 
         // Every coin grant below goes through the economy seam: flag OFF it is
         // the unchanged local arithmetic; flag ON it only enqueues outbox events

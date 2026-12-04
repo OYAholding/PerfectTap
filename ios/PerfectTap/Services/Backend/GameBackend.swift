@@ -145,6 +145,40 @@ protocol GameBackend: AnyObject {
     func hasPendingDuelInvite(withUID otherUID: String) async -> DuelInvitation?
 
     func removeListener(_ listener: Any?)
+
+    // Social history and player data (migrations 20261204110000 / 20261204120000).
+    // nil = not reachable (keep what is on screen); [] = reachable and empty.
+    func loadMatchHistory(limit: Int, before: Date?) async -> [MatchHistoryEntry]?
+    func loadRecentPlayers(limit: Int) async -> [RecentPlayer]?
+    func loadDuelRecord(uid: String?) async -> DuelRecordResponse?
+    func loadHeadToHead(with uid: String) async -> HeadToHead?
+    func sendFriendRequest(toUID uid: String) async throws
+    func removeFriend(uid: String) async throws
+    func blockPlayer(uid: String) async throws
+    func unblockPlayer(uid: String) async throws
+    func loadBlockedPlayers() async -> [BlockedPlayer]?
+    func searchPlayers(query: String) async throws -> [PlayerSearchResult]
+    func sendRematch(duelId: String) async throws -> DuelInvitation
+    func loadMyBests() async -> PlayerBests?
+    /// The account's server-assigned environment ("Production" / "Sandbox").
+    func loadAccountEnvironment() async -> String?
+}
+
+// Offline / preview backends: no social server, nothing fabricated.
+extension GameBackend {
+    func loadMatchHistory(limit: Int, before: Date?) async -> [MatchHistoryEntry]? { nil }
+    func loadRecentPlayers(limit: Int) async -> [RecentPlayer]? { nil }
+    func loadDuelRecord(uid: String?) async -> DuelRecordResponse? { nil }
+    func loadHeadToHead(with uid: String) async -> HeadToHead? { nil }
+    func sendFriendRequest(toUID uid: String) async throws { throw BackendError.network }
+    func removeFriend(uid: String) async throws { throw BackendError.network }
+    func blockPlayer(uid: String) async throws { throw BackendError.network }
+    func unblockPlayer(uid: String) async throws { throw BackendError.network }
+    func loadBlockedPlayers() async -> [BlockedPlayer]? { nil }
+    func searchPlayers(query: String) async throws -> [PlayerSearchResult] { throw BackendError.network }
+    func sendRematch(duelId: String) async throws -> DuelInvitation { throw BackendError.network }
+    func loadMyBests() async -> PlayerBests? { nil }
+    func loadAccountEnvironment() async -> String? { nil }
 }
 
 // MARK: - Shared behaviour (identical for both backends)

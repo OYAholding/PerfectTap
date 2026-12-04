@@ -16,16 +16,23 @@ begin;
 select set_config('pt.operator', :'operator', true), set_config('pt.ticket', :'ticket', true),
        set_config('pt.reason', :'reason', true), set_config('pt.hold', :'hold', true);
 do $$
-declare sv bigint;
+declare sv bigint; env text;
 begin
-  select state_version into sv from private.economy_runtime where id for update;
-  perform private.set_economy_control('fulfillment_hold', to_jsonb(current_setting('pt.hold')::boolean), sv,
-                                      current_setting('pt.reason'), current_setting('pt.operator'),
-                                      current_setting('pt.ticket') || ':hold-' || current_setting('pt.hold'));
+  -- Both environments (20261204100000: one runtime row per environment).
+  foreach env in array array['Production', 'Sandbox'] loop
+    select state_version into sv from private.economy_runtime where environment = env for update;
+    perform private.set_economy_control('fulfillment_hold', to_jsonb(current_setting('pt.hold')::boolean), sv,
+                                        current_setting('pt.reason'), current_setting('pt.operator'),
+                                        current_setting('pt.ticket') || ':hold-' || current_setting('pt.hold') || '-' || lower(env),
+                                        env);
+  end loop;
 end $$;
-select fulfillment_hold, state_version from private.economy_runtime;
+select environment, fulfillment_hold, state_version from private.economy_runtime order by environment;
 commit;
 -- Separate transaction: crediting can never roll back the lift.
 select case when current_setting('pt.hold', true) = 'false' or :'hold' = 'false'
-            then private.fulfill_held_purchases(10000, :'operator', :'ticket' || ':fulfill') end as fulfilled;
-select private.economy_activation_progress()->'held_purchases' as held_purchases;
+            then private.fulfill_held_purchases(10000, :'operator', :'ticket' || ':fulfill', 'Production') end as fulfilled_production;
+select case when current_setting('pt.hold', true) = 'false' or :'hold' = 'false'
+            then private.fulfill_held_purchases(10000, :'operator', :'ticket' || ':fulfill', 'Sandbox') end as fulfilled_sandbox;
+select private.economy_activation_progress('Production')->'held_purchases' as held_production,
+       private.economy_activation_progress('Sandbox')->'held_purchases' as held_sandbox;

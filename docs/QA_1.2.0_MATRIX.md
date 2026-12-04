@@ -8,6 +8,24 @@
 **Status legend:** PASSED / FAILED / BLOCKED (cannot run yet: missing prerequisite, stated in the row) / NOT RUN (could run, was not run in this pass).
 A row is PASSED only if it was actually executed in this pass. Earlier results from other documents are quoted as "prior", never as PASSED.
 
+## Re-run 2026-12-04 — player data, social, environment isolation (`fix/player-data-social-1.2.0` @ `895f52f`, supersedes rows below for these areas)
+
+| Area | Scope | Status | Evidence |
+|---|---|---|---|
+| Best score never lowered | stale 1.1.x payload, codec, claim, concurrent saves, offline | PASSED | `score_integrity.test.sql`, `PlayerDataIntegrityTests`, `concurrency_scores.sh` |
+| Verified vs self-reported vs legacy | forged scores never competitive, not readable by others | PASSED | `score_integrity.test.sql` |
+| Season / weekly / multiplayer / last | recorded from verified games, Production only | PASSED | `score_integrity.test.sql` |
+| Home Best | last played mode, provenance label, bests card | PASSED (unit) / device NOT RUN | `PlayerDataIntegrityTests` |
+| Match history / recent / head-to-head / record | definitions R3, legacy separate | PASSED | `social_history.test.sql`, `SocialPresentationTests` |
+| Add / remove / block / unblock / search / rematch | consent, blocks, 30-day rematch | PASSED | `social_history.test.sql` |
+| Environment identity | no conversion, fail closed, immutable | PASSED | `environment_isolation.test.sql` |
+| Sandbox ↔ Production isolation | friends, requests, search, profiles (RLS), invites, codes, rematch, history, boards | PASSED | `social_history.test.sql`, `environment_isolation.test.sql` |
+| IAP per transaction | holds, duplicate delivery, cross-account replay, refund before fulfilment, reversal, interrupted reconcile, mismatch, review queue | PASSED | `environment_isolation.test.sql`, Deno |
+| Deletion | anonymised, history kept for the opponent | PASSED | `social_history.test.sql` |
+| Regression (economy, Studio, StoreKit, UI 15 modes) | unchanged behaviour | PASSED | pgTAP 814/814, StoreKit 28/28, UI 12/12, PerfectTapTests 395 |
+| Real-data upgrade rehearsal | Production backup + 13 migrations | PASSED | ledger 2026-12-04 |
+| Device / TestFlight (Sandbox demo account, mismatch alert, social flows) | — | BLOCKED | G7b + demo account + device |
+
 ## Re-run 2026-11-27 — security hardening + support tooling (supersedes rows below)
 
 Base `f0e2091` + this commit (hardening, season reset, support, docs). iPhone 16 Pro sim (iOS 18.5), local Supabase stack.

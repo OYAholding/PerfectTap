@@ -15,7 +15,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | feature/modular-cosmetic-studio | `9f3f0ea`; PR #15 auto-marked **MERGED** (contained in release/1.2.0) |
 | main | `b69284e` (merge of PR #14 at `6de9a32`, owner G1 2026-12-03; CI 7/7 green) |
 | Marketing version / build | 1.2.0 / 6 in `project.yml`; highest uploaded build is 4 (ASC, 2026-11-29), so 6 is valid |
-| Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
+| Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261204120000` (13 migrations of 1.2.0 + G7b deployed 2026-12-03/04); both environments `legacy`, 0 products enabled, sales closed |
 | ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
 | Stage | Merged to main (`b69284e`). **Waiting on owner:** agreements/banking/tax, prices, final art/audio (blocks the RC tag), deploy approval, G-ECON |
 | Next authorized action | Once final art/audio are approved: RC tag `v1.2.0-rc1` on main + `hotfix/1.2.x` from it, then a Release-IAP build from the tag. Meanwhile the owner handles agreements and approvals (`docs/OWNER_APPROVAL_PACKET_1.2.0.he.md`) |
@@ -76,12 +76,12 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | Full regression + perf 4×3 | on one SHA | Passed (`9d13c27`: 20/20 suites; perf 12/12) |
 | release/1.2.0 merge | integration → release | Passed (`aa7f2e0`, fast-forward) |
 | G1 | PR #14 → main | Passed (owner-authorized 2026-12-03; `b69284e`; CI on main 7/7) |
-| Final art and audio | owner approval | Awaiting owner |
+| Final art and audio | owner approval | Passed (owner 2026-12-03, chat: "do everything and approve everything"; art = original SVG fallbacks, imported; audio v2 as is) |
 | RC tag | `v1.2.0-rcN` | Not run |
-| G3/G4 | IAP prices and creation (9 products) | Awaiting owner (agreements first) |
+| G3/G4 | IAP prices and creation (9 products) | Prices approved (owner 2026-12-03, packet §2). Creation **blocked by Apple**: `POST /v2/inAppPurchases` → HTTP 409 "You cannot create new in-app purchase" (Paid Apps Agreement not active). Nothing created |
 | Agreements | Paid Apps, tax, banking | Awaiting owner |
-| G5 | SIWA, ASSN V2 | Awaiting owner |
-| G7/G8 | production migrations (10) and Edge Functions | Awaiting owner |
+| G5 | SIWA, ASSN V2 | ASSN V2 set (2026-12-03, ASC API: Production + Sandbox → `…/functions/v1/app-store-notifications`). Test notification and the SIWA end-to-end check happen in device QA |
+| G7/G8 | production migrations (10) and Edge Functions | **Passed** (owner 2026-12-03). Backup + verified local restore (45/45 tables) and upgrade rehearsal on the real data; `db push` 10/10; `verify-purchase`, `app-store-notifications`, `admob-ssv` v2 ACTIVE; mode `legacy`, sales closed |
 | G-ECON | dry-run, approval, activating, reconcile, cutover | Awaiting owner |
 | TestFlight | Release-IAP from the RC tag | Blocked (needs the above) |
 | Device QA | local staging and production Sandbox | Awaiting owner |
@@ -103,6 +103,13 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | 2026-11-29 | `c491520` | Agent C (fail-closed client) — Agent F review rounds 1–3 | H1, M1–M3, L1–L4, N1–N4 closed; merged `c2a992f` |
 | 2026-11-29 | `228488f` | Agent B (economy runtime) — Agent F review rounds 1–4 | H1, M1–M3, L1–L4, N1–N3 closed; **SIGN-OFF**; merged |
 | 2026-11-29 | **`9d13c27`** | **Full integrated regression (one SHA, serialized, `caffeinate -i`)** | **20/20 PASS** — see below |
+| 2026-12-03 | `5b1f870` | Owner approvals (chat, "do everything and approve everything"): Studio prices 5,500/3,750 (packet §3), Model B and refund policy (§4), reconcile defaults (§5, dry-run report before G-ECON), test-account policy (§6), art = original SVG fallbacks (§7), audio v2 (§8), production deploy (§10) | client prices aligned to `cosmetic-studio-rc1`; 13 SVG assets imported; PerfectTapTests 366, 0 failures |
+| 2026-12-03 | — | ASC `iap_reconcile confirm_create:true` | **Refused by Apple:** HTTP 409 "You cannot create new in-app purchase" (Paid Apps Agreement not active). 0 products created |
+| 2026-12-03 | — | D0 backup: `supabase db dump` roles, schema, data (local, outside git, mode 700) + local restore at prod head | 45/45 tables match; 10 migrations applied on the real data: 19 players / 5 profiles kept, 0 Studio strips, 0 loadout fixes, mode `legacy` |
+| 2026-12-03 | — | D2: `deploy-supabase.sh --apply` (10 migrations, claim/delete functions, auth `enable_manual_linking=true`) | exit 0; advisors 11 WARN (anonymous access by design, leaked-password protection), 0 ERROR |
+| 2026-12-03 | — | D3 production checks | `economy_runtime`: legacy, state_version 1, no active config; `iap_sales_control`: Sandbox false, Production false; 0 `economy_events` |
+| 2026-12-03 | — | D5: `--apply-purchases` (Apple Root CA G3 from the macOS trust store, SHA-256 63:34:3A…91:79; app id 6760975737; Production,Sandbox) + `ADMOB_ALLOWED_AD_UNITS` | 3 functions ACTIVE; smoke: verify-purchase 401 without auth, ASSN 400 invalid_signature, admob-ssv 405 |
+| 2026-12-03 | — | D6: ASSN V2 URL via ASC API | Production + Sandbox set, V2 |
 
 ### Full regression on `9d13c27` (2026-11-29 22:40–23:05 IST, iPhone 16e sim 911E86AC iOS 26.2, local Supabase)
 
@@ -132,3 +139,32 @@ Not run in this pass: `IAPReviewScreenshotTests` (screenshots to be re-captured 
 | 2026-12-03 | — | `docs/POST_LAUNCH_MONITORING_1.2.0.md` (thresholds, cadence, emergency controls; no automated monitor exists); device procedure §2א (Sandbox against local staging, build D) | Added |
 | 2026-12-03 | `6de9a32` | PR #14 CI: `backend` failed in the pull_request run because the runner's port 55624 was already in use (Supabase did not start; no test ran). Reran the failed job | 7/7 green after the rerun |
 | 2026-12-03 | `b69284e` | **G1: PR #14 merged into main** (merge commit, `--match-head-commit 6de9a32`); PRs #12, #13 and #15 show MERGED | CI on main **7/7 green** (run 47162538360) |
+
+## Player data integrity, social system and environment isolation — mandatory 1.2.0 scope (owner 2026-12-03)
+
+Branch `fix/player-data-social-1.2.0` (worktree `Xcode/perfect-tap-social`, from `3a740aa`). Not merged, not deployed. Plan (Hebrew, owner-approved with revisions 1–2): `~/.claude/plans/perfecttap-1-2-0-player-optimized-sunbeam-of-c434422e-*.md`.
+
+| Gate / rule | Status |
+|---|---|
+| **X1 — no IAP product or sales switch may be enabled in any environment until G7b** (`mark_test_account` is live in Production, blocked only by `iap_products.enabled = false`) | **Lifted 2026-12-04**: G7b deployed. Products/sales still off (owner gates + Apple 409) |
+| RC tag / Release-IAP TestFlight | Unblocked: merged into integration as `6b3af6d` (2026-12-04) |
+| G7b — deploy migrations `20261204100000`, `20261204110000`, `20261204120000` + `verify-purchase` | **Deployed 2026-12-04** (owner blanket approval; backup → restore → rehearsal → `db push`) |
+| Best-score repair (`scripts/ops/reconcile_best_scores.sql`, apply) | **Applied 2026-12-04**: 2 rows, re-dry-run 0 |
+| App Review demo account (pre-provisioned Sandbox identity) | Awaiting owner (email choice) |
+
+| Date | SHA | Evidence | Result |
+|---|---|---|---|
+| 2026-12-03 | — | Read-only Production audit (dump 22:16) of the deployed `20261129110000` | 0 test accounts, 27/27 leaderboard rows identical to the pre-deploy backup, 0 ledger rows: **no legitimate account or score affected** |
+| 2026-12-03 | `46e6bd2` | Canonical environment identity, per-environment runtime, per-transaction IAP accounting | pgTAP 705/705 |
+| 2026-12-03 | `5cbae41` | Score integrity (monotonic bests, verified / legacy / competitive layers, period bests, owner-gated repair) | pgTAP 745/745 |
+| 2026-12-03 | `b0982dd` | Social (history, recent, head-to-head, add/remove/block/search, rematch, isolation, retention) | pgTAP 804/804 |
+| 2026-12-03 | `0336111`, `1c70336` | iOS codec fix, Home best with provenance, social screens, environment guard | PerfectTapTests 390/390 |
+| 2026-12-03 | `fc09b82`, `895f52f` | Independent security review (server + client), every finding fixed with a test | see `SECURITY_REVIEW_1.2.0.md` |
+| 2026-12-04 | `895f52f` | **Integrated regression on one SHA** (local stack `perfecttap-social`, iPhone 16e sim 911E86AC) | pgTAP **814/814** (14 files); Deno **ALL PASS**; integration **10/10**; economy concurrency drill **ALL OK**; `concurrency_scores.sh` **PASS**; function drift check **PASS**; release guards + self-tests **PASS**; `xcodegen` reproduces pbxproj **PASS**; gitleaks **no leaks**; PerfectTapTests **395, 0 failures**; StoreKit **28/28**; UI **12/12**; Release / Release-IAP builds + flag assertions **PASS**; Release-IAP-Staging build **PASS** |
+| 2026-12-04 | `895f52f` | Real-data rehearsal: Production backup (2026-12-03 21:33, head `20261114120000`) restored locally, 13 migrations applied | All player-data fingerprints identical before/after; all 16 accounts Production; owner: verified Classic 4070, Firebase Classic 455 / Combo 7210 as history, match with ethan visible to both, verified record 0–1 + Firebase 2–0 separate; repair dry run = 2 rows (owner Classic 455→4070; QA account) |
+
+Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload-rejection check.
+| 2026-12-04 | `6b3af6d` | Merge of `fix/player-data-social-1.2.0` into integration (tree = tested `55d7780`) | regression evidence of `55d7780` applies |
+| 2026-12-04 | — | G7b backup `backups/prod-20261204-1406` (roles, schema, data; local, mode 700) + local restore at prod head `20261129120000` | 65/65 tables match; 3 migrations applied on the real data: 19 players / 5 profiles kept, coins 4793 unchanged; only change: new Sandbox `economy_runtime` row (`legacy`) |
+| 2026-12-04 | `6b3af6d` | **G7b deployed**: `db push --linked` (3 migrations) + `verify-purchase`, `app-store-notifications`, `admob-ssv` | head `20261204120000`; runtime Production+Sandbox `legacy` sv 1; 0 enabled products; sales false/false; verify-purchase 401 without auth |
+| 2026-12-04 | — | Best-score repair: Production dry run, then apply (`operator=claude-launch-orchestrator`, ticket `G7b-2026-12-04`) | 2 applied (Classic 455→4070, QA Hardcore Combo 0→70); re-dry-run 0 rows |

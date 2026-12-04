@@ -28,6 +28,13 @@
 - [ ] AdMob → כל rewarded ad unit → **Server-side verification**: להזין URL של `…/functions/v1/admob-ssv`. לשלוח לי את מזהי ה-ad units, ואגדיר אותם ב-`ADMOB_ALLOWED_AD_UNITS`.
 - [ ] Firebase Console → Authentication → **לחסום הרשמה חדשה** (סוגר את C2 בדוח האבטחה). חשבונות קיימים ממשיכים לעבוד.
 
+## ד2. שלמות נתוני שחקן, מערכת חברתית ובידוד Sandbox — G7b (החלטת בעלים 2026-12-03, חובה ל-1.2.0)
+- [ ] **כלל מחייב עד G7b:** אסור להפעיל אף מוצר IAP או מתג מכירה, בשום סביבה. `mark_test_account` עדיין חי ב-Production, וחסום רק כי כל המוצרים כבויים.
+- [ ] לאשר את פריסת שלוש המיגרציות (`20261204100000`, `20261204110000`, `20261204120000`) ואת `verify-purchase` המעודכן (409 `environment_mismatch`), אחרי גיבוי טרי ו-rehearsal על נתוני Production. ה-rehearsal על הגיבוי מ-03.12 כבר עבר: אף שורה לא השתנתה.
+- [ ] אחרי הפריסה: לאשר הרצת `scripts/ops/reconcile_best_scores.sql` ב-apply. ב-dry run על הנתונים האמיתיים יש רק שני תיקונים: Classic שלך 455→4070 (מאומת), ו-Hardcore Combo של חשבון QA 0→70. אף ערך לא יורד.
+- [ ] חשבון demo ל-App Review: לבחור אימייל ייעודי. אני מוסיף אותו לרשימת ה-Sandbox (`support_allow_sandbox_identity`) **לפני** שהחשבון נוצר, ואז יוצרים אותו. פרטי הגישה נכנסים ל-ASC → App Review Information.
+- [ ] Sandbox runtime: כשמגיעים ל-App Review, להפעיל את הכלכלה הסמכותית **ב-Sandbox בלבד** (`economy_transition(..., p_environment => 'Sandbox')`). Production נשאר legacy עד G-ECON.
+
 ## ה. Sandbox על מכשיר — G9
 - [ ] ASC → Users and Access → **Sandbox Testers**: ליצור משתמש בדיקה (אימייל ייעודי שלא שימש ל-Apple ID).
 - [ ] על iPhone פיזי: Settings → App Store → Sandbox Account, ולהתחבר עם משתמש הבדיקה.
@@ -35,7 +42,7 @@
 
 ## ו. TestFlight ו-App Review — G10 / G11
 - [ ] לאשר build מסוג **`Release-IAP`**, הבינארי שנשלח עם ה-IAPs (המכירה נפתחת רק בשרת): `PT_CONFIRM_IAP_CEILING=yes PT_CONFIRM=yes bundle exec fastlane beta configuration:Release-IAP`. אני מריץ אותו רק אחרי אישורך.
-- [ ] לפני ה-Review: לפתוח מכירה **ב-Sandbox בלבד** (`iap_sales_control` עבור Sandbox), ולהפעיל את המוצרים שבבדיקה. Production נשאר סגור.
+- [ ] לפני ה-Review (רק אחרי G7b): לפתוח מכירה **ב-Sandbox בלבד** (`set_economy_control('sales_enabled', true, …, p_environment => 'Sandbox')`, דורש Sandbox runtime סמכותי), ולהפעיל את המוצרים שבבדיקה. Production נשאר סגור. רוכש עם חשבון שאינו זהות Sandbox מקבל הודעת `environment_mismatch` בלי זיכוי.
 - [ ] Submit ידני ב-ASC, עם **"Manually release this version"**. הערות ה-Review נמצאות ב-`fastlane/iap/review-notes.en-US.txt`.
 - [ ] אחרי Approved: שחרור ידני (מומלץ Phased Release), ורק אחר כך החלטה נפרדת על פתיחת המכירה ב-Production.
 

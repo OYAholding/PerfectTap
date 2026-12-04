@@ -107,8 +107,9 @@ case "$cmd" in
       <<< "select private.support_log_containment(:'k', :'o', :'t', :'r');"
     echo "contained: $1 (logged in private.support_actions)" ;;
   status)
-    ro "select jsonb_pretty(private.economy_activation_progress());" -A -t
-    ro "select mode, state_version, active_config_version, activated_at, cosmetic_purchases_enabled, fulfillment_hold, min_supported_build, updated_by, updated_at from private.economy_runtime;"
+    ro "select jsonb_pretty(private.economy_activation_progress('Production'));" -A -t
+    ro "select jsonb_pretty(private.economy_activation_progress('Sandbox'));" -A -t
+    ro "select environment, mode, state_version, active_config_version, activated_at, cosmetic_purchases_enabled, fulfillment_hold, min_supported_build, updated_by, updated_at from private.economy_runtime order by environment;"
     ro "select environment, sales_enabled, updated_by, updated_at from private.iap_sales_control order by environment;" ;;
   hold)
     [[ $# -eq 3 && ( "$1" == on || "$1" == off ) ]] || die "usage: hold on|off <ticket> \"<reason>\""

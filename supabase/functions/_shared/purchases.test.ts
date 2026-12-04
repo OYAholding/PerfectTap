@@ -215,3 +215,57 @@ Deno.test("notification environment comes only from signed data and must agree",
   assertEquals(notificationEnvironment("Xcode", "Xcode"), null);
   assertEquals(notificationEnvironment(null, null), null);
 });
+
+Deno.test("maps an environment mismatch to 409, never a grant or a definitive rejection", async () => {
+  const { rpc } = fakeRpc({ data: "environment_mismatch", error: null });
+  const out = await recordVerifiedTransaction(
+    { ...base, productId: "com.perfecttap.coins.500" },
+    caller,
+    rpc,
+  );
+  assertEquals(out, {
+    status: 409,
+    body: { error: "environment_mismatch", retryable: false },
+  });
+});
+
+Deno.test("a local restore from another environment is a mismatch, never verified_local_restore", async () => {
+  const { rpc, calls } = fakeRpc({ data: "granted", error: null });
+  const out = await recordVerifiedTransaction(
+    {
+      ...base,
+      productId: "com.perfecttap.removeads",
+      appAccountToken: undefined,
+    },
+    caller,
+    rpc,
+    () => Promise.resolve("Production"),
+  );
+  assertEquals(out, {
+    status: 409,
+    body: { error: "environment_mismatch", retryable: false },
+  });
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("an unreadable account environment fails closed", async () => {
+  const { rpc } = fakeRpc({ data: "granted", error: null });
+  const out = await recordVerifiedTransaction(
+    base,
+    caller,
+    rpc,
+    () => Promise.resolve(null),
+  );
+  assertEquals(out, { status: 500, body: { error: "environment_unassigned" } });
+});
+
+Deno.test("same environment proceeds to the ledger", async () => {
+  const { rpc } = fakeRpc({ data: "granted", error: null });
+  const out = await recordVerifiedTransaction(
+    { ...base, productId: "com.perfecttap.coins.500" },
+    caller,
+    rpc,
+    () => Promise.resolve(base.environment ?? "Production"),
+  );
+  assertEquals(out, { status: 200, body: { status: "granted" } });
+});
