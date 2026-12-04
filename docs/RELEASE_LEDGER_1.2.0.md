@@ -83,7 +83,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | G5 | SIWA, ASSN V2 | ASSN V2 set (2026-12-03, ASC API: Production + Sandbox → `…/functions/v1/app-store-notifications`). Test notification and the SIWA end-to-end check happen in device QA |
 | G7/G8 | production migrations (10) and Edge Functions | **Passed** (owner 2026-12-03). Backup + verified local restore (45/45 tables) and upgrade rehearsal on the real data; `db push` 10/10; `verify-purchase`, `app-store-notifications`, `admob-ssv` v2 ACTIVE; mode `legacy`, sales closed |
 | G-ECON | dry-run, approval, activating, reconcile, cutover | Awaiting owner |
-| TestFlight | Release-IAP from the RC tag | Blocked (needs the above) |
+| TestFlight | Release-IAP from the RC tag | **Passed**: 1.2.0 (6) from `v1.2.0-rc1`, internal group, IN_BETA_TESTING (2026-12-04) |
 | Device QA | local staging and production Sandbox | Awaiting owner |
 | Submission | version and 9 IAPs | Blocked |
 | Production sales | `sales_enabled[Production]` at release | Awaiting owner |
@@ -168,3 +168,6 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 | 2026-12-04 | — | G7b backup `backups/prod-20261204-1406` (roles, schema, data; local, mode 700) + local restore at prod head `20261129120000` | 65/65 tables match; 3 migrations applied on the real data: 19 players / 5 profiles kept, coins 4793 unchanged; only change: new Sandbox `economy_runtime` row (`legacy`) |
 | 2026-12-04 | `6b3af6d` | **G7b deployed**: `db push --linked` (3 migrations) + `verify-purchase`, `app-store-notifications`, `admob-ssv` | head `20261204120000`; runtime Production+Sandbox `legacy` sv 1; 0 enabled products; sales false/false; verify-purchase 401 without auth |
 | 2026-12-04 | — | Best-score repair: Production dry run, then apply (`operator=claude-launch-orchestrator`, ticket `G7b-2026-12-04`) | 2 applied (Classic 455→4070, QA Hardcore Combo 0→70); re-dry-run 0 rows |
+| 2026-12-04 | `f32b46a` | PR #17 (integration → main) CI 7/7, merged with `--match-head-commit d27ce36`; CI on main 7/7 (run 47334805849) | Passed |
+| 2026-12-04 | `f32b46a` | **RC tag `v1.2.0-rc1`** (annotated) + `hotfix/1.2.x` at the same commit | pushed |
+| 2026-12-04 | `f32b46a` | `fastlane beta configuration:Release-IAP` (build 6) | IPA signed, uploaded, processed; 1.2.0 (6) IN_BETA_TESTING for **PerfectTap Internal** only; no external testers, no Beta App Review |
