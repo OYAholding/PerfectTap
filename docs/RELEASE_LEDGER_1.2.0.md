@@ -171,3 +171,6 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 | 2026-12-04 | `f32b46a` | PR #17 (integration → main) CI 7/7, merged with `--match-head-commit d27ce36`; CI on main 7/7 (run 47334805849) | Passed |
 | 2026-12-04 | `f32b46a` | **RC tag `v1.2.0-rc1`** (annotated) + `hotfix/1.2.x` at the same commit | pushed |
 | 2026-12-04 | `f32b46a` | `fastlane beta configuration:Release-IAP` (build 6) | IPA signed, uploaded, processed; 1.2.0 (6) IN_BETA_TESTING for **PerfectTap Internal** only; no external testers, no Beta App Review |
+| 2026-12-04 | — | Owner reports Paid Apps Agreement, banking and tax completed | — |
+| 2026-12-04 | — | `iap_reconcile` dry run, then `PT_CONFIRM=yes iap_reconcile confirm_create:true` | **9/9 IAPs created** (create, localization, price, availability, review screenshot); read back matches `catalog.json`; nothing submitted |
+| 2026-12-04 | — | `iap_check`, `validate_release`, `iap_submission_validate` (read-only) | 9/9 READY_TO_SUBMIT (USD 0.99/1.99/3.99/9.99, 2.99, 4× 1.99); 0 automated blockers. IAP review screenshots are from `724d5f3` (2026-11-28); re-capture from the RC before submission if the shop UI differs |
