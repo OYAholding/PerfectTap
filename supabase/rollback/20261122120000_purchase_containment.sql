@@ -12,17 +12,20 @@ begin;
 select set_config('pt.operator', :'operator', true), set_config('pt.ticket', :'ticket', true),
        set_config('pt.reason', :'reason', true);
 do $$
-declare sv bigint; ctl text;
+declare sv bigint; env text;
 begin
-  foreach ctl in array array['sales_enabled_production', 'sales_enabled_sandbox'] loop
-    select state_version into sv from private.economy_runtime where id for update;
-    perform private.set_economy_control(ctl, 'false'::jsonb, sv, current_setting('pt.reason'),
-                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':' || ctl);
+  -- One runtime row per environment (20261204100000): each sales switch is
+  -- closed through its own environment's runtime.
+  foreach env in array array['Production', 'Sandbox'] loop
+    select state_version into sv from private.economy_runtime where environment = env for update;
+    perform private.set_economy_control('sales_enabled', 'false'::jsonb, sv, current_setting('pt.reason'),
+                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':sales-' || lower(env),
+                                        env);
   end loop;
 end $$;
 select private.get_iap_sales_status();
 commit;
 
 -- Recovery (after the incident is understood): private.set_economy_control(
--- 'sales_enabled_production', 'true', <state_version>, '<reason>') — needs the
--- authoritative economy. Never delete ledger rows; corrections are ledger events.
+-- 'sales_enabled', 'true', <state_version>, '<reason>', p_environment => '<Production|Sandbox>')
+-- — needs that environment's authoritative economy. Never delete ledger rows; corrections are ledger events.

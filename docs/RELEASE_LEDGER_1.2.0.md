@@ -139,3 +139,28 @@ Not run in this pass: `IAPReviewScreenshotTests` (screenshots to be re-captured 
 | 2026-12-03 | — | `docs/POST_LAUNCH_MONITORING_1.2.0.md` (thresholds, cadence, emergency controls; no automated monitor exists); device procedure §2א (Sandbox against local staging, build D) | Added |
 | 2026-12-03 | `6de9a32` | PR #14 CI: `backend` failed in the pull_request run because the runner's port 55624 was already in use (Supabase did not start; no test ran). Reran the failed job | 7/7 green after the rerun |
 | 2026-12-03 | `b69284e` | **G1: PR #14 merged into main** (merge commit, `--match-head-commit 6de9a32`); PRs #12, #13 and #15 show MERGED | CI on main **7/7 green** (run 47162538360) |
+
+## Player data integrity, social system and environment isolation — mandatory 1.2.0 scope (owner 2026-12-03)
+
+Branch `fix/player-data-social-1.2.0` (worktree `Xcode/perfect-tap-social`, from `3a740aa`). Not merged, not deployed. Plan (Hebrew, owner-approved with revisions 1–2): `~/.claude/plans/perfecttap-1-2-0-player-optimized-sunbeam-of-c434422e-*.md`.
+
+| Gate / rule | Status |
+|---|---|
+| **X1 — no IAP product or sales switch may be enabled in any environment until G7b** (`mark_test_account` is live in Production, blocked only by `iap_products.enabled = false`) | **In force** (launch session confirmed) |
+| RC tag / Release-IAP TestFlight | **Held** until this branch is merged into integration |
+| G7b — deploy migrations `20261204100000`, `20261204110000`, `20261204120000` + `verify-purchase` | Awaiting owner (backup → restore → rehearsal → `db push`) |
+| Best-score repair (`scripts/ops/reconcile_best_scores.sql`, apply) | Awaiting owner after G7b (dry run on real data: 2 rows) |
+| App Review demo account (pre-provisioned Sandbox identity) | Awaiting owner (email choice) |
+
+| Date | SHA | Evidence | Result |
+|---|---|---|---|
+| 2026-12-03 | — | Read-only Production audit (dump 22:16) of the deployed `20261129110000` | 0 test accounts, 27/27 leaderboard rows identical to the pre-deploy backup, 0 ledger rows: **no legitimate account or score affected** |
+| 2026-12-03 | `46e6bd2` | Canonical environment identity, per-environment runtime, per-transaction IAP accounting | pgTAP 705/705 |
+| 2026-12-03 | `5cbae41` | Score integrity (monotonic bests, verified / legacy / competitive layers, period bests, owner-gated repair) | pgTAP 745/745 |
+| 2026-12-03 | `b0982dd` | Social (history, recent, head-to-head, add/remove/block/search, rematch, isolation, retention) | pgTAP 804/804 |
+| 2026-12-03 | `0336111`, `1c70336` | iOS codec fix, Home best with provenance, social screens, environment guard | PerfectTapTests 390/390 |
+| 2026-12-03 | `fc09b82`, `895f52f` | Independent security review (server + client), every finding fixed with a test | see `SECURITY_REVIEW_1.2.0.md` |
+| 2026-12-04 | `895f52f` | **Integrated regression on one SHA** (local stack `perfecttap-social`, iPhone 16e sim 911E86AC) | pgTAP **814/814** (14 files); Deno **ALL PASS**; integration **10/10**; economy concurrency drill **ALL OK**; `concurrency_scores.sh` **PASS**; function drift check **PASS**; release guards + self-tests **PASS**; `xcodegen` reproduces pbxproj **PASS**; gitleaks **no leaks**; PerfectTapTests **395, 0 failures**; StoreKit **28/28**; UI **12/12**; Release / Release-IAP builds + flag assertions **PASS**; Release-IAP-Staging build **PASS** |
+| 2026-12-04 | `895f52f` | Real-data rehearsal: Production backup (2026-12-03 21:33, head `20261114120000`) restored locally, 13 migrations applied | All player-data fingerprints identical before/after; all 16 accounts Production; owner: verified Classic 4070, Firebase Classic 455 / Combo 7210 as history, match with ethan visible to both, verified record 0–1 + Firebase 2–0 separate; repair dry run = 2 rows (owner Classic 455→4070; QA account) |
+
+Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload-rejection check.

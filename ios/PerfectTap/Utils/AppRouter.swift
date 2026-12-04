@@ -17,7 +17,8 @@ enum AppRoute: Hashable {
     case profile
     case shop
     case friends
-    case friendDetail(String)   // friend UID
+    case friendDetail(String)   // any player UID (friend, recent opponent, search result)
+    case blockedPlayers
     case leaderboard
     case settings
     case timingProgress
@@ -84,6 +85,7 @@ extension AppRoute {
         case .shop:           ShopView()
         case .friends:        FriendsView()
         case .friendDetail(let uid): FriendDetailView(friendUID: uid)
+        case .blockedPlayers: BlockedPlayersView()
         case .leaderboard:    LeaderboardView()
         case .settings:       GameSettingsView()
         case .timingProgress: TimingProgressView()

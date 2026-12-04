@@ -49,6 +49,12 @@ Deno.serve(async (req) => {
     tx,
     callerId,
     (args) => admin.rpc("record_verified_purchase", args),
+    async () => {
+      const { data, error } = await admin.rpc("edge_account_environment", {
+        p_user: callerId,
+      });
+      return error || typeof data !== "string" ? null : data;
+    },
   );
   return json(out.status, out.body);
 });

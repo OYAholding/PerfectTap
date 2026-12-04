@@ -139,13 +139,17 @@ enum BackendCodec {
                 }
             }
         }
-        for mode in GameMode.selectableModes {
+        for mode in GameMode.selectableModes where !PlayerProfile.baseBestKeys.contains(mode.bestScoreKey) {
             let key = mode.bestScoreKey
             guard !key.isEmpty else { continue }
             if let value = intValue(data[key]) {
                 p.bestScoresExtra[key] = max(p.bestScoresExtra[key] ?? 0, value)
             }
         }
+        // The five base modes live in their typed fields only. A base key in the
+        // extras (older servers repeated them there) can never override them:
+        // that stale copy is what reported Best 455 instead of 4,070 (RC-1).
+        p.foldBaseKeysOutOfExtras()
         if let boostData = data["boost"] as? [String: Any],
            let value = doubleValue(boostData["value"]) {
             p.boost = ScoreBoost(
@@ -236,9 +240,10 @@ enum BackendCodec {
         } else {
             data["boost"] = NSNull()
         }
-        for (key, value) in p.bestScoresExtra {
-            data[key] = value
+        for (key, value) in p.bestScoresExtra where !PlayerProfile.baseBestKeys.contains(key) {
+            data[key] = max(intValue(data[key]) ?? 0, value)
         }
+        data["best_scores_extra"] = p.bestScoresExtra.filter { !PlayerProfile.baseBestKeys.contains($0.key) }
         return data
     }
 }

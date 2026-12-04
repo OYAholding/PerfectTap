@@ -35,7 +35,7 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
 create function pg_temp.sv() returns bigint language sql security definer as $$
-  select state_version from private.economy_runtime
+  select state_version from private.economy_runtime where environment = 'Production'
 $$;
 create function pg_temp.data(uid uuid) returns jsonb language sql security definer as $$
   select data from private.profile_data where id = uid
@@ -167,7 +167,7 @@ select pg_temp.as_admin();
 select throws_ok($$ select public.claim_legacy_profile_fresh('adadadad-0000-0000-0000-000000000006', 'fb_adv_forge_2', pg_temp.legacy_doc()) $$,
   'P0001', 'economy_transition', 'activating: legacy claims / links are frozen');
 do $$
-declare run uuid := (select reconcile_run_id from private.economy_runtime); n int;
+declare run uuid := (select reconcile_run_id from private.economy_runtime where environment = 'Production'); n int;
 begin
   loop
     select count(*) into n from private.economy_reconcile_batch(run, 1000);
@@ -244,12 +244,14 @@ select is(pg_temp.studio('adadadad-0000-0000-0000-000000000001'), 18, 'eighteen 
 -- shape); a test account can still buy Studio items, it is only kept off competitive surfaces.
 select pg_temp.as_admin();
 select is(public.record_verified_purchase('adadadad-0000-0000-0000-000000000001', 'adv-sbx-1', 'adv-sbx-1',
-  'com.perfecttap.coins.500', 'Sandbox', now()), 'granted', 'Sandbox coin pack credited');
-select ok((select is_test_account from private.economy where user_id = 'adadadad-0000-0000-0000-000000000001'),
-  'the buyer is now a test account');
+  'com.perfecttap.coins.500', 'Sandbox', now()), 'environment_mismatch',
+  'a Sandbox coin pack on a Production account is a mismatch (owner policy 2026-12-03)');
+select ok(private.env_of('adadadad-0000-0000-0000-000000000001') = 'Production'
+  and not exists (select 1 from private.economy_events where event_key = private.iap_event_key('iap_coins', 'Sandbox', 'adv-sbx-1')),
+  'the buyer is not converted and nothing is credited');
 select pg_temp.as_user('adadadad-0000-0000-0000-000000000001');
 select is(purchase_economy_item(gen_random_uuid(), 'boom_mode.tapButton')->>'status', 'applied',
-  'a test account (e.g. the App Review account) can still buy Studio items');
+  'the Production account can still buy Studio items');
 
 -- review account
 select pg_temp.as_user('adadadad-0000-0000-0000-000000000002');

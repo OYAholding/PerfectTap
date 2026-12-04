@@ -25,7 +25,7 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
 create function pg_temp.sv() returns bigint language sql security definer as $$
-  select state_version from private.economy_runtime
+  select state_version from private.economy_runtime where environment = 'Production'
 $$;
 create function pg_temp.activate(v text) returns void language plpgsql as $$
 declare run uuid; n int;
@@ -33,7 +33,7 @@ begin
   update private.economy_configs set approved_by = coalesce(approved_by, 'pgtap'), approved_at = coalesce(approved_at, now())
   where version = v;
   perform private.economy_transition('activating', pg_temp.sv(), 'pgtap activation', v);
-  select reconcile_run_id into run from private.economy_runtime;
+  select reconcile_run_id into run from private.economy_runtime where environment = 'Production';
   loop
     select count(*) into n from private.economy_reconcile_batch(run, 1000);
     exit when n = 0;
@@ -115,12 +115,15 @@ update private.iap_products set enabled = true;
 select set_config('pt.operator', 'pgtap', true), set_config('pt.ticket', 'INC-1', true),
        set_config('pt.reason', 'pgtap purchase containment drill', true);
 do $$
-declare sv bigint; ctl text;
+declare sv bigint; env text;
 begin
-  foreach ctl in array array['sales_enabled_production', 'sales_enabled_sandbox'] loop
-    select state_version into sv from private.economy_runtime where id for update;
-    perform private.set_economy_control(ctl, 'false'::jsonb, sv, current_setting('pt.reason'),
-                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':' || ctl);
+  -- One runtime row per environment (20261204100000): each sales switch is
+  -- closed through its own environment's runtime.
+  foreach env in array array['Production', 'Sandbox'] loop
+    select state_version into sv from private.economy_runtime where environment = env for update;
+    perform private.set_economy_control('sales_enabled', 'false'::jsonb, sv, current_setting('pt.reason'),
+                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':sales-' || lower(env),
+                                        env);
   end loop;
 end $$;
 
@@ -140,27 +143,35 @@ update private.economy_shop_items set enabled = true where config_version = 'bal
 select set_config('pt.ticket', 'INC-2', true), set_config('pt.reason', 'pgtap economy containment drill', true);
 -- body of supabase/rollback/20261125200000_economy_containment.sql (psql variables inlined, no begin/commit)
 do $$
-declare rt private.economy_runtime; ctl text;
+declare rt private.economy_runtime; ctl text; env text; n int := 0;
 begin
-  select * into rt from private.economy_runtime where id for update;
-  if rt.mode = 'authoritative' then
-    perform private.economy_transition('contained', rt.state_version, current_setting('pt.reason'), null, null,
-                                       current_setting('pt.operator'), current_setting('pt.ticket') || ':contain');
-  elsif rt.mode <> 'contained' then
-    raise exception 'economy containment applies to an activated economy (mode %); use the purchase containment', rt.mode;
-  end if;
-  foreach ctl in array array['cosmetic_purchases_enabled', 'sales_enabled_production', 'sales_enabled_sandbox'] loop
-    select * into rt from private.economy_runtime where id for update;
-    perform private.set_economy_control(ctl, 'false'::jsonb, rt.state_version, current_setting('pt.reason'),
-                                        current_setting('pt.operator'), current_setting('pt.ticket') || ':' || ctl);
+  -- Every activated environment (20261204100000: one runtime row per environment).
+  foreach env in array array['Production', 'Sandbox'] loop
+    select * into rt from private.economy_runtime where environment = env for update;
+    continue when rt.mode not in ('authoritative', 'contained');
+    n := n + 1;
+    if rt.mode = 'authoritative' then
+      perform private.economy_transition('contained', rt.state_version, current_setting('pt.reason'), null, null,
+                                         current_setting('pt.operator'),
+                                         current_setting('pt.ticket') || ':contain-' || lower(env), env);
+    end if;
+    foreach ctl in array array['cosmetic_purchases_enabled', 'sales_enabled'] loop
+      select * into rt from private.economy_runtime where environment = env for update;
+      perform private.set_economy_control(ctl, 'false'::jsonb, rt.state_version, current_setting('pt.reason'),
+                                          current_setting('pt.operator'),
+                                          current_setting('pt.ticket') || ':' || ctl || '-' || lower(env), env);
+    end loop;
   end loop;
+  if n = 0 then
+    raise exception 'economy containment applies to an activated economy (no environment is activated); use the purchase containment';
+  end if;
 end $$;
 
-select is((select mode from private.economy_runtime), 'contained', 'economy containment: mode contained');
+select is((select mode from private.economy_runtime where environment = 'Production'), 'contained', 'economy containment: mode contained');
 select ok((select active from private.economy_configs where version = 'balanced-premium-rc1'),
   'economy containment keeps the approved config (coins stay pinned)');
-select is((select count(*)::int from private.support_actions where ticket like 'INC-2:%'), 4,
-  'containment transition and switches are audited');
+select is((select count(*)::int from private.support_actions where ticket like 'INC-2:%'), 3,
+  'containment transition and the activated environment''s switches are audited (Sandbox runtime still legacy)');
 select throws_like($$ select private.economy_transition('legacy', pg_temp.sv(), 'never back to legacy') $$,
   '%illegal transition contained -> legacy%', 'containment can never fall back to legacy');
 select pg_temp.as_user('dddddddd-0000-0000-0000-000000000001');

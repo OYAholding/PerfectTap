@@ -26,7 +26,7 @@ create function pg_temp.as_admin() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
 create function pg_temp.sv() returns bigint language sql security definer as $$
-  select state_version from private.economy_runtime
+  select state_version from private.economy_runtime where environment = 'Production'
 $$;
 create function pg_temp.activate(v text) returns void language plpgsql as $$
 declare run uuid; n int;
@@ -34,7 +34,7 @@ begin
   update private.economy_configs set approved_by = coalesce(approved_by, 'pgtap'), approved_at = coalesce(approved_at, now())
   where version = v;
   perform private.economy_transition('activating', pg_temp.sv(), 'pgtap activation', v);
-  select reconcile_run_id into run from private.economy_runtime;
+  select reconcile_run_id into run from private.economy_runtime where environment = 'Production';
   loop
     select count(*) into n from private.economy_reconcile_batch(run, 1000);
     exit when n = 0;

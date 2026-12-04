@@ -178,6 +178,16 @@ struct EntitlementLedger: Codable, Equatable {
 
     /// The server definitively rejected a provisionally granted non-consumable:
     /// remove the local grant (fail closed) and keep a tombstone.
+    /// Withdraws a provisional (never server-acknowledged) grant without a
+    /// tombstone: the transaction stays unfinished and can still be delivered
+    /// to the account it belongs to (environment mismatch, owner decision 2026-12-03).
+    mutating func forgetProvisional(_ transactionID: UInt64) -> [EntitlementEffect] {
+        guard let record = records[transactionID], !record.isRevoked, !record.serverAcknowledged,
+              let kind = PurchaseProductKind.kind(for: record.productID) else { return [] }
+        records.removeValue(forKey: transactionID)
+        return revocationEffects(kind, productID: record.productID)
+    }
+
     mutating func rejectProvisional(_ transactionID: UInt64) -> [EntitlementEffect] {
         guard var record = records[transactionID], !record.isRevoked, !record.serverAcknowledged,
               let kind = PurchaseProductKind.kind(for: record.productID) else { return [] }

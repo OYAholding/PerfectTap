@@ -1,0 +1,16 @@
+# Reviewed, intended guard removals (signature token). Each line is justified.
+# economy_runtime_share() now raises: callers moved to economy_runtime_share(text) / share_all().
+private.economy_runtime_share() for share
+# send_friend_request / send_duel_invitation moved their checks into shared helpers
+# (create_friend_request / invite_to_duel), which keep every check (pgTAP social_history).
+private.send_friend_request(p_friend_code text) private.profile_identity(
+private.send_friend_request(p_friend_code text) private.are_friends(
+private.send_friend_request(p_friend_code text) private.fail('cannot_add_self')
+private.send_friend_request(p_friend_code text) private.fail('already_friends')
+private.send_friend_request(p_friend_code text) private.fail('request_pending')
+private.send_duel_invitation(p_to_uid uuid, p_mode text) private.fail('invite_pending')
+# require_active_economy() delegates to require_active_economy(uuid) (same checks).
+private.require_active_economy() private.economy_runtime_share
+private.require_active_economy() private.fail('economy_disabled')
+private.require_active_economy() private.fail('economy_transition')
+private.require_active_economy() private.fail('economy_contained')

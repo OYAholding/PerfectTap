@@ -110,3 +110,55 @@ the cap; make G-ECON the fix (activate before App Review as planned) and
 consider lowering `daily_allowance` / `review_factor` in the reconcile
 thresholds instead, which is owner-approved data rather than a behaviour
 change for live clients.
+
+---
+
+## Player data, social and environment isolation (branch `fix/player-data-social-1.2.0`, 2026-12-03)
+
+Owner-mandated 1.2.0 scope. Two independent reviewers (server / client), each given the code and the owner rules, not the author's conclusions. Every finding below was verified against the code or by a rolled-back probe on a local database, then fixed with a regression test.
+
+### Audit findings that started this work
+
+| ID | Finding | Fix |
+|---|---|---|
+| RC-1 | Client codec copied base `best_*` keys into `bestScoresExtra` and encoded them over the typed best (owner's Classic shown as 455 instead of the verified 4,070) | Codec + on-load healing; server `get_my_profile` no longer repeats base keys |
+| RC-2 | `save_profile_for` replaced `best_scores` | Per-key maximum inside the upsert (atomic); score history merged by id |
+| RC-3 | Home showed the server copy, Classic only | Best of the last played mode, max of all layers, labelled with provenance |
+| S1 | Sandbox isolation missing on friends / profiles / search / leaderboard fallback | Canonical `account_environment`, pair guard trigger, RLS, RPC filters |
+| S2 | Self-reported bests readable by others | Column grants + verified/legacy-only profiles |
+| S5 | Profile sync refusals swallowed | `ProfileSyncMonitor` + banner |
+| S6 | First Sandbox purchase converted the account and deleted its leaderboard rows | Removed; pre-provisioned Sandbox identities only; mismatch recorded, never credited |
+| S7 | `submit_score` first-insert race | `ON CONFLICT … WHERE` guard (defense in depth: per-user calls were already serialised by the rate-limit row lock) |
+| Codex 1–8 | Global runtime, auto-conversion, shared value fields, leaderboard deletion, aggregate pending coins, newest-first attribution, Sandbox in legacy reconcile, random credit ids | Per-environment runtime; identity; per-transaction holds; review queue with deterministic keys; environment-scoped reconcile |
+
+### Server review (all fixed)
+
+| ID | Sev. | Finding | Fix | Test |
+|---|---|---|---|---|
+| H1 | high | A block or cross-environment Firebase friend made someone else's legacy claim fail permanently (pair trigger raised inside `on conflict do nothing`) | Claim restores only same-environment, non-blocked pairs | `social_history` H1 |
+| M1 | medium | `verify_local_restore` returned before any environment check (Sandbox restore unlocked on a Production account) | `edge_account_environment` checked first; fail closed | Deno `purchases.test.ts` |
+| M2 | medium | Blocker readable by the blocked player via direct select; self-reported `public_data` readable | Definer RLS helper; `public_data` column not granted | `social_history` M2 |
+| L1 | low | Cross-environment blocks; block list leaked other-environment profiles | Same-environment only; list filtered | `social_history` L1 |
+| L2 | low | Sandbox identities could read Production period boards | Empty for non-Production callers | `score_integrity` L2 |
+| L3 | low | Error codes distinguished unknown / other environment / blocked-by-them | One `player_unavailable` | `social_history` L3 |
+| P1 | low | Reconcile hold release could invert the ledger → economy lock order | `FOR UPDATE SKIP LOCKED` | concurrency drill |
+| P5 | info | Name anonymisation only in the delete-account function | `BEFORE DELETE` trigger on `auth.users` | `social_history` P5 |
+| — | info | `_` acted as a LIKE wildcard in search; out-of-range values in best merges | Escaped; ignored | `social_history`, `score_integrity` |
+
+Accepted / noted: P2 (pre-1.2.0 fulfilled Sandbox rows on Production accounts: 0 in Production, audited); P3 (review queue rows are not linked to later refunds — operator sees both in `support_user_overview`); P4 (an allowlisted email can be squatted before the operator creates the account: denial of service only, the operator re-allowlists another address); unverified opponent scores are visible to the other participant in their own match history (by design: the match row is shared, labelled "unverified").
+
+### Client review (all fixed)
+
+| ID | Sev. | Finding | Fix |
+|---|---|---|---|
+| H1 | high | A provisional non-consumable unlock stayed after `environment_mismatch` and was re-applied | Withdrawn (`forgetProvisional`), unfinished, persisted mismatch set |
+| H2 | high | Device-wide ledger re-applied owned items to an account of another environment | StoreKit transaction environment compared with the account's before any local grant |
+| H3 | high | Unknown previous account defaulted to Production (fail open) | Unknown fails closed; 1.1.x data seeded once |
+| M4 | medium | Mismatch alert repeated forever | Once per transaction/account, on disk |
+| M5 | medium | Offline sign-in could shelve progress / push a placeholder | Retries; never overwrite an unread server copy; never send a profile to another account |
+| M6 | medium | Duel Results offered actions for blocked/unavailable/deleted opponents | Server friendship state; unknown = no actions |
+| L7/L8 | low | Avatar of unavailable opponents; stale sync banner | Fixed |
+
+### Verification evidence
+
+pgTAP 814/814 (14 files), Deno all pass, integration 10/10, economy concurrency drill ALL OK, `scripts/qa/concurrency_scores.sh` PASS (the concurrent-save case fails on the old head), function drift check PASS (no guard lost in 37 redefined + 8 re-signed functions), real-data rehearsal on the 2026-12-03 Production backup: all player-data fingerprints identical after the 13 migrations; best-score repair dry run = 2 rows (owner Classic 455 → 4070 verified; one QA account). PerfectTapTests 395, 0 failures.
