@@ -15,7 +15,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | feature/modular-cosmetic-studio | `9f3f0ea`; PR #15 auto-marked **MERGED** (contained in release/1.2.0) |
 | main | `b69284e` (merge of PR #14 at `6de9a32`, owner G1 2026-12-03; CI 7/7 green) |
 | Marketing version / build | 1.2.0 / 6 in `project.yml`; highest uploaded build is 4 (ASC, 2026-11-29), so 6 is valid |
-| Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261114120000`; nothing from 1.2.0 deployed |
+| Production Supabase | `pgvtaotdyspwnpqtxpju`, head `20261204120000` (13 migrations of 1.2.0 + G7b deployed 2026-12-03/04); both environments `legacy`, 0 products enabled, sales closed |
 | ASC | 0 / 9 IAPs; Paid Apps Agreement not signed; SIWA not configured; live version unconfirmed |
 | Stage | Merged to main (`b69284e`). **Waiting on owner:** agreements/banking/tax, prices, final art/audio (blocks the RC tag), deploy approval, G-ECON |
 | Next authorized action | Once final art/audio are approved: RC tag `v1.2.0-rc1` on main + `hotfix/1.2.x` from it, then a Release-IAP build from the tag. Meanwhile the owner handles agreements and approvals (`docs/OWNER_APPROVAL_PACKET_1.2.0.he.md`) |
@@ -146,10 +146,10 @@ Branch `fix/player-data-social-1.2.0` (worktree `Xcode/perfect-tap-social`, from
 
 | Gate / rule | Status |
 |---|---|
-| **X1 — no IAP product or sales switch may be enabled in any environment until G7b** (`mark_test_account` is live in Production, blocked only by `iap_products.enabled = false`) | **In force** (launch session confirmed) |
-| RC tag / Release-IAP TestFlight | **Held** until this branch is merged into integration |
-| G7b — deploy migrations `20261204100000`, `20261204110000`, `20261204120000` + `verify-purchase` | Awaiting owner (backup → restore → rehearsal → `db push`) |
-| Best-score repair (`scripts/ops/reconcile_best_scores.sql`, apply) | Awaiting owner after G7b (dry run on real data: 2 rows) |
+| **X1 — no IAP product or sales switch may be enabled in any environment until G7b** (`mark_test_account` is live in Production, blocked only by `iap_products.enabled = false`) | **Lifted 2026-12-04**: G7b deployed. Products/sales still off (owner gates + Apple 409) |
+| RC tag / Release-IAP TestFlight | Unblocked: merged into integration as `6b3af6d` (2026-12-04) |
+| G7b — deploy migrations `20261204100000`, `20261204110000`, `20261204120000` + `verify-purchase` | **Deployed 2026-12-04** (owner blanket approval; backup → restore → rehearsal → `db push`) |
+| Best-score repair (`scripts/ops/reconcile_best_scores.sql`, apply) | **Applied 2026-12-04**: 2 rows, re-dry-run 0 |
 | App Review demo account (pre-provisioned Sandbox identity) | Awaiting owner (email choice) |
 
 | Date | SHA | Evidence | Result |
@@ -164,3 +164,7 @@ Branch `fix/player-data-social-1.2.0` (worktree `Xcode/perfect-tap-social`, from
 | 2026-12-04 | `895f52f` | Real-data rehearsal: Production backup (2026-12-03 21:33, head `20261114120000`) restored locally, 13 migrations applied | All player-data fingerprints identical before/after; all 16 accounts Production; owner: verified Classic 4070, Firebase Classic 455 / Combo 7210 as history, match with ethan visible to both, verified record 0–1 + Firebase 2–0 separate; repair dry run = 2 rows (owner Classic 455→4070; QA account) |
 
 Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload-rejection check.
+| 2026-12-04 | `6b3af6d` | Merge of `fix/player-data-social-1.2.0` into integration (tree = tested `55d7780`) | regression evidence of `55d7780` applies |
+| 2026-12-04 | — | G7b backup `backups/prod-20261204-1406` (roles, schema, data; local, mode 700) + local restore at prod head `20261129120000` | 65/65 tables match; 3 migrations applied on the real data: 19 players / 5 profiles kept, coins 4793 unchanged; only change: new Sandbox `economy_runtime` row (`legacy`) |
+| 2026-12-04 | `6b3af6d` | **G7b deployed**: `db push --linked` (3 migrations) + `verify-purchase`, `app-store-notifications`, `admob-ssv` | head `20261204120000`; runtime Production+Sandbox `legacy` sv 1; 0 enabled products; sales false/false; verify-purchase 401 without auth |
+| 2026-12-04 | — | Best-score repair: Production dry run, then apply (`operator=claude-launch-orchestrator`, ticket `G7b-2026-12-04`) | 2 applied (Classic 455→4070, QA Hardcore Combo 0→70); re-dry-run 0 rows |
