@@ -4,5 +4,7 @@ PerfectTap 1.2.0 — Make It Yours
 • Preview Studio: try any item or a whole collection for free before you decide. Nothing changes until you equip or unlock.
 • Practice Session: a fixed pace and length every time, so you can compare your sessions.
 • Progress and stats: follow your timing, best scores and recent sessions.
+• Friends and duels: match history, recent opponents, head-to-head records, rematch and blocking.
+• Your best scores now always show your true personal best.
 • Shop: coin packs, Remove Forced Ads and four premium skins. Cosmetics change how the game looks, sounds and feels — never timing, scoring, lives or speed.
 • Gameplay improvements, better performance and stability fixes.
