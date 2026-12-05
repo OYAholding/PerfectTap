@@ -150,7 +150,7 @@ Branch `fix/player-data-social-1.2.0` (worktree `Xcode/perfect-tap-social`, from
 | RC tag / Release-IAP TestFlight | Unblocked: merged into integration as `6b3af6d` (2026-12-04) |
 | G7b — deploy migrations `20261204100000`, `20261204110000`, `20261204120000` + `verify-purchase` | **Deployed 2026-12-04** (owner blanket approval; backup → restore → rehearsal → `db push`) |
 | Best-score repair (`scripts/ops/reconcile_best_scores.sql`, apply) | **Applied 2026-12-04**: 2 rows, re-dry-run 0 |
-| App Review demo account (pre-provisioned Sandbox identity) | Awaiting owner (email choice) |
+| App Review demo account (pre-provisioned Sandbox identity) | **Done 2026-12-05**: `perfecttap.review@oyaholding.com` allow-listed then created (Auth admin, confirmed); `account_environment = Sandbox`; password sign-in 200; credentials only in git-ignored `fastlane/metadata/review_information/` and ASC |
 
 | Date | SHA | Evidence | Result |
 |---|---|---|---|
@@ -174,3 +174,12 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 | 2026-12-04 | — | Owner reports Paid Apps Agreement, banking and tax completed | — |
 | 2026-12-04 | — | `iap_reconcile` dry run, then `PT_CONFIRM=yes iap_reconcile confirm_create:true` | **9/9 IAPs created** (create, localization, price, availability, review screenshot); read back matches `catalog.json`; nothing submitted |
 | 2026-12-04 | — | `iap_check`, `validate_release`, `iap_submission_validate` (read-only) | 9/9 READY_TO_SUBMIT (USD 0.99/1.99/3.99/9.99, 2.99, 4× 1.99); 0 automated blockers. IAP review screenshots are from `724d5f3` (2026-11-28); re-capture from the RC before submission if the shop UI differs |
+| 2026-12-05 | — | Owner: "continue now, no email needed" (device QA not run by owner) | — |
+| 2026-12-05 | — | Pre-G-ECON backup `backups/prod-20261205-1759-pre-gecon`; local G-ECON rehearsal on the 2026-12-04 Production copy | 5/5 accepted, 4793 coins, 0 disputed; cutover, Studio, Sandbox activation + sales all PASS |
+| 2026-12-05 | — | **G-ECON on Production**: `cosmetic-studio-rc1` approved (owner chat 2026-12-03); legacy → activating → reconcile (5 accepted, opening 4793, disputed 0) → authoritative; 50 shop items + 3 bundles enabled; `cosmetic_purchases_enabled` | Production `authoritative` sv 4, sales **closed** |
+| 2026-12-05 | — | **Sandbox runtime** activated → authoritative, Studio on, `sales_enabled_sandbox = true`; `iap_products.enabled` 9/9 | Sandbox `authoritative` sv 5, sales open (App Review / TestFlight) |
+| 2026-12-05 | `c371026` | Native Sign in with Apple enabled on Production auth (`client_id = com.perfecttap.app`, no secret) via `push-auth-config.sh` | `/auth/v1/settings` apple=true; bogus id_token → 400 validation_failed |
+| 2026-12-05 | `c371026` | Review notes (version + 9 IAPs) rewritten for the demo account; release notes add social + best-score lines; `iap_reconcile` update 9/9 | read back match |
+| 2026-12-05 | — | ASC version **1.2.0** created (MANUAL release, build 6); `metadata_push` (text, review info) + precheck | all checks passed |
+| 2026-12-05 | — | `inAppPurchaseSubmissions` for 9 IAPs | **Refused by Apple API**: FIRST_CONSUMABLE_MUST_BE_SUBMITTED_ON_VERSION. First IAPs must be ticked on the version page in the ASC web UI. Draft review submission `34fc4526…` holds the version (not submitted) |
+| 2026-12-05 | — | App Privacy → Purchases (Purchase History, linked, App Functionality) | **Awaiting owner** (no API; ASC web sign-in required) |
