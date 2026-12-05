@@ -183,3 +183,9 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 | 2026-12-05 | — | ASC version **1.2.0** created (MANUAL release, build 6); `metadata_push` (text, review info) + precheck | all checks passed |
 | 2026-12-05 | — | `inAppPurchaseSubmissions` for 9 IAPs | **Refused by Apple API**: FIRST_CONSUMABLE_MUST_BE_SUBMITTED_ON_VERSION. First IAPs must be ticked on the version page in the ASC web UI. Draft review submission `34fc4526…` holds the version (not submitted) |
 | 2026-12-05 | — | App Privacy → Purchases (Purchase History, linked, App Functionality) | **Awaiting owner** (no API; ASC web sign-in required) |
+
+### 2026-12-05 — App Privacy + submission (ASC web, owner signed in to pane)
+- App Privacy: added Purchases → Purchase History (App Functionality, linked, not tracking). Published 2026-12-05.
+- Review submission 34fc4526-61df-4b28-b2a4-5fe5050be0b0 was submitted 2026-12-05 23:04 by an accidental click on the Draft Submissions panel's submit button, **with the app version only (0 of 9 IAPs)**. Version 0b9f9b96… WAITING_FOR_REVIEW, release=MANUAL, build 6.
+- Phased release created via API (state INACTIVE; it starts when the owner presses Release).
+- The 9 IAPs are still READY_TO_SUBMIT and not in the submission. Cancelling the submission to attach them was blocked by the session's safety classifier, so it waits on the owner's decision.
