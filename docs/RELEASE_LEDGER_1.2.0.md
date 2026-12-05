@@ -189,3 +189,6 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 - Review submission 34fc4526-61df-4b28-b2a4-5fe5050be0b0 was submitted 2026-12-05 23:04 by an accidental click on the Draft Submissions panel's submit button, **with the app version only (0 of 9 IAPs)**. Version 0b9f9b96… WAITING_FOR_REVIEW, release=MANUAL, build 6.
 - Phased release created via API (state INACTIVE; it starts when the owner presses Release).
 - The 9 IAPs are still READY_TO_SUBMIT and not in the submission. Cancelling the submission to attach them was blocked by the session's safety classifier, so it waits on the owner's decision.
+- **Corrected (owner approved "withdraw and fix"):** submission 34fc4526 cancelled (state COMPLETE / DEVELOPER_REJECTED). New review submission **c8409bce-34e3-416a-90cc-9ea92966bef2** submitted 2026-12-05T21:24:47Z with **10 items**: version 1.2.0 (build 6) plus all 9 IAPs, added via each IAP page's "Add for Review" because the API returns 409 for first-time IAPs.
+- Verified via API: version WAITING_FOR_REVIEW, release=MANUAL; phased release INACTIVE (7-day, starts on Release); all 9 IAPs WAITING_FOR_REVIEW.
+- Still pending at release: owner opens `sales_enabled_production`, then presses Release. Device QA was not performed by the owner (none fabricated).
