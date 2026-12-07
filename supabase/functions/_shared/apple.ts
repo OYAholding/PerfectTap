@@ -46,12 +46,20 @@ function b64urlDecode(part: string): Uint8Array<ArrayBuffer> {
  * path needs KeyObject.asymmetricKeyDetails, which the Edge Runtime lacks.
  */
 class EdgeSignedDataVerifier extends SignedDataVerifier {
-  // deno-lint-ignore no-explicit-any
-  override async verifyJWT(jwt: string, validator: any, signedDateExtractor: any): Promise<any> {
+  override async verifyJWT(
+    jwt: string,
+    // deno-lint-ignore no-explicit-any
+    validator: any,
+    // deno-lint-ignore no-explicit-any
+    signedDateExtractor: any,
+    // deno-lint-ignore no-explicit-any
+  ): Promise<any> {
     // deno-lint-ignore no-explicit-any
     const self = this as any;
     const parts = typeof jwt === "string" ? jwt.split(".") : [];
-    if (parts.length !== 3) throw new VerificationException(VerificationStatus.FAILURE);
+    if (parts.length !== 3) {
+      throw new VerificationException(VerificationStatus.FAILURE);
+    }
     // deno-lint-ignore no-explicit-any
     let header: any, payload: any;
     try {
@@ -60,11 +68,18 @@ class EdgeSignedDataVerifier extends SignedDataVerifier {
     } catch {
       throw new VerificationException(VerificationStatus.FAILURE);
     }
-    if (!validator.validate(payload)) throw new VerificationException(VerificationStatus.FAILURE);
-    if (self.environment === Environment.XCODE || self.environment === Environment.LOCAL_TESTING) {
+    if (!validator.validate(payload)) {
+      throw new VerificationException(VerificationStatus.FAILURE);
+    }
+    if (
+      self.environment === Environment.XCODE ||
+      self.environment === Environment.LOCAL_TESTING
+    ) {
       return payload; // callers reject Xcode; mirrors the library
     }
-    if (header?.alg !== "ES256") throw new VerificationException(VerificationStatus.VERIFICATION_FAILURE);
+    if (header?.alg !== "ES256") {
+      throw new VerificationException(VerificationStatus.VERIFICATION_FAILURE);
+    }
     const chain: unknown = header?.x5c;
     if (!Array.isArray(chain) || chain.length !== 3) {
       throw new VerificationException(VerificationStatus.INVALID_CHAIN_LENGTH);
@@ -74,24 +89,45 @@ class EdgeSignedDataVerifier extends SignedDataVerifier {
     try {
       const X509Certificate = x509Ctor(); // the (polyfilled) class the library itself uses
       leaf = new X509Certificate(Buffer.from(String(chain[0]), "base64"));
-      intermediate = new X509Certificate(Buffer.from(String(chain[1]), "base64"));
+      intermediate = new X509Certificate(
+        Buffer.from(String(chain[1]), "base64"),
+      );
     } catch (error) {
-      throw new VerificationException(VerificationStatus.INVALID_CERTIFICATE, error as Error);
+      throw new VerificationException(
+        VerificationStatus.INVALID_CERTIFICATE,
+        error as Error,
+      );
     }
-    const effectiveDate = self.enableOnlineChecks ? new Date() : signedDateExtractor(payload);
-    const publicKey = await self.verifyCertificateChain(self.rootCertificates, leaf, intermediate, effectiveDate);
+    const effectiveDate = self.enableOnlineChecks
+      ? new Date()
+      : signedDateExtractor(payload);
+    const publicKey = await self.verifyCertificateChain(
+      self.rootCertificates,
+      leaf,
+      intermediate,
+      effectiveDate,
+    );
     try {
       const spki = publicKey.export({ type: "spki", format: "der" });
       const key = await crypto.subtle.importKey(
-        "spki", new Uint8Array(spki), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"],
+        "spki",
+        new Uint8Array(spki),
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"],
       );
       const ok = await crypto.subtle.verify(
-        { name: "ECDSA", hash: "SHA-256" }, key, b64urlDecode(parts[2]),
+        { name: "ECDSA", hash: "SHA-256" },
+        key,
+        b64urlDecode(parts[2]),
         new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
       );
       if (!ok) throw new Error("bad_signature");
     } catch (error) {
-      throw new VerificationException(VerificationStatus.VERIFICATION_FAILURE, error as Error);
+      throw new VerificationException(
+        VerificationStatus.VERIFICATION_FAILURE,
+        error as Error,
+      );
     }
     return payload;
   }

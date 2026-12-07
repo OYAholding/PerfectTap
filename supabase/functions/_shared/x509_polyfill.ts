@@ -49,7 +49,8 @@ export function makePolyfilledX509(Native: AnyCtor): AnyCtor {
       return Buffer.from(this.#der);
     }
     toString(): string {
-      const b64 = this.#der.toString("base64").match(/.{1,64}/g)?.join("\n") ?? "";
+      const b64 = this.#der.toString("base64").match(/.{1,64}/g)?.join("\n") ??
+        "";
       return `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`;
     }
     toJSON(): string {
@@ -82,10 +83,15 @@ export function installX509Polyfill(sampleDer: Buffer): void {
   for (const target of [cjsCrypto, nodeCrypto]) {
     try {
       Object.defineProperty(target, "X509Certificate", {
-        value: Poly, writable: true, configurable: true, enumerable: true,
+        value: Poly,
+        writable: true,
+        configurable: true,
+        enumerable: true,
       });
     } catch {
-      try { (target as Record<string, unknown>).X509Certificate = Poly; } catch { /* frozen */ }
+      try {
+        (target as Record<string, unknown>).X509Certificate = Poly;
+      } catch { /* frozen */ }
     }
   }
 }
@@ -97,5 +103,6 @@ export function x509Ctor(): any {
 
 export function x509PolyfillActive(): boolean {
   const require = createRequire(import.meta.url);
-  return require("node:crypto").X509Certificate?.name === "X509CertificatePolyfill";
+  return require("node:crypto").X509Certificate?.name ===
+    "X509CertificatePolyfill";
 }
