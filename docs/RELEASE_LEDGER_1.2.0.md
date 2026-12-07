@@ -198,3 +198,4 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 - Production: authoritative, Studio open, hold off, **sales_enabled_production=false**. Sandbox sales on. 50/50 shop items and 3/3 bundles enabled.
 - purchase_ledger 0 rows, app_store_notifications 0 rows; the demo account was not used by App Review. No live Apple-signed fulfillment evidence yet.
 - Activation procedure: `docs/COMMERCIAL_ACTIVATION_1.2.0.md`. Nothing enabled; awaiting owner approval.
+- **2026-12-07 17:49:36Z — Production sales OPEN** (owner approved "Open sales now"; Step 0 Sandbox check skipped by owner decision). `set_economy_control('sales_enabled_production', true)`, ticket LAUNCH-1.2.0-sales, audited in support_actions; Production state_version 4→5. `get_iap_sales_status()` → production.salesEnabled=true, 9 products. Clients refresh within ≤10 min. First live Production purchase not yet observed.
