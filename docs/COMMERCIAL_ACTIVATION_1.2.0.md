@@ -1,5 +1,8 @@
 # PerfectTap 1.2.0: Commercial Activation Procedure (Production sales)
 
+> **STATUS 2026-12-07: DONE.** Production sales opened 17:49Z, closed 18:1xZ (INC-1.2.0-invalid-signature), fixed (verify-purchase/app-store-notifications v4), reopened 18:36Z. First real purchase verified end to end at 18:37Z. See RELEASE_LEDGER_1.2.0.md.
+> Lesson: Step 0 (a real Apple-signed JWS through the deployed function) is **mandatory** for any future change to the verification path. `scripts/edge-verify-e2e/run.sh` must pass before deploying.
+
 Status snapshot (read-only, 2026-12-07):
 - 1.2.0 (build 6) is `READY_FOR_SALE`, released 2026-12-06 20:07 UTC (22:07 Israel). The release type was changed to SCHEDULED, so it went out automatically and not through manual Release. Phased release is ACTIVE, day 1 of 7.
 - All 9 IAPs are `APPROVED`, and all 9 are `enabled` in `private.iap_products`.
