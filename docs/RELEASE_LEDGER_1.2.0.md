@@ -213,3 +213,4 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 - Integrity (18:4xZ): 5 accounts, 0 negative balances, 0 unfulfilled ledger rows, 0 unattributed. `rate_limits` shows only the owner ever called verify-purchase (2 calls: 18:05 failure, 18:37 success), so **no customer was affected by the incident**.
 - Open: credit for the owner's 18:05 incident purchase, pending confirmation of the product (`private.support_adjust_balance`, audited). ASSN/refund still has no live evidence (shows on the first real refund; `pt-support.sh refund-watch`).
 - Follow-up for 1.2.1 (client): treat `invalid_signature` / server-config errors as retryable (do not `finish()`), so a server fault can't consume a paid transaction again.
+- Owner declined a credit for the 18:05 incident purchase ("no need to credit"). Incident closed.
