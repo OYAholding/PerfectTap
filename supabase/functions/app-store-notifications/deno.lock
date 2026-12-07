@@ -3,7 +3,8 @@
   "specifiers": {
     "npm:@apple/app-store-server-library@3.1.0": "3.1.0",
     "npm:@supabase/supabase-js@2.119.0": "2.119.0",
-    "npm:@supabase/supabase-js@2.49.4": "2.49.4"
+    "npm:@supabase/supabase-js@2.49.4": "2.49.4",
+    "npm:jsrsasign@11.1.5": "11.1.5"
   },
   "npm": {
     "@apple/app-store-server-library@3.1.0": {
@@ -374,7 +375,8 @@
   "workspace": {
     "dependencies": [
       "npm:@apple/app-store-server-library@3.1.0",
-      "npm:@supabase/supabase-js@2.119.0"
+      "npm:@supabase/supabase-js@2.119.0",
+      "npm:jsrsasign@11.1.5"
     ]
   }
 }
