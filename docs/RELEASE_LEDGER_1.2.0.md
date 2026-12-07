@@ -192,3 +192,9 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 - **Corrected (owner approved "withdraw and fix"):** submission 34fc4526 cancelled (state COMPLETE / DEVELOPER_REJECTED). New review submission **c8409bce-34e3-416a-90cc-9ea92966bef2** submitted 2026-12-05T21:24:47Z with **10 items**: version 1.2.0 (build 6) plus all 9 IAPs, added via each IAP page's "Add for Review" because the API returns 409 for first-time IAPs.
 - Verified via API: version WAITING_FOR_REVIEW, release=MANUAL; phased release INACTIVE (7-day, starts on Release); all 9 IAPs WAITING_FOR_REVIEW.
 - Still pending at release: owner opens `sales_enabled_production`, then presses Release. Device QA was not performed by the owner (none fabricated).
+
+### 2026-12-07 — Post-approval readiness (read-only)
+- 1.2.0 build 6 READY_FOR_SALE since 2026-12-06 20:07Z (release type SCHEDULED, not manual); phased ACTIVE, day 1. All 9 IAPs APPROVED.
+- Production: authoritative, Studio open, hold off, **sales_enabled_production=false**. Sandbox sales on. 50/50 shop items and 3/3 bundles enabled.
+- purchase_ledger 0 rows, app_store_notifications 0 rows; the demo account was not used by App Review. No live Apple-signed fulfillment evidence yet.
+- Activation procedure: `docs/COMMERCIAL_ACTIVATION_1.2.0.md`. Nothing enabled; awaiting owner approval.
