@@ -84,7 +84,7 @@ def main():
         rgb, a = tok(name)
         fgs.append((f"{name} {'#%02X%02X%02X' % rgb}" + (f" @{a}" if a < 1 else ""), rgb, a))
     # Current app alphas seen in the audit (white text at low opacity).
-    for a in (0.45, 0.4, 0.25):
+    for a in (0.45, 0.4, 0.35, 0.3, 0.25):
         fgs.append((f"current app: white @{a}", white, a))
     for fl, frgb, fa in fgs:
         for bl, brgb in bgs:
