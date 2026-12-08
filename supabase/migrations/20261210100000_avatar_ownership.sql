@@ -253,7 +253,7 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if jsonb_typeof(new.data->'owned_items') = 'array' and private.avatar_runtime_is_legacy(new.id) then
     insert into private.avatar_ownership_baseline (user_id, item_id, source)
-    select distinct new.id, c.item_id
+    select distinct new.id, c.item_id, 'legacy_runtime'
     from jsonb_array_elements_text(new.data->'owned_items') o(x)
     join private.avatar_catalog c on c.item_id = o.x and c.tier = 'legacy_priced'
     on conflict (user_id, item_id) do nothing;

@@ -1,7 +1,6 @@
 # Avatar ownership enforcement (PerfectTap 1.2.1, task B4)
 
-Status: **local engineering only, statically reviewed, not yet run.** No production access, no deploy.
-The deploy needs owner approval.
+Status: **local engineering only, verified on an isolated local stack on 2026-12-08** (project `perfecttap-121`, ports 558xx, Supabase CLI 2.119.0, Postgres 17). No production access, no deploy. The deploy needs owner approval.
 
 - Migration: `supabase/migrations/20261210100000_avatar_ownership.sql`
 - Tests:
@@ -132,40 +131,117 @@ The migration updates and deletes nothing in existing profile, avatar, duel, inv
 5. **Future avatars** must be added to `avatar_catalog` as `ledger_only`. An avatar sold in the shop but missing from the catalog is refused (fail closed).
 6. **Privileged roles** (owner `postgres`, `service_role`, `supabase_admin`, and platform roles such as `pg_read_all_data` members) can still read the column. This is by design: the criterion is that no non-service, non-owner client role can read it.
 
-## 5. Verification
+## 5. Verification (run 2026-12-08, isolated stack)
 
-Static review is done; everything below still has to run in the B4 Docker slot on an isolated stack.
+### Bug found and fixed by the run
 
-### pgTAP (`avatar_ownership.test.sql`)
+The legacy-runtime capture trigger's `INSERT` was missing the `source` value ("INSERT has more target columns than expressions"). On the first run, every save with `owned_items` in `legacy` mode failed. That broke `avatar_ownership`, `economy_adversarial`, `economy_hardening` and `economy_runtime`. The fix adds the missing `'legacy_runtime'` value; no assertion was changed.
+
+### pgTAP: `supabase test db`
+
+All 15 files pass: **895 tests, Result: PASS**.
+
+| file | tests |
+|---|---|
+| avatar_ownership | 81 |
+| cosmetic_studio_catalog | 51 |
+| economy_adversarial | 73 |
+| economy_hardening | 31 |
+| economy_ledger | 20 |
+| economy_runtime | 136 |
+| economy_sources | 124 |
+| environment_isolation | 61 |
+| perfecttap | 70 |
+| purchase_ledger | 42 |
+| sales_gate | 32 |
+| score_integrity | 41 |
+| season_calendar | 35 |
+| social_history | 68 |
+| support_operations | 30 |
+
+**One existing expectation was changed.** `perfecttap.test.sql` asserted that a forged `equipped_avatar: "cat"` is shown to other players. That asserted the vulnerability itself (V3 §5.1, §5.4 "arbitrary string → reset"), so it now expects `avatar_default`.
+
+### What the avatar_ownership suite covers
 
 - **Catalog:** tiers and the closed `legacy_priced` set.
-- **Legitimate owners kept and shown to others:** ledger purchase, season grant, starter grant, migration baseline, and a post-deploy Firebase snapshot claim.
-- **Manipulation reset:** unowned priced id, arbitrary string, non-string value, forged `owned_items`, forged `public_data.equipped_avatar` and forged `profile_data`.
+- **Legitimate owners kept and shown to others:** ledger purchase, season grant, starter grant through the real path, migration baseline, and a post-deploy Firebase snapshot claim through `claim_legacy_profile_fresh`.
+- **Manipulation reset:**
+  - unowned priced id;
+  - arbitrary string;
+  - non-string value;
+  - forged `owned_items`, forged `public_data.equipped_avatar` and forged `profile_data`.
 - **`ledger_only`:** `owned_items` and grandfathered rows never entitle; a grant does; an inactive item is refused even with a ledger record.
-- **Sandbox in legacy mode:** same `ledger_only` rules; legacy capture is restricted to `legacy_priced`.
-- **Existing exposure without a new save:** every read RPC returns `avatar_default`, the stored value is untouched, and the next save resets it. Completed-duel history is unchanged.
+- **Sandbox in legacy mode:** same `ledger_only` rules; capture is restricted to `legacy_priced`.
+- **Existing exposure without a new save:**
+  - Every read RPC returns `avatar_default`: `get_player_profiles` (both fields), `search_players`, `get_recent_players`, `get_match_history`, `get_blocked_players`, and both v2 boards.
+  - The stored value is untouched, and the next save resets it.
+  - Completed-duel history is unchanged.
 - **New snapshots filtered:** friend request, rematch invitation, new duel.
-- **1.2.0:** v1 returns exact, non-empty JSON.
-- **Effective privileges:**
-  - `has_table_privilege` and `has_column_privilege` for anon, authenticated, PUBLIC and authenticator;
-  - every role reachable through `authenticator` except `service_role`;
-  - `role_table_grants` and `role_column_grants`;
-  - role memberships and `pg_default_acl`;
-  - RLS policies and Realtime publication;
-  - a direct `select avatar` as authenticated and as anon.
-- **v2:** ACL equals v1; invoker shape; v1 return types unchanged.
-- **Baselines:** frozen.
+- **1.2.0:** v1 boards return the exact, non-empty JSON.
+- **Privileges, v2 ACL parity and frozen baselines:** see below.
 
-The existing `perfecttap.test.sql` asserted the old, vulnerable behavior: a forged `equipped_avatar: "cat"` was visible to others. It now expects `avatar_default`.
+### Integration (real PostgREST + Auth)
 
-### Integration (`avatar_ownership.test.ts`)
+`avatar_ownership.test.ts`: **3 passed, 0 failed.**
 
-- A real PostgREST `GET /rest/v1/profiles?select=avatar` as anon and as authenticated is refused with `42501`; `select=*` is also refused.
-- A `ledger_only` id is reset on save and filtered on read in every runtime mode.
-- The v1 leaderboard is decoded with the 1.2.0 decoder rules: non-empty, exact keys and values.
-- v2 adds the effective avatar.
+Raw responses:
 
-The Swift script decodes the same payload with the verbatim 1.2.0 `Row` struct. It fails on a decode error **or** an empty result, because the app's `try?` would otherwise hide a regression.
+- `GET /rest/v1/profiles?select=avatar`
+  - as anon: HTTP 401, `42501 permission denied for table profiles`;
+  - as authenticated: HTTP 403, `42501`.
+- `select=id,username` as authenticated: HTTP 200.
+
+### 1.2.0 decoder
+
+`decoder_compat_1_2_0.swift` ran on the real v1 payload `[{"username":…,"score":4242,"verified":true}]`. Output: `OK: 1.2.0 decoder read 1 row(s)`, rc 0. Negative control: `[]` gives rc 1.
+
+### Effective privileges, measured after all migrations
+
+**Access to `public.profiles`:**
+
+| role | table SELECT | `avatar` SELECT | `username` SELECT |
+|---|---|---|---|
+| anon | f | f | f |
+| authenticated | f | **f** | t |
+| PUBLIC | f | f | f |
+| authenticator | f | f | f |
+| service_role | t | t | t |
+| postgres (owner) | t | t | t |
+
+**Every role that can read `avatar`:**
+
+- `postgres` (owner) and `service_role`.
+- `supabase_admin` (superuser).
+- `pg_read_all_data`, `supabase_read_only_user` and `supabase_etl_admin`: platform roles, none reachable through PostgREST.
+
+`authenticator` can switch only to `anon`, `authenticated` and `service_role`. `anon` and `authenticated` are members of no role.
+
+**Grants and policies:**
+
+- `relacl` on `profiles`: `postgres` and `service_role` only.
+- Column ACLs: `authenticated=r` on `id`, `username`, `level`, `created_at` and `updated_at` only. `avatar`, `best_scores` and `public_data` have no client grant.
+- `role_table_grants`: `postgres` and `service_role` only.
+- `role_column_grants`: no `avatar` grant to `anon`, `authenticated` or `PUBLIC`.
+- RLS is enabled, with one policy: `SELECT` to `{authenticated}`, using `private.rls_profile_visible(id)`.
+- `profiles` is not in the Realtime publication.
+
+**`pg_default_acl` interpretation:**
+
+- **Tables:** `postgres` in `public` grants new tables (`r`) to `postgres` and `service_role` only. So a table created by the migrations is never auto-readable by clients; this is what the pgTAP check asserts.
+  - `supabase_admin`'s defaults in `public` grant tables to anon and authenticated. They apply only to objects `supabase_admin` creates. `profiles` and every app table are owned by `postgres`, so they do not apply.
+  - `postgres` in `public` still grants sequences (`S`) to anon and authenticated. That is not relevant to `avatar`.
+- **Functions (residual):** `postgres` in `public` grants new functions (`f`) to `authenticated` and `service_role`. A new public function is therefore client-callable unless it revokes explicitly. This migration revokes and re-grants every new function explicitly, and the existing guard refuses public `SECURITY DEFINER` functions.
+
+**v1/v2 grant parity:** `proacl` of each v2 object equals its v1 counterpart.
+
+- `get_leaderboard` and `get_leaderboard_v2`: `authenticated`, `service_role`. `board_avatar` has the same grants.
+- Period boards, public and private: `authenticated` only.
+- The public v2 functions are `SECURITY INVOKER` and `STABLE`, like v1.
+
+### Not run, and why
+
+- `supabase/tests/integration/backend.test.ts`, the existing end-to-end suite. It needs Edge Functions, Realtime and a fake Firebase. Its `run.sh` is wired to the 556xx stack, and the isolated stack was started without those services. The changes it would exercise (duels, friend requests, claims, Realtime rows) are covered at the database level by pgTAP.
+- A data-bearing upgrade: applying this migration onto a database that already holds profiles. On the fresh stack the capture inserted 0 rows. The capture selection itself is tested through `avatar_baseline_candidates()` and `avatar_legacy_baseline_candidates()`, which are the exact queries the migration uses.
 
 ## 6. Open questions
 
