@@ -264,33 +264,75 @@ revoke all on function private.avatar_capture_legacy_runtime() from public, anon
 create trigger profile_data_avatar_legacy_capture after insert or update of data on private.profile_data
   for each row execute function private.avatar_capture_legacy_runtime();
 
--- Snapshot tables (read directly by the app and published to Realtime): new
--- rows carry only entitled avatars, whatever the code path (profile_identity,
--- invite_to_duel / create_friend_request reading profiles.avatar, operator SQL).
--- Existing rows are not rewritten.
+-- Snapshot tables (read directly by the app and published to Realtime): a
+-- snapshot avatar that is written (INSERT, or an UPDATE that changes it) must be
+-- entitled, whatever the code path (profile_identity, invite_to_duel /
+-- create_friend_request reading profiles.avatar, operator SQL). Values an UPDATE
+-- leaves unchanged are kept as they are, so existing rows and completed-duel
+-- history are never rewritten.
 create or replace function private.avatar_snapshot_guard()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if tg_table_name in ('friend_requests', 'duel_invitations') then
-    new.from_avatar := private.avatar_or_default(new.from_uid, new.from_avatar);
-    new.to_avatar := private.avatar_or_default(new.to_uid, new.to_avatar);
+    if tg_op = 'INSERT' or new.from_avatar is distinct from old.from_avatar or new.from_uid is distinct from old.from_uid then
+      new.from_avatar := private.avatar_or_default(new.from_uid, new.from_avatar);
+    end if;
+    if tg_op = 'INSERT' or new.to_avatar is distinct from old.to_avatar or new.to_uid is distinct from old.to_uid then
+      new.to_avatar := private.avatar_or_default(new.to_uid, new.to_avatar);
+    end if;
   elsif tg_table_name = 'duels' then
-    if tg_op = 'INSERT' then
-      if new.host_avatar is not null then new.host_avatar := private.avatar_or_default(new.host_id, new.host_avatar); end if;
-      if new.guest_avatar is not null then new.guest_avatar := private.avatar_or_default(new.guest_id, new.guest_avatar); end if;
-    elsif new.guest_id is not null and new.guest_id is distinct from old.guest_id and new.guest_avatar is not null then
+    if new.host_avatar is not null and (tg_op = 'INSERT' or new.host_avatar is distinct from old.host_avatar
+                                         or new.host_id is distinct from old.host_id) then
+      new.host_avatar := private.avatar_or_default(new.host_id, new.host_avatar);
+    end if;
+    if new.guest_avatar is not null and (tg_op = 'INSERT' or new.guest_avatar is distinct from old.guest_avatar
+                                          or new.guest_id is distinct from old.guest_id) then
       new.guest_avatar := private.avatar_or_default(new.guest_id, new.guest_avatar);
     end if;
   end if;
   return new;
 end $$;
 revoke all on function private.avatar_snapshot_guard() from public, anon, authenticated, service_role;
-create trigger avatar_snapshot_guard before insert on public.friend_requests
-  for each row execute function private.avatar_snapshot_guard();
-create trigger avatar_snapshot_guard before insert on public.duel_invitations
-  for each row execute function private.avatar_snapshot_guard();
-create trigger avatar_snapshot_guard before insert or update of guest_id on public.duels
-  for each row execute function private.avatar_snapshot_guard();
+create trigger avatar_snapshot_guard before insert or update of from_uid, from_avatar, to_uid, to_avatar
+  on public.friend_requests for each row execute function private.avatar_snapshot_guard();
+create trigger avatar_snapshot_guard before insert or update of from_uid, from_avatar, to_uid, to_avatar
+  on public.duel_invitations for each row execute function private.avatar_snapshot_guard();
+create trigger avatar_snapshot_guard before insert or update of host_id, host_avatar, guest_id, guest_avatar
+  on public.duels for each row execute function private.avatar_snapshot_guard();
+
+-- Legacy claim (F-B4-1). claim_legacy_profile saves the Firebase profile
+-- (save_profile_for) BEFORE it inserts the private.legacy_claims row, so at save
+-- time the Firebase-snapshot baseline is not linked yet and the write guards
+-- store 'avatar_default'. Once the claim row exists (same transaction), put back
+-- the avatar the claim itself wrote — read from the same legacy.players row the
+-- claim copied — when it is now entitled and the guard replaced it. Touches only
+-- the claiming account, only fields that hold 'avatar_default', only with the
+-- legacy snapshot value; a claim that saved no profile (no legacy.players row)
+-- changes nothing.
+create or replace function private.avatar_restore_on_legacy_claim()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare lp jsonb; k text; v text;
+begin
+  select p.data into lp from legacy.players p where p.firebase_uid = new.firebase_uid;
+  if lp is null then return null; end if;
+  foreach k in array array['avatar', 'equipped_avatar'] loop
+    v := case when jsonb_typeof(lp->k) = 'string' then lp->>k end;
+    if v is not null and v <> 'avatar_default' and private.avatar_entitled(new.user_id, v) then
+      update private.profile_data set data = jsonb_set(data, array[k], to_jsonb(v))
+      where id = new.user_id and data->>k = 'avatar_default';
+      if k = 'avatar' then
+        update public.profiles set avatar = v where id = new.user_id and avatar = 'avatar_default';
+      else
+        update public.profiles set public_data = jsonb_set(public_data, '{equipped_avatar}', to_jsonb(v))
+        where id = new.user_id and public_data->>'equipped_avatar' = 'avatar_default';
+      end if;
+    end if;
+  end loop;
+  return null;
+end $$;
+revoke all on function private.avatar_restore_on_legacy_claim() from public, anon, authenticated, service_role;
+create trigger avatar_restore_on_legacy_claim after insert on private.legacy_claims
+  for each row execute function private.avatar_restore_on_legacy_claim();
 
 -- ---------------------------------------------------------------------------
 -- E. Read filtering (bodies from their head definitions; only avatar fields change)

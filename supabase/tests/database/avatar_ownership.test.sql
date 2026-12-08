@@ -9,7 +9,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(81);
+select plan(92);
 
 insert into private.sandbox_identity_allowlist (email, ticket, reason, created_by)
 values ('sbx@avatar.local', 'T-AV', 'pgtap sandbox identity', 'pgtap');
@@ -21,6 +21,7 @@ insert into auth.users (id, email, aud, role) values
   ('a7a00000-0000-0000-0000-000000000005', 'attack@avatar.local', 'authenticated', 'authenticated'),
   ('a7a00000-0000-0000-0000-000000000006', 'viewer@avatar.local', 'authenticated', 'authenticated'),
   ('a7a00000-0000-0000-0000-000000000007', 'claim@avatar.local', 'authenticated', 'authenticated'),
+  ('a7a00000-0000-0000-0000-000000000008', 'claim8@avatar.local', 'authenticated', 'authenticated'),
   ('a7a00000-0000-0000-0000-000000000009', 'sbx@avatar.local', 'authenticated', 'authenticated');
 
 create function pg_temp.as_user(uid uuid) returns void language sql as $$
@@ -171,10 +172,29 @@ insert into private.avatar_ownership_legacy_baseline (firebase_uid, item_id)
 select firebase_uid, item_id from private.avatar_legacy_baseline_candidates() where firebase_uid = 'fb_av_seven';
 select is(public.claim_legacy_profile_fresh('a7a00000-0000-0000-0000-000000000007', 'fb_av_seven')->>'status', 'claimed',
   'legacy claim');
-select pg_temp.as_user('a7a00000-0000-0000-0000-000000000007');
-select save_profile('{"username":"claim_seven","avatar":"avatar_king","equipped_avatar":"avatar_king"}'::jsonb);
-select pg_temp.as_admin();
-select is(pg_temp.avatar('a7a00000-0000-0000-0000-000000000007'), 'avatar_king', 'legacy claim: Firebase avatar is kept');
+-- F-B4-1: no re-save. claim_legacy_profile saves before it inserts the claim row;
+-- the owned Firebase avatar must survive that very first save, or a 1.2.0 client
+-- reads avatar_default back and saves it over the owned avatar.
+select is(pg_temp.avatar('a7a00000-0000-0000-0000-000000000007'), 'avatar_king',
+  'legacy claim: Firebase avatar kept by the claim save itself (profiles.avatar, no re-save)');
+select is(pg_temp.pub('a7a00000-0000-0000-0000-000000000007')->>'equipped_avatar', 'avatar_king',
+  'legacy claim: public_data.equipped_avatar kept (no re-save)');
+select is((pg_temp.data('a7a00000-0000-0000-0000-000000000007')->>'avatar') || ':'
+          || (pg_temp.data('a7a00000-0000-0000-0000-000000000007')->>'equipped_avatar'), 'avatar_king:avatar_king',
+  'legacy claim: own profile_data avatar / equipped_avatar kept (no re-save)');
+-- ...but only what the Firebase snapshot entitles: a group-B id is not restored.
+insert into legacy.players (firebase_uid, username, friend_code, data) values
+  ('fb_av_eight', 'claim_eight', null,
+   '{"username":"claim_eight","owned_items":["avatar_ghost"],"avatar":"avatar_ghost","equipped_avatar":"avatar_ghost"}'::jsonb);
+insert into private.legacy_snapshot_uids values ('fb_av_eight');
+insert into private.avatar_ownership_legacy_baseline (firebase_uid, item_id)
+select firebase_uid, item_id from private.avatar_legacy_baseline_candidates() where firebase_uid = 'fb_av_eight';
+select is(public.claim_legacy_profile_fresh('a7a00000-0000-0000-0000-000000000008', 'fb_av_eight')->>'status', 'claimed',
+  'legacy claim (group-B avatar)');
+select is(pg_temp.avatar('a7a00000-0000-0000-0000-000000000008') || ':'
+          || (pg_temp.pub('a7a00000-0000-0000-0000-000000000008')->>'equipped_avatar') || ':'
+          || (pg_temp.data('a7a00000-0000-0000-0000-000000000008')->>'equipped_avatar'),
+  'avatar_default:avatar_default:avatar_default', 'legacy claim: a non-entitled Firebase avatar is not restored');
 
 -- ================== direct API manipulation (§5.4 row 2-3) ==================
 select pg_temp.as_user('a7a00000-0000-0000-0000-000000000005');
@@ -318,6 +338,23 @@ select save_profile('{"username":"attack_five","avatar":"avatar_devil","equipped
 select pg_temp.as_admin();
 select is(pg_temp.avatar('a7a00000-0000-0000-0000-000000000005'), 'avatar_default', 'the next save resets it');
 
+-- F-B4-5 / F-B4-4: forged sender AND recipient snapshots, on INSERT and UPDATE;
+-- an UPDATE that leaves a snapshot unchanged never rewrites it.
+insert into public.friend_requests (from_uid, to_uid, from_username, from_avatar, to_username, to_avatar)
+values ('a7a00000-0000-0000-0000-000000000003', 'a7a00000-0000-0000-0000-000000000001', 'x', 'avatar_dragon', 'y', 'avatar_devil')
+returning id as fr \gset
+select is((select from_avatar || ':' || to_avatar from public.friend_requests where id = :'fr'), 'avatar_default:avatar_default',
+  'forged sender and recipient avatars on INSERT are filtered');
+update public.friend_requests set to_avatar = 'avatar_ninja', from_avatar = 'avatar_king' where id = :'fr';
+select is((select from_avatar || ':' || to_avatar from public.friend_requests where id = :'fr'), 'avatar_default:avatar_ninja',
+  'snapshot UPDATE: forged value filtered, entitled value kept');
+alter table public.friend_requests disable trigger avatar_snapshot_guard;
+update public.friend_requests set from_avatar = 'avatar_devil' where id = :'fr';
+alter table public.friend_requests enable trigger avatar_snapshot_guard;
+update public.friend_requests set status = 'cancelled', responded_at = now() where id = :'fr';
+select is((select from_avatar from public.friend_requests where id = :'fr'), 'avatar_devil',
+  'an UPDATE that does not touch the snapshot leaves the existing value as it is (no repair)');
+
 -- ============================ effective privileges ============================
 select ok(not has_column_privilege('anon', 'public.profiles', 'avatar', 'SELECT'), 'anon: no SELECT(avatar)');
 select ok(not has_column_privilege('authenticated', 'public.profiles', 'avatar', 'SELECT'), 'authenticated: no SELECT(avatar)');
@@ -369,6 +406,8 @@ select is(pg_temp.acl('public.get_period_leaderboard_v2(text,text,integer)'),
   pg_temp.acl('public.get_period_leaderboard(text,text,integer)'), 'get_period_leaderboard_v2 has exactly the grants of v1');
 select is(pg_temp.acl('private.get_period_leaderboard_v2(text,text,integer)'),
   pg_temp.acl('private.get_period_leaderboard(text,text,integer)'), 'private period body v2 has exactly the grants of v1');
+select is(pg_temp.acl('private.board_avatar(uuid)'), pg_temp.acl('public.get_leaderboard(text,integer)'),
+  'F-B4-8: board_avatar has exactly the grants of v1 get_leaderboard');
 select ok(not (select prosecdef from pg_proc where oid = 'public.get_leaderboard_v2(text,integer)'::regprocedure)
           and not (select prosecdef from pg_proc where oid = 'public.get_period_leaderboard_v2(text,text,integer)'::regprocedure),
   'public v2 functions are SECURITY INVOKER like v1');
@@ -387,6 +426,18 @@ select ok(not has_table_privilege('authenticated', 'private.avatar_ownership_bas
           and not has_table_privilege('service_role', 'private.avatar_ownership_baseline', 'INSERT')
           and not has_table_privilege('authenticated', 'private.avatar_catalog', 'UPDATE'),
   'no client or service-role writes to the ownership tables');
+
+-- F-B4-3: account deletion. Per-account baseline rows go with the auth user
+-- (cascade); the Firebase baseline stays frozen but no longer reaches anyone
+-- (the legacy_claims link is gone).
+delete from auth.users where id in ('a7a00000-0000-0000-0000-000000000004', 'a7a00000-0000-0000-0000-000000000007');
+select is((select count(*)::int from private.avatar_ownership_baseline where user_id = 'a7a00000-0000-0000-0000-000000000004'), 0,
+  'account deletion: per-account baseline rows are removed');
+select is((select count(*)::int from private.avatar_ownership
+           where user_id in ('a7a00000-0000-0000-0000-000000000004', 'a7a00000-0000-0000-0000-000000000007')), 0,
+  'account deletion: no ownership reaches a deleted account');
+select is((select count(*)::int from private.avatar_ownership_legacy_baseline where firebase_uid = 'fb_av_seven'), 1,
+  'account deletion: Firebase baseline row is left frozen (documented)');
 
 select * from finish();
 rollback;

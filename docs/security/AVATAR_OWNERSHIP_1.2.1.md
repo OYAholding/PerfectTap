@@ -4,7 +4,8 @@ Status: **local engineering only, verified on an isolated local stack on 2026-12
 
 - Migration: `supabase/migrations/20261210100000_avatar_ownership.sql`
 - Tests:
-  - `supabase/tests/database/avatar_ownership.test.sql` (pgTAP, 81 assertions)
+  - `supabase/tests/database/avatar_ownership.test.sql` (pgTAP, 92 assertions)
+  - `supabase/tests/upgrade/avatar_ownership_upgrade.sh` + `*.psql` (data-bearing upgrade test, 52 SQL assertions + 2 REST byte checks)
   - `supabase/tests/integration/avatar_ownership.test.ts` (PostgREST + Auth)
   - `supabase/tests/integration/decoder_compat_1_2_0.swift` (the 1.2.0 leaderboard decoder)
 - Plan: V3 §5, overridden by addendum §1.3.
@@ -83,8 +84,10 @@ A non-entitled id is stored as `avatar_default`:
 
 - **`public.profiles`**: trigger `BEFORE INSERT OR UPDATE OF avatar, public_data`, applied to `avatar` and `public_data.equipped_avatar`. Updates to best scores and usernames do not fire it.
 - **`private.profile_data`**: trigger on `data.avatar` and `data.equipped_avatar`.
-- **Snapshot tables**: `BEFORE INSERT` triggers on `friend_requests` and `duel_invitations`, plus `BEFORE INSERT OR UPDATE OF guest_id` on `duels`.
+- **Snapshot tables**: `BEFORE INSERT OR UPDATE OF <uid / avatar columns>` triggers on `friend_requests`, `duel_invitations` and `duels` (F-B4-4). On INSERT every snapshot avatar is filtered; on UPDATE only a value that changes (or whose uid changes) is filtered, so an UPDATE that leaves a snapshot alone (answering a request, completing a duel) never rewrites history.
   - These cover `profile_identity`, `invite_to_duel` and `create_friend_request`, which copy `profiles.avatar` directly (`20261204120000:186, 215`), and any future path.
+
+- **Legacy claim (F-B4-1)**: `claim_legacy_profile` saves the Firebase profile *before* it inserts the `legacy_claims` row, so at save time the Firebase-snapshot baseline is not linked yet and the guards store `avatar_default`. A 1.2.0 client then reads the default back and saves it, so "the next save restores it" was false. Trigger `avatar_restore_on_legacy_claim` (`AFTER INSERT` on `private.legacy_claims`, same transaction) puts back the avatar / `equipped_avatar` the claim itself wrote, read from the same `legacy.players` row, but only on the claiming account, only fields that now hold `avatar_default`, and only when the value is entitled once the claim is linked. A non-entitled Firebase avatar (e.g. group-B) stays `avatar_default`. No existing migration or Edge Function is changed. Negative control: with the trigger disabled the same claim stores `avatar_default/avatar_default`; with it, `avatar_king/avatar_king`.
 
 ### 3.5 Read filtering
 
@@ -127,7 +130,7 @@ The migration updates and deletes nothing in existing profile, avatar, duel, inv
    - pending friend requests created before the deploy: until they are answered;
    - pending invitations: they expire after 10 minutes;
    - waiting duels: cleaned up after 24 hours.
-4. **Legacy claim after deploy (UX, not security).** `claim_legacy_profile` writes the profile before inserting `legacy_claims`. The claimed avatar is therefore stored as `avatar_default` during the claim. Ownership itself is kept through the Firebase baseline, so the player's next save, or simply re-equipping, restores it.
+4. **Account deletion (F-B4-3).** Per-account baseline rows cascade with `auth.users` (`append_only_rows` allows the delete once the user is gone; tested). Firebase-baseline rows (`avatar_ownership_legacy_baseline`, keyed by `firebase_uid`) stay frozen after the claimer deletes the account. They reach nobody: the view joins them through `legacy_claims`, whose row goes with the account, and the legacy tombstone refuses a re-claim of that `firebase_uid`. They hold no personal data beyond the Firebase uid and an item id (tested: no ownership reaches a deleted account).
 5. **Future avatars** must be added to `avatar_catalog` as `ledger_only`. An avatar sold in the shop but missing from the catalog is refused (fail closed).
 6. **Privileged roles** (owner `postgres`, `service_role`, `supabase_admin`, and platform roles such as `pg_read_all_data` members) can still read the column. This is by design: the criterion is that no non-service, non-owner client role can read it.
 
@@ -139,11 +142,11 @@ The legacy-runtime capture trigger's `INSERT` was missing the `source` value ("I
 
 ### pgTAP: `supabase test db`
 
-All 15 files pass: **895 tests, Result: PASS**.
+All 15 files pass: **906 tests, Result: PASS** (re-run after the F-B4 fixes; first run 895 with avatar_ownership at 81).
 
 | file | tests |
 |---|---|
-| avatar_ownership | 81 |
+| avatar_ownership | 92 |
 | cosmetic_studio_catalog | 51 |
 | economy_adversarial | 73 |
 | economy_hardening | 31 |
@@ -164,7 +167,7 @@ All 15 files pass: **895 tests, Result: PASS**.
 ### What the avatar_ownership suite covers
 
 - **Catalog:** tiers and the closed `legacy_priced` set.
-- **Legitimate owners kept and shown to others:** ledger purchase, season grant, starter grant through the real path, migration baseline, and a post-deploy Firebase snapshot claim through `claim_legacy_profile_fresh`.
+- **Legitimate owners kept and shown to others:** ledger purchase, season grant, starter grant through the real path, migration baseline, and a post-deploy Firebase snapshot claim through `claim_legacy_profile_fresh`, kept by the claim save itself with no re-save (`profiles.avatar`, `public_data.equipped_avatar`, own `profile_data`); a non-entitled Firebase avatar is not restored.
 - **Manipulation reset:**
   - unowned priced id;
   - arbitrary string;
@@ -176,7 +179,8 @@ All 15 files pass: **895 tests, Result: PASS**.
   - Every read RPC returns `avatar_default`: `get_player_profiles` (both fields), `search_players`, `get_recent_players`, `get_match_history`, `get_blocked_players`, and both v2 boards.
   - The stored value is untouched, and the next save resets it.
   - Completed-duel history is unchanged.
-- **New snapshots filtered:** friend request, rematch invitation, new duel.
+- **New snapshots filtered:** friend request, rematch invitation, new duel; forged sender **and recipient** avatars on a direct INSERT (F-B4-5); a forged value written by UPDATE; an UPDATE that does not touch the snapshot leaves it as is.
+- **Account deletion:** baseline rows cascade, no ownership reaches a deleted account, Firebase baseline row stays frozen.
 - **1.2.0:** v1 boards return the exact, non-empty JSON.
 - **Privileges, v2 ACL parity and frozen baselines:** see below.
 
@@ -234,14 +238,26 @@ Raw responses:
 
 **v1/v2 grant parity:** `proacl` of each v2 object equals its v1 counterpart.
 
-- `get_leaderboard` and `get_leaderboard_v2`: `authenticated`, `service_role`. `board_avatar` has the same grants.
+- `get_leaderboard` and `get_leaderboard_v2`: `authenticated`, `service_role`. `board_avatar` has the same grants (asserted in pgTAP, F-B4-8).
 - Period boards, public and private: `authenticated` only.
 - The public v2 functions are `SECURITY INVOKER` and `STABLE`, like v1.
 
 ### Not run, and why
 
 - `supabase/tests/integration/backend.test.ts`, the existing end-to-end suite. It needs Edge Functions, Realtime and a fake Firebase. Its `run.sh` is wired to the 556xx stack, and the isolated stack was started without those services. The changes it would exercise (duels, friend requests, claims, Realtime rows) are covered at the database level by pgTAP.
-- A data-bearing upgrade: applying this migration onto a database that already holds profiles. On the fresh stack the capture inserted 0 rows. The capture selection itself is tested through `avatar_baseline_candidates()` and `avatar_legacy_baseline_candidates()`, which are the exact queries the migration uses.
+
+### Upgrade test (data-bearing), `supabase/tests/upgrade/avatar_ownership_upgrade.sh <workdir>`
+
+Holds this migration aside, `db reset` to `20261204120000`, seeds 1.2.0-era data through the 1.2.0 functions (Production legacy accounts with legacy_priced / group-B / arbitrary / Studio / theme ids in `owned_items`, owned and un-owned equipped avatars, a Sandbox legacy account, Production switched to authoritative, a `shop_purchase` avatar, a `season_tier` grant avatar, an unclaimed Firebase snapshot account, two completed duels, a pending rematch invitation, a pending friend request, classic and weekly boards), hashes every row of 24 tables (md5 of ordered row JSON), captures the v1 boards over SQL and REST, applies the migration with `supabase migration up --local`, then asserts. Ports and keys come from `supabase status`; it refuses non-local and 5562x stacks. The SQL steps are `*.psql` so `supabase test db` does not pick them up.
+
+Result (2026-12-08, after the F-B4 fixes): **52/52 SQL assertions ok, REST byte checks ok, rc 0.**
+
+- (a) all 24 table hashes unchanged (`profiles`, `profile_data`, `duels`, `duel_invitations`, `friend_requests`, `friendships`, `blocks`, `leaderboard_scores`, `period_bests`, the economy tables, `purchase_ledger`, legacy tables, `auth.users`).
+- (b) baseline = exactly {owner:unicorn, forger:cool, buyer:ninja, season:dragon, sandbox:alien}, all `migration_snapshot`; Firebase baseline = exactly {fb_up_1:king}; no knight / ghost / pirate / viking / junk / Studio id. The pre-existing purchase reads as basis `ledger`, the grant as `grant`.
+- (c) owners' avatars returned by `get_player_profiles` (both fields), `search_players`, `get_recent_players`, both v2 boards, `get_blocked_players`, own `get_my_profile` (incl. Sandbox); a Firebase account claimed after the deploy keeps `avatar_king` with no re-save and is shown to others.
+- (d) un-owned (`avatar_dragon` not owned, group-B `avatar_ghost`, `cat`) read as `avatar_default` everywhere; stored values untouched; the next save stores `avatar_default`.
+- (e) completed-duel snapshots and `get_match_history` unchanged; pre-existing pending request / invitation snapshots not rewritten (residual 3).
+- (f) v1 `get_leaderboard` / `get_period_leaderboard` JSON identical over SQL and byte-identical over REST, non-empty.
 
 ## 6. Open questions
 
