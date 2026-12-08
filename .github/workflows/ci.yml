@@ -34,6 +34,10 @@ jobs:
         run: scripts/security/check-secret-files.sh
       - name: App Supabase target is consistent (project.yml == supabase/.perfecttap-ref, publishable key only)
         run: scripts/security/check-backend-target.sh
+      - name: Art manifest + release gate (111 ids, Swift mirror, no unapproved A/C or any B art displayed)
+        run: |
+          python3 scripts/art/validate_manifest.py --self-test
+          python3 scripts/art/validate_manifest.py
 
   secret-scan:
     runs-on: ubuntu-latest
