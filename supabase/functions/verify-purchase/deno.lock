@@ -4,7 +4,8 @@
     "jsr:@std/assert@1.0.13": "1.0.13",
     "jsr:@std/internal@^1.0.6": "1.0.14",
     "npm:@apple/app-store-server-library@3.1.0": "3.1.0",
-    "npm:@supabase/supabase-js@2.119.0": "2.119.0"
+    "npm:@supabase/supabase-js@2.119.0": "2.119.0",
+    "npm:jsrsasign@11.1.5": "11.1.5"
   },
   "jsr": {
     "@std/assert@1.0.13": {
@@ -324,7 +325,8 @@
   "workspace": {
     "dependencies": [
       "npm:@apple/app-store-server-library@3.1.0",
-      "npm:@supabase/supabase-js@2.119.0"
+      "npm:@supabase/supabase-js@2.119.0",
+      "npm:jsrsasign@11.1.5"
     ]
   }
 }

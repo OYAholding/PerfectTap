@@ -1,12 +1,12 @@
 PerfectTap 1.2.0 offers four consumable coin packs and five non-consumables: Remove Forced Ads and four premium skins. There are no subscriptions, no loot boxes and no random rewards for money. Coins are spent only on cosmetic items in the Shop (Studio tab); they never expire.
 
-No demo account is needed. Use your Sandbox Apple Account when StoreKit asks. Purchases are enabled for the Sandbox environment used by App Review.
+Please sign in to the demo account first (credentials in App Review Information): Settings > ACCOUNT > Cloud Backup > SIGN IN tab > SIGN IN & LINK. Sandbox purchases are credited only to Sandbox test accounts. Use your Sandbox Apple Account when StoreKit asks.
 
 HOW TO TEST
 1. Launch the app and finish the short username setup if shown.
-2. Remove Forced Ads (guest OK): SHOP > BUY COINS. It is listed below the coin packs and can be bought without an account.
-3. Premium skins (guest OK): SHOP > Premium tab. Each skin is a separate non-consumable.
-4. Coin packs (Sign in with Apple required): SHOP > BUY COINS, choose a pack. Coin balances are stored on our server and StoreKit cannot restore consumables, so before the first coin purchase the app asks you to Sign in with Apple (one tap) so the balance can be recovered on another device. The purchase sheet then opens; coins are added after Apple's signed transaction is verified by our server.
+2. Remove Forced Ads: SHOP > BUY COINS. It is listed below the coin packs and can be bought without an account.
+3. Premium skins: SHOP > Premium tab. Each skin is a separate non-consumable.
+4. Coin packs: SHOP > BUY COINS, choose a pack. Coin balances are stored on our server and StoreKit cannot restore consumables, so coin purchases need a signed-in account (the demo account is one; players use Sign in with Apple). The purchase sheet then opens; coins are added after Apple's signed transaction is verified by our server.
 5. Spend coins: SHOP > Studio tab. Buy a single item from the Quack Attack, Purrfect Tap or Boom Mode collection, then buy a collection bundle (it unlocks only the items you do not own yet). Coin purchases show a confirmation with the coin price before anything is deducted.
 6. Preview Studio: Studio tab > Open Preview Studio. Every item and collection can be tried for free; previewing never charges coins or money and changes nothing until you equip or unlock.
 7. Restore Purchases: Premium tab or Settings. After deleting and reinstalling, it restores Remove Forced Ads and skins from Apple's purchase history, also for guests. Coin balances are restored by signing in with the same Apple Account.

@@ -83,7 +83,7 @@ Status vocabulary: **Verified · Passed · Failed · Not run · Blocked · Await
 | G5 | SIWA, ASSN V2 | ASSN V2 set (2026-12-03, ASC API: Production + Sandbox → `…/functions/v1/app-store-notifications`). Test notification and the SIWA end-to-end check happen in device QA |
 | G7/G8 | production migrations (10) and Edge Functions | **Passed** (owner 2026-12-03). Backup + verified local restore (45/45 tables) and upgrade rehearsal on the real data; `db push` 10/10; `verify-purchase`, `app-store-notifications`, `admob-ssv` v2 ACTIVE; mode `legacy`, sales closed |
 | G-ECON | dry-run, approval, activating, reconcile, cutover | Awaiting owner |
-| TestFlight | Release-IAP from the RC tag | Blocked (needs the above) |
+| TestFlight | Release-IAP from the RC tag | **Passed**: 1.2.0 (6) from `v1.2.0-rc1`, internal group, IN_BETA_TESTING (2026-12-04) |
 | Device QA | local staging and production Sandbox | Awaiting owner |
 | Submission | version and 9 IAPs | Blocked |
 | Production sales | `sales_enabled[Production]` at release | Awaiting owner |
@@ -150,7 +150,7 @@ Branch `fix/player-data-social-1.2.0` (worktree `Xcode/perfect-tap-social`, from
 | RC tag / Release-IAP TestFlight | Unblocked: merged into integration as `6b3af6d` (2026-12-04) |
 | G7b — deploy migrations `20261204100000`, `20261204110000`, `20261204120000` + `verify-purchase` | **Deployed 2026-12-04** (owner blanket approval; backup → restore → rehearsal → `db push`) |
 | Best-score repair (`scripts/ops/reconcile_best_scores.sql`, apply) | **Applied 2026-12-04**: 2 rows, re-dry-run 0 |
-| App Review demo account (pre-provisioned Sandbox identity) | Awaiting owner (email choice) |
+| App Review demo account (pre-provisioned Sandbox identity) | **Done 2026-12-05**: `perfecttap.review@oyaholding.com` allow-listed then created (Auth admin, confirmed); `account_environment = Sandbox`; password sign-in 200; credentials only in git-ignored `fastlane/metadata/review_information/` and ASC |
 
 | Date | SHA | Evidence | Result |
 |---|---|---|---|
@@ -168,3 +168,49 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 | 2026-12-04 | — | G7b backup `backups/prod-20261204-1406` (roles, schema, data; local, mode 700) + local restore at prod head `20261129120000` | 65/65 tables match; 3 migrations applied on the real data: 19 players / 5 profiles kept, coins 4793 unchanged; only change: new Sandbox `economy_runtime` row (`legacy`) |
 | 2026-12-04 | `6b3af6d` | **G7b deployed**: `db push --linked` (3 migrations) + `verify-purchase`, `app-store-notifications`, `admob-ssv` | head `20261204120000`; runtime Production+Sandbox `legacy` sv 1; 0 enabled products; sales false/false; verify-purchase 401 without auth |
 | 2026-12-04 | — | Best-score repair: Production dry run, then apply (`operator=claude-launch-orchestrator`, ticket `G7b-2026-12-04`) | 2 applied (Classic 455→4070, QA Hardcore Combo 0→70); re-dry-run 0 rows |
+| 2026-12-04 | `f32b46a` | PR #17 (integration → main) CI 7/7, merged with `--match-head-commit d27ce36`; CI on main 7/7 (run 47334805849) | Passed |
+| 2026-12-04 | `f32b46a` | **RC tag `v1.2.0-rc1`** (annotated) + `hotfix/1.2.x` at the same commit | pushed |
+| 2026-12-04 | `f32b46a` | `fastlane beta configuration:Release-IAP` (build 6) | IPA signed, uploaded, processed; 1.2.0 (6) IN_BETA_TESTING for **PerfectTap Internal** only; no external testers, no Beta App Review |
+| 2026-12-04 | — | Owner reports Paid Apps Agreement, banking and tax completed | — |
+| 2026-12-04 | — | `iap_reconcile` dry run, then `PT_CONFIRM=yes iap_reconcile confirm_create:true` | **9/9 IAPs created** (create, localization, price, availability, review screenshot); read back matches `catalog.json`; nothing submitted |
+| 2026-12-04 | — | `iap_check`, `validate_release`, `iap_submission_validate` (read-only) | 9/9 READY_TO_SUBMIT (USD 0.99/1.99/3.99/9.99, 2.99, 4× 1.99); 0 automated blockers. IAP review screenshots are from `724d5f3` (2026-11-28); re-capture from the RC before submission if the shop UI differs |
+| 2026-12-05 | — | Owner: "continue now, no email needed" (device QA not run by owner) | — |
+| 2026-12-05 | — | Pre-G-ECON backup `backups/prod-20261205-1759-pre-gecon`; local G-ECON rehearsal on the 2026-12-04 Production copy | 5/5 accepted, 4793 coins, 0 disputed; cutover, Studio, Sandbox activation + sales all PASS |
+| 2026-12-05 | — | **G-ECON on Production**: `cosmetic-studio-rc1` approved (owner chat 2026-12-03); legacy → activating → reconcile (5 accepted, opening 4793, disputed 0) → authoritative; 50 shop items + 3 bundles enabled; `cosmetic_purchases_enabled` | Production `authoritative` sv 4, sales **closed** |
+| 2026-12-05 | — | **Sandbox runtime** activated → authoritative, Studio on, `sales_enabled_sandbox = true`; `iap_products.enabled` 9/9 | Sandbox `authoritative` sv 5, sales open (App Review / TestFlight) |
+| 2026-12-05 | `c371026` | Native Sign in with Apple enabled on Production auth (`client_id = com.perfecttap.app`, no secret) via `push-auth-config.sh` | `/auth/v1/settings` apple=true; bogus id_token → 400 validation_failed |
+| 2026-12-05 | `c371026` | Review notes (version + 9 IAPs) rewritten for the demo account; release notes add social + best-score lines; `iap_reconcile` update 9/9 | read back match |
+| 2026-12-05 | — | ASC version **1.2.0** created (MANUAL release, build 6); `metadata_push` (text, review info) + precheck | all checks passed |
+| 2026-12-05 | — | `inAppPurchaseSubmissions` for 9 IAPs | **Refused by Apple API**: FIRST_CONSUMABLE_MUST_BE_SUBMITTED_ON_VERSION. First IAPs must be ticked on the version page in the ASC web UI. Draft review submission `34fc4526…` holds the version (not submitted) |
+| 2026-12-05 | — | App Privacy → Purchases (Purchase History, linked, App Functionality) | **Awaiting owner** (no API; ASC web sign-in required) |
+
+### 2026-12-05 — App Privacy + submission (ASC web, owner signed in to pane)
+- App Privacy: added Purchases → Purchase History (App Functionality, linked, not tracking). Published 2026-12-05.
+- Review submission 34fc4526-61df-4b28-b2a4-5fe5050be0b0 was submitted 2026-12-05 23:04 by an accidental click on the Draft Submissions panel's submit button, **with the app version only (0 of 9 IAPs)**. Version 0b9f9b96… WAITING_FOR_REVIEW, release=MANUAL, build 6.
+- Phased release created via API (state INACTIVE; it starts when the owner presses Release).
+- The 9 IAPs are still READY_TO_SUBMIT and not in the submission. Cancelling the submission to attach them was blocked by the session's safety classifier, so it waits on the owner's decision.
+- **Corrected (owner approved "withdraw and fix"):** submission 34fc4526 cancelled (state COMPLETE / DEVELOPER_REJECTED). New review submission **c8409bce-34e3-416a-90cc-9ea92966bef2** submitted 2026-12-05T21:24:47Z with **10 items**: version 1.2.0 (build 6) plus all 9 IAPs, added via each IAP page's "Add for Review" because the API returns 409 for first-time IAPs.
+- Verified via API: version WAITING_FOR_REVIEW, release=MANUAL; phased release INACTIVE (7-day, starts on Release); all 9 IAPs WAITING_FOR_REVIEW.
+- Still pending at release: owner opens `sales_enabled_production`, then presses Release. Device QA was not performed by the owner (none fabricated).
+
+### 2026-12-07 — Post-approval readiness (read-only)
+- 1.2.0 build 6 READY_FOR_SALE since 2026-12-06 20:07Z (release type SCHEDULED, not manual); phased ACTIVE, day 1. All 9 IAPs APPROVED.
+- Production: authoritative, Studio open, hold off, **sales_enabled_production=false**. Sandbox sales on. 50/50 shop items and 3/3 bundles enabled.
+- purchase_ledger 0 rows, app_store_notifications 0 rows; the demo account was not used by App Review. No live Apple-signed fulfillment evidence yet.
+- Activation procedure: `docs/COMMERCIAL_ACTIVATION_1.2.0.md`. Nothing enabled; awaiting owner approval.
+- **2026-12-07 17:49:36Z — Production sales OPEN** (owner approved "Open sales now"; Step 0 Sandbox check skipped by owner decision). `set_economy_control('sales_enabled_production', true)`, ticket LAUNCH-1.2.0-sales, audited in support_actions; Production state_version 4→5. `get_iap_sales_status()` → production.salesEnabled=true, 9 products. Clients refresh within ≤10 min. First live Production purchase not yet observed.
+
+### 2026-12-07 — INCIDENT INC-1.2.0-invalid-signature
+- 18:05Z: the owner made a real-money App Store purchase (signed in via SIWA, account a766e5c3…). verify-purchase answered 400 `invalid_signature`; the app treated it as definitive and called `finish()`. No ledger row.
+- 18:1xZ: **Production sales closed again** (`sales_enabled_production=false`, ticket INC-1.2.0-invalid-signature).
+- Root cause (reproduced in `edge-runtime:v1.77.1`): the Supabase Edge Runtime does not implement node:crypto `X509Certificate.prototype.verify/raw/toString/checkIssued/infoAccess`, and `KeyObject.asymmetricKeyDetails` is missing for jsonwebtoken. The App Store Server Library uses these for chain and JWS verification, so **every** Apple-signed JWS (Sandbox and Production, transactions and ASSN) has failed since deploy. That is why purchase_ledger and app_store_notifications were empty. Unit tests mock the verifier, and SIWA is unaffected (it signed in fine).
+- Fix (committed, NOT deployed, awaiting owner approval): `_shared/x509_polyfill.ts` (an X509Certificate subclass via jsrsasign, active only when the native class lacks the members) plus `EdgeSignedDataVerifier` in `_shared/apple.ts`. It keeps the library's validator and chain checks (Apple OIDs, issuer/subject, CA flag, dates) and does the ES256 signature check with WebCrypto. Online OCSP checks are off because the runtime can't do them; dates are checked at signedDate. Verification failures are now logged with their status code.
+- Evidence: `scripts/edge-verify-e2e/run.sh` → PASS in the Edge Runtime image (valid Sandbox/Production transactions and REFUND notifications accepted; tampered payload, wrong bundle, Xcode env, untrusted root and wrong appAppleId on a notification rejected). Deno unit tests 34/34; `deno check` clean.
+- Owner's purchase: no server record. A consumable that was finished is not redelivered and needs a support credit. A non-consumable is recovered by Restore Purchases once the fix is deployed.
+- **Fix deployed** (owner approved "Yes, deploy"), 2026-12-07: verify-purchase v4, app-store-notifications v4, from 9b39d2e (deno.lock updated for jsrsasign). No migrations. Smoke: POST app-store-notifications with a JWS chained to a non-Apple root → 400 invalid_signature (correctly rejected). A positive check against a real Apple-signed JWS is still pending (Sandbox purchase via TestFlight with the demo account, or Restore). Production sales remain CLOSED.
+- **2026-12-07 18:36:43Z — Production sales REOPENED** (owner: "Open sales without testing"; the Sandbox check was skipped by owner decision). Ticket LAUNCH-1.2.0-sales-reopen, Production state_version 7, `get_iap_sales_status()` production=true. First real Apple-signed verification still unobserved; watch purchase_ledger. Owner's incident purchase not yet credited.
+- **2026-12-07 18:37:27Z — FIRST LIVE PRODUCTION PURCHASE VERIFIED** (owner, real money, Coins 500): purchase_ledger row environment=Production, product com.perfecttap.coins.500, status `fulfilled` at 18:37:34Z. economy_events `iap_coins` +500. Server balance 1396 (opening) − 1000 (Studio, 2026-12-06) + 500 = **896**, which matches the app. This is the end-to-end evidence that the v4 fix works with a real Apple-signed JWS.
+- Integrity (18:4xZ): 5 accounts, 0 negative balances, 0 unfulfilled ledger rows, 0 unattributed. `rate_limits` shows only the owner ever called verify-purchase (2 calls: 18:05 failure, 18:37 success), so **no customer was affected by the incident**.
+- Open: credit for the owner's 18:05 incident purchase, pending confirmation of the product (`private.support_adjust_balance`, audited). ASSN/refund still has no live evidence (shows on the first real refund; `pt-support.sh refund-watch`).
+- Follow-up for 1.2.1 (client): treat `invalid_signature` / server-config errors as retryable (do not `finish()`), so a server fault can't consume a paid transaction again.
+- Owner declined a credit for the 18:05 incident purchase ("no need to credit"). Incident closed.
