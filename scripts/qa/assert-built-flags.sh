@@ -47,7 +47,7 @@ expect PT_IAP_LOCAL_STOREKIT_TESTING NO
 expect PT_COSMETIC_STUDIO_ENABLED YES
 url="$(read_key SUPABASE_URL || true)"
 if [[ "$url" == https://*.supabase.co ]]; then echo "  ok   SUPABASE_URL = $url"; else echo "  FAIL SUPABASE_URL = '${url:-<missing>}' (want the https production project)"; fail=1; fi
-OFF_IF_PRESENT=(PT_EMAIL_OTP_ENABLED)
+OFF_IF_PRESENT=(PT_EMAIL_OTP_ENABLED PT_PUSH_ENABLED)
 for f in "${OFF_IF_PRESENT[@]}"; do
   if v="$(read_key "$f")"; then expect "$f" NO; else echo "  ok   $f absent (off)"; fi
 done
