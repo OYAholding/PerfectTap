@@ -9,6 +9,9 @@ struct DailyRewardsView: View {
     @State private var authoritativeDay: String? = nil
     @State private var eligibilityMessage: String? = nil
     @State private var isClaiming = false
+    /// 1.2.1 (E1, §9.3): a queued claim shows "Verifying reward…" (max 90 s).
+    @ObservedObject private var rewardTracker = RewardVerificationTracker.shared
+    @State private var pendingClaimKey: UUID? = nil
 
     private let dayRewards = EconomyConfig.current.dailyRewards
     private static let dayFormatter: DateFormatter = {
@@ -85,6 +88,11 @@ struct DailyRewardsView: View {
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
                         .padding(.top, 16)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if rewardTracker.isPending(pendingClaimKey) {
+                    PTPendingInline()
+                        .padding(.top, 10)
+                        .padding(.horizontal, 20)
                 }
                 if let eligibilityMessage {
                     Text(eligibilityMessage)
@@ -192,19 +200,36 @@ struct DailyRewardsView: View {
         if path == .authoritative {
             // Server computes the reward from its streak; nothing is credited locally.
             let estimate = EconomyConfig.balancedPremiumRC1.dailyReward(streak: estimatedStreak(currentDay))
-            switch await economy.claimDailyReward(estimatedCoins: estimate) {
+            let stamp = AccountSession.shared.stamp
+            let (outcome, report) = await economy.claimDailyRewardReporting(estimatedCoins: estimate)
+            switch outcome {
             case .claimed(let coins):
                 profile = EconomyManager.shared.currentProfile()
-                claimedAmount = coins
-                withAnimation { showClaimed = true }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                    withAnimation { showClaimed = false }
+                // C-12: celebrate only a first credit (`applied`); `duplicate`
+                // is a silent confirmation, `capped` a neutral message.
+                switch EconomyPresentationPolicy.synchronous(serverStatus: report.serverStatus, eventKey: report.eventKey,
+                                                             startStamp: stamp, session: .shared, intents: .shared) {
+                case .celebrate:
+                    claimedAmount = coins
+                    withAnimation { showClaimed = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        withAnimation { showClaimed = false }
+                    }
+                case .neutral(let message):
+                    eligibilityMessage = message
+                case .silentConfirmed, .suppressed:
+                    break
                 }
             case .alreadyClaimed:
                 profile = EconomyManager.shared.currentProfile()
                 eligibilityMessage = "Today's reward was already claimed."
             case .queued:
-                eligibilityMessage = "Reward saved. It will be added when the server confirms it (shown as pending)."
+                // Saved in the outbox: pending (inline), never a permanent message.
+                if let key = report.eventKey {
+                    rewardTracker.beginIntent(eventKey: key, stamp: stamp)
+                    pendingClaimKey = key
+                    rewardTracker.track(eventKey: key, stamp: stamp)
+                }
             case .failed(let code):
                 eligibilityMessage = EconomyErrorPolicy.userMessage(for: code)
             }

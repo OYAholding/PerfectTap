@@ -11,6 +11,12 @@ struct LuckyWheelView: View {
     @State private var availabilityMessage: String? = nil
     @State private var authoritativeDay: String? = nil
     @State private var spinRequestReserved = false
+    /// 1.2.1 (C-12): false for a `duplicate` / `capped` reply (no celebration).
+    @State private var celebrateSpin = true
+    @State private var spinNeutralMessage: String? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var rewardTracker = RewardVerificationTracker.shared
+    @State private var pendingSpinKey: UUID? = nil
 
     private var segments: [(label: String, color: Color, coins: Int)] {
         let colors = [
@@ -64,7 +70,8 @@ struct LuckyWheelView: View {
                 }
                 .frame(width: 280, height: 280)
                 .rotationEffect(.degrees(rotation))
-                .animation(isSpinning ? .easeInOut(duration: 3.5) : .default, value: rotation)
+                // Reduce Motion: no 3.5 s rotation, the wheel lands on the server's segment at once.
+                .animation(reduceMotion ? nil : (isSpinning ? .easeInOut(duration: 3.5) : .default), value: rotation)
 
                 // Pointer
                 Triangle()
@@ -79,8 +86,13 @@ struct LuckyWheelView: View {
                     Text("🎉 You won: \(res)")
                         .font(.system(size: 18, weight: .black))
                         .foregroundColor(.white)
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
                         .padding(.bottom, 16)
+                }
+                if rewardTracker.isPending(pendingSpinKey) {
+                    PTPendingInline()
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 10)
                 }
                 if let availabilityMessage {
                     Text(availabilityMessage)
@@ -186,11 +198,21 @@ struct LuckyWheelView: View {
             availabilityMessage = "The wheel is temporarily unavailable. Please try again when you're online."
             return
         }
+        celebrateSpin = true
+        spinNeutralMessage = nil
         if path == .authoritative {
             // The server picks the segment; the animation lands on it.
-            switch await economy.spinWheel() {
+            let stamp = AccountSession.shared.stamp
+            let (outcome, report) = await economy.spinWheelReporting()
+            switch outcome {
             case .landed(let index, _) where segments.indices.contains(index):
                 winIndex = index
+                switch EconomyPresentationPolicy.synchronous(serverStatus: report.serverStatus, eventKey: report.eventKey,
+                                                             startStamp: stamp, session: .shared, intents: .shared) {
+                case .celebrate: celebrateSpin = true
+                case .neutral(let message): celebrateSpin = false; spinNeutralMessage = message
+                case .silentConfirmed, .suppressed: celebrateSpin = false
+                }
             case .alreadyClaimed:
                 setLastConsumedSpinDay(day)
                 isSpinning = false
@@ -199,7 +221,12 @@ struct LuckyWheelView: View {
             case .queued:
                 setLastConsumedSpinDay(day)
                 isSpinning = false
-                availabilityMessage = "Spin saved. Your coins will be added when the server confirms it."
+                // Saved in the outbox: "Verifying reward…" (max 90 s), never permanent.
+                if let key = report.eventKey {
+                    rewardTracker.beginIntent(eventKey: key, stamp: stamp)
+                    pendingSpinKey = key
+                    rewardTracker.track(eventKey: key, stamp: stamp)
+                }
                 return
             case .failed(let code):
                 isSpinning = false
@@ -226,7 +253,7 @@ struct LuckyWheelView: View {
 
         rotation += targetAngle
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.3 : 3.6)) {
             guard let pending = loadPendingSpin(), pending.id == spinID else { return }
             finalizePendingSpin(pending, playRewardSound: true)
         }
@@ -248,13 +275,21 @@ struct LuckyWheelView: View {
             saveRewardedSpinIDs(rewarded)
             profile = PlayerProfile.load() ?? PlayerProfile()
         }
-        result = won.label
+        if celebrateSpin {
+            result = won.label
+        } else if let message = spinNeutralMessage {
+            // Neutral (capped): no "You won", no sting.
+            PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)))
+        }
+        // else: silent confirmation (duplicate reply): nothing is celebrated.
         clearPendingSpin()
         isSpinning = false
         spinRequestReserved = false
-        if playRewardSound {
+        if playRewardSound && celebrateSpin {
             SoundEngine.shared.play(.dailyReward)
         }
+        celebrateSpin = true
+        spinNeutralMessage = nil
         Task { await refreshSpinAvailability(forceRefresh: true) }
     }
 

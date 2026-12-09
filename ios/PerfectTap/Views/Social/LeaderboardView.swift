@@ -7,6 +7,8 @@ struct LeaderboardView: View {
     @State private var selectedTab: Int = 0  // 0 = Global, 1 = Friends
     @State private var entries: [(username: String, score: Int)] = []
     @State private var isLoading = false
+    /// 1.2.1 (E1): a failed load is an error with Retry, never "No scores yet".
+    @State private var loadFailed = false
     @State private var currentRequestID: UInt64 = 0
     @State private var activeLoadTask: Task<Void, Never>? = nil
 
@@ -62,6 +64,12 @@ struct LeaderboardView: View {
 
                 if isLoading {
                     ProgressView().tint(.white.opacity(0.5)).padding(.top, 40)
+                } else if loadFailed {
+                    PTInlineErrorCard(message: "Couldn't load the leaderboard. Check your connection.") {
+                        startBoardLoad()
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 24)
                 } else if entries.isEmpty {
                     Text("No scores yet. Be the first!")
                         .font(.system(size: 13)).foregroundColor(.white.opacity(0.3)).padding(.top, 40)
@@ -100,8 +108,14 @@ struct LeaderboardView: View {
             }
 
             let loadedEntries: [(username: String, score: Int)]
+            var failed = false
             if tab == 0 {
-                loadedEntries = await Backend.shared.loadLeaderboard(mode: mode)
+                if let board = await Backend.shared.loadLeaderboardOrFailure(mode: mode) {
+                    loadedEntries = board
+                } else {
+                    loadedEntries = []
+                    failed = true
+                }
             } else {
                 let profile = PlayerProfile.load() ?? PlayerProfile()
                 // Canonical friendships from the backend, plus the local mirror.
@@ -113,6 +127,7 @@ struct LeaderboardView: View {
             guard !Task.isCancelled else { return }
             guard requestID == currentRequestID, selectedMode == mode, selectedTab == tab else { return }
             entries = loadedEntries
+            loadFailed = failed
         }
     }
 }
