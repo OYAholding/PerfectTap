@@ -23,6 +23,11 @@ struct GameOverView: View {
     @State private var profile: PlayerProfile = PlayerProfile.load() ?? PlayerProfile()
 
     @Environment(\.effectsLevel) private var effects
+    /// 1.2.1 (§14): Reduce Motion → no XP-bar ease, fades instead of scale/move.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 1.2.1 (E1, §9.3): double-coins verification (authoritative economy only).
+    @ObservedObject private var rewardTracker = RewardVerificationTracker.shared
+    @State private var doubleCoinsEventKey: UUID? = nil
     /// Cosmetics with a themed Game Over effect (nil = default / none: nothing mounted).
     @State private var gameOverCosmetics: ResolvedCosmetics? = nil
     @State private var gameOverTrigger: CosmeticEffectTrigger? = nil
@@ -72,6 +77,9 @@ struct GameOverView: View {
                         achievementsSection
                     }
 
+                    // Quests, challenge, season (read-only, loaded after appearance)
+                    GameOverProgressSection()
+
                     // Buttons
                     actionButtons
 
@@ -96,8 +104,11 @@ struct GameOverView: View {
             PerfRoundEnd.complete()
             prepareGameOverEffect()
             if Perf.probeEnabled { FrameMonitor.shared.context = "gameOver" }
-            withAnimation(.easeOut(duration: 0.8).delay(0.4)) {
-                xpBarProgress = profile.xp > 0 ? Double(profile.xp) / Double(GameConfig.xpForLevel(profile.level)) : 0
+            let target = profile.xp > 0 ? Double(profile.xp) / Double(GameConfig.xpForLevel(profile.level)) : 0
+            if reduceMotion {
+                xpBarProgress = target
+            } else {
+                withAnimation(.easeOut(duration: 0.8).delay(0.4)) { xpBarProgress = target }
             }
         }
     }
@@ -140,7 +151,7 @@ struct GameOverView: View {
                 .background(Color.yellow.opacity(0.1))
                 .overlay(Capsule().stroke(Color.yellow.opacity(0.3)))
                 .clipShape(Capsule())
-                .transition(.scale.combined(with: .opacity))
+                .transition(reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
             }
         }
     }
@@ -164,7 +175,7 @@ struct GameOverView: View {
                                 startPoint: .leading, endPoint: .trailing
                             )
                         )
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? AnyTransition.opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
 
                 // Stats grid
@@ -283,7 +294,7 @@ struct GameOverView: View {
                             startPoint: .leading, endPoint: .trailing
                         ))
                         .frame(width: geo.size.width * xpBarProgress, height: 8)
-                        .animation(.easeOut(duration: 0.8).delay(0.4), value: xpBarProgress)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.8).delay(0.4), value: xpBarProgress)
                 }
             }
             .frame(height: 8)
@@ -292,7 +303,7 @@ struct GameOverView: View {
                 Text("🎉 LEVEL UP! Level \(newLevel)!")
                     .font(.system(size: 13, weight: .black))
                     .foregroundColor(.yellow)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
             }
         }
         .padding(16)
@@ -359,6 +370,8 @@ struct GameOverView: View {
                         // SSV grant = the referenced gameplay grant, once (contract).
                         let ssv = economy.rewardedVerification(
                             for: .doubleCoins, claimIndex: claimIndex, referenceEventKey: result.economyEventKey)
+                        let stamp = AccountSession.shared.stamp
+                        if let ssv { rewardTracker.beginIntent(eventKey: ssv.eventKey, stamp: stamp) }
                         let watched = await AdManager.shared.showRewardedAd(placement: .doubleCoins,
                                                                             verification: ssv)
                         isWatchingAd = false
@@ -366,6 +379,13 @@ struct GameOverView: View {
                             didDoubleCoins = true
                             economy.rewardedAdCompleted(.doubleCoins, legacyCoins: result.coinsEarned)
                             profile = PlayerProfile.load() ?? PlayerProfile()
+                            if let ssv {
+                                // Authoritative: "Verifying reward…" instead of an optimistic "COINS DOUBLED".
+                                doubleCoinsEventKey = ssv.eventKey
+                                rewardTracker.track(eventKey: ssv.eventKey, stamp: stamp)
+                            }
+                        } else if let ssv {
+                            rewardTracker.cancelIntent(eventKey: ssv.eventKey)
                         }
                     }
                 } label: {
@@ -393,7 +413,10 @@ struct GameOverView: View {
                     .shadow(color: Color(red: 0.98, green: 0.55, blue: 0.0).opacity(0.3), radius: 12)
                 }
                 .disabled(isWatchingAd)
-            } else if didDoubleCoins {
+            } else if didDoubleCoins && rewardTracker.isPending(doubleCoinsEventKey) {
+                PTPendingInline()
+            } else if didDoubleCoins && doubleCoinsEventKey == nil {
+                // Legacy economy: doubled locally just now.
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 16))
