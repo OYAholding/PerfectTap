@@ -53,7 +53,6 @@ struct FriendsView: View {
     @State private var addCode = ""
     @State private var isLoading = false
     @State private var errorMsg: String? = nil
-    @State private var successMsg: String? = nil
 
     // Action loading states
     @State private var processingRequestId: String? = nil
@@ -123,7 +122,6 @@ struct FriendsView: View {
                 .padding(.bottom, 8)
 
                 if let err = errorMsg { Text(err).font(.system(size: 12)).foregroundColor(.red.opacity(0.8)).padding(.bottom, 6) }
-                if let ok = successMsg { Text(ok).font(.system(size: 12)).foregroundColor(SocialStyle.green).padding(.bottom, 6) }
 
                 // Tab selector
                 tabSelector
@@ -466,10 +464,10 @@ struct FriendsView: View {
     // MARK: - Actions
 
     private func sendRequest() async {
-        isLoading = true; errorMsg = nil; successMsg = nil
+        isLoading = true; errorMsg = nil
         do {
             try await Backend.shared.sendFriendRequest(friendCode: addCode)
-            successMsg = "Friend request sent!"
+            SocialToast.show("Friend request sent!")
             addCode = ""
         } catch {
             errorMsg = error.localizedDescription
@@ -480,11 +478,11 @@ struct FriendsView: View {
     /// Explicit Add Friend for any player (recent / history / search).
     private func addFriend(uid: String) async {
         let id = uid.lowercased()
-        processingPlayerUID = id; errorMsg = nil; successMsg = nil
+        processingPlayerUID = id; errorMsg = nil
         do {
             try await Backend.shared.sendFriendRequest(toUID: id)
             stateOverrides[id] = .pendingOut
-            successMsg = "Friend request sent!"
+            SocialToast.show("Friend request sent!")
         } catch {
             errorMsg = error.localizedDescription
         }
@@ -575,11 +573,11 @@ struct FriendsView: View {
     }
 
     private func rematch(_ entry: MatchHistoryEntry) async {
-        processingPlayerUID = entry.duelId; errorMsg = nil; successMsg = nil
+        processingPlayerUID = entry.duelId; errorMsg = nil
         do {
             _ = try await Backend.shared.sendRematch(duelId: entry.duelId)
             rematchSentDuelIds.insert(entry.duelId)
-            successMsg = "Rematch invite sent!"
+            SocialToast.show("Rematch invite sent!")
         } catch {
             errorMsg = error.localizedDescription
         }
@@ -589,10 +587,9 @@ struct FriendsView: View {
     private func acceptDuelInvite(_ invite: DuelInvitation) async {
         processingInviteId = invite.id
         do {
-            try await Backend.shared.acceptDuelInvitation(invite)
-            // Save DuelContext and route directly to game — skip lobby
-            DuelContext.save(duelId: invite.duelId, role: .guest, mode: invite.mode)
-            router.push(.game(invite.mode))
+            // Shared launch flow (C-14): accept, then DuelContext + game, only
+            // if the account did not change while waiting for the server.
+            _ = try await DuelInviteLauncher.shared.acceptIncoming(invite, router: router)
         } catch {
             errorMsg = error.localizedDescription
         }
@@ -616,23 +613,13 @@ struct FriendsView: View {
         processingInviteId = invite.id
         defer { processingInviteId = nil }
 
-        let duel = await Backend.shared.loadDuel(duelId: invite.duelId)
-        let state = invite.presentationState(
-            currentUID: Backend.shared.currentUID,
-            duel: duel,
-            isHandled: DuelInviteLaunchReceiptStore.isHandled(inviteId: invite.id, duelId: invite.duelId)
-        )
-        guard state == .readyToPlay else {
+        // Shared launch flow (C-14, DuelInviteLauncher): revalidate, receipt,
+        // DuelContext, push, then mark in progress.
+        let outcome = await DuelInviteLauncher.shared.launchOutgoing(invite, router: router)
+        if outcome == .notPlayable {
             errorMsg = "This duel is no longer playable."
-            await refreshDuelLists()
-            return
         }
-
-        DuelInviteLaunchReceiptStore.markHandled(inviteId: invite.id, duelId: invite.duelId)
-        DuelContext.save(duelId: invite.duelId, role: .host, mode: invite.mode)
-        _ = await Backend.shared.markDuelInvitationInProgress(invite.id)
-        await refreshDuelLists()
-        router.push(.game(invite.mode))
+        if outcome != .staleAccount { await refreshDuelLists() }
     }
 
     @MainActor

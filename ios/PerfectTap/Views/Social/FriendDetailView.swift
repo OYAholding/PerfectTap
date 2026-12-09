@@ -11,7 +11,6 @@ struct FriendDetailView: View {
     @State private var friendProfile: PlayerProfile? = nil
     @State private var isLoading = true
     @State private var errorMsg: String? = nil
-    @State private var successMsg: String? = nil
     @State private var isInviting = false
     @State private var pendingInvite: DuelInvitation? = nil
     @State private var pendingInviteDuel: Duel? = nil
@@ -27,8 +26,6 @@ struct FriendDetailView: View {
     @State private var incomingRequest: FriendRequest? = nil
     @State private var blockedName: String? = nil
     @State private var isActing = false
-    @State private var confirmRemove = false
-    @State private var confirmBlock = false
 
     private var playerUID: String { friendUID.lowercased() }
     private var isMe: Bool { Backend.shared.currentUID?.lowercased() == playerUID }
@@ -75,9 +72,6 @@ struct FriendDetailView: View {
                                 Text(err).font(.system(size: 12)).foregroundColor(.red.opacity(0.8))
                                     .multilineTextAlignment(.center)
                             }
-                            if let ok = successMsg {
-                                Text(ok).font(.system(size: 12)).foregroundColor(SocialStyle.green)
-                            }
                         }
                         .padding(.horizontal, 20)
                         .padding(.top, 16)
@@ -99,16 +93,6 @@ struct FriendDetailView: View {
         .onDisappear {
             Backend.shared.removeListener(inviteListener)
             inviteListener = nil
-        }
-        .confirmationDialog("Remove \(displayName) from your friends?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove Friend", role: .destructive) { Task { await removeFriend() } }
-            Button("Cancel", role: .cancel) {}
-        }
-        .confirmationDialog("Block \(displayName)?", isPresented: $confirmBlock, titleVisibility: .visible) {
-            Button("Block", role: .destructive) { Task { await block() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("They will be removed from your friends and can't invite you, send you requests or find you.")
         }
     }
 
@@ -334,10 +318,10 @@ struct FriendDetailView: View {
                        label: "Accept friend request from \(displayName)") { Task { await accept() } }
         case .removeFriend:
             wideButton("REMOVE FRIEND", icon: "person.badge.minus", color: .white, filled: false,
-                       label: "Remove \(displayName) from friends") { confirmRemove = true }
+                       label: "Remove \(displayName) from friends") { confirmRemove() }
         case .block:
             wideButton("BLOCK", icon: "hand.raised", color: .red, filled: false,
-                       label: "Block \(displayName)") { confirmBlock = true }
+                       label: "Block \(displayName)") { confirmBlock() }
         case .unblock:
             wideButton("UNBLOCK", icon: "hand.raised.slash", color: .white, filled: false,
                        label: "Unblock \(displayName)") { Task { await unblock() } }
@@ -562,11 +546,11 @@ struct FriendDetailView: View {
     }
 
     private func addFriend() async {
-        isActing = true; errorMsg = nil; successMsg = nil
+        isActing = true; errorMsg = nil
         do {
             try await Backend.shared.sendFriendRequest(toUID: playerUID)
             friendshipState = .pendingOut
-            successMsg = "Friend request sent!"
+            SocialToast.show("Friend request sent!")
         } catch {
             errorMsg = error.localizedDescription
         }
@@ -574,7 +558,7 @@ struct FriendDetailView: View {
     }
 
     private func accept() async {
-        isActing = true; errorMsg = nil; successMsg = nil
+        isActing = true; errorMsg = nil
         if incomingRequest == nil { await refreshFriendshipState() }
         if let request = incomingRequest {
             do {
@@ -590,8 +574,28 @@ struct FriendDetailView: View {
         isActing = false
     }
 
+    // Confirmations go through PresentationCenter (1.2.1 D1, F inventory #12/#13).
+    private func confirmRemove() {
+        SocialConfirm.show(
+            key: "friend-remove:\(playerUID)",
+            ModalModel(title: "Remove \(displayName) from your friends?",
+                       confirm: PresentationButton(title: "Remove Friend", role: .destructive) {
+                           Task { await removeFriend() }
+                       }))
+    }
+
+    private func confirmBlock() {
+        SocialConfirm.show(
+            key: "friend-block:\(playerUID)",
+            ModalModel(title: "Block \(displayName)?",
+                       message: "They will be removed from your friends and can't invite you, send you requests or find you.",
+                       confirm: PresentationButton(title: "Block", role: .destructive) {
+                           Task { await block() }
+                       }))
+    }
+
     private func removeFriend() async {
-        isActing = true; errorMsg = nil; successMsg = nil
+        isActing = true; errorMsg = nil
         do {
             try await Backend.shared.removeFriend(uid: playerUID)
             friendshipState = .none
@@ -602,7 +606,7 @@ struct FriendDetailView: View {
     }
 
     private func block() async {
-        isActing = true; errorMsg = nil; successMsg = nil
+        isActing = true; errorMsg = nil
         do {
             try await Backend.shared.blockPlayer(uid: playerUID)
             blockedName = friendProfile?.username ?? blockedName
@@ -614,7 +618,7 @@ struct FriendDetailView: View {
     }
 
     private func unblock() async {
-        isActing = true; errorMsg = nil; successMsg = nil
+        isActing = true; errorMsg = nil
         do {
             try await Backend.shared.unblockPlayer(uid: playerUID)
             friendProfile = await Backend.shared.loadPlayerProfile(uid: playerUID) ?? friendProfile
@@ -660,23 +664,12 @@ struct FriendDetailView: View {
     }
 
     private func launchPendingInviteIfActionable(_ invite: DuelInvitation) async {
-        let duel = await Backend.shared.loadDuel(duelId: invite.duelId)
-        let state = invite.presentationState(
-            currentUID: Backend.shared.currentUID,
-            duel: duel,
-            isHandled: DuelInviteLaunchReceiptStore.isHandled(inviteId: invite.id, duelId: invite.duelId)
-        )
-        guard state == .readyToPlay else {
+        // Shared launch flow (C-14, DuelInviteLauncher).
+        let outcome = await DuelInviteLauncher.shared.launchOutgoing(invite, router: router)
+        if outcome == .notPlayable {
             errorMsg = "This duel is no longer playable."
-            await refreshPendingInviteState()
-            return
         }
-
-        DuelInviteLaunchReceiptStore.markHandled(inviteId: invite.id, duelId: invite.duelId)
-        DuelContext.save(duelId: invite.duelId, role: .host, mode: invite.mode)
-        _ = await Backend.shared.markDuelInvitationInProgress(invite.id)
-        await refreshPendingInviteState()
-        router.push(.game(invite.mode))
+        if outcome != .staleAccount { await refreshPendingInviteState() }
     }
 
     private func sendInvite(_ fp: PlayerProfile) async {
