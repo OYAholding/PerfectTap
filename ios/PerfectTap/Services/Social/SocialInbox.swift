@@ -15,6 +15,19 @@ import Foundation
 //   incoming friend request            action card  medium    queue + revalidate (still pending)
 //   our friend request accepted        toast        low       queue
 //
+// Card lifetime (F-W2-1). Incoming invite and friend-request cards carry a
+// non-destructive close ("Later") next to Accept / Decline: it only removes
+// the card; nothing is sent, the row stays in the Friends lists (where Accept /
+// Decline remain), and the key is not shown again this session epoch. A new
+// row (new invite, new request) has a new key and is shown normally. Both cards
+// also leave the screen on their own after `cardDwell` on screen (x2 with
+// VoiceOver), with the same effect as "Later", so a card the player ignores
+// never blocks the queue: whatever waits behind it (reward toasts, IAP credits,
+// the update modal) follows. A friend request waits at most
+// `friendRequestQueueLifetime` in the queue (it has no server expiry); after
+// that it is only in the Friends list. The "Play Now" card keeps its "Later"
+// secondary and its invite expiry (unchanged).
+//
 // Dedupe key: "<kind>:<row id>". The center keeps one live request per key and
 // does not show a key twice per session epoch, so Realtime redeliveries (every
 // event and every resubscribe reloads the full list) are absorbed.
@@ -37,11 +50,17 @@ final class SocialInbox {
         static func friendAccepted(_ id: String) -> String { "friend-accepted:\(id)" }
     }
 
+    /// Time a social card stays on screen before it steps aside (F-W2-1).
+    static let cardDwell: TimeInterval = 20
+    /// Longest a friend-request card may wait in the queue (no server expiry).
+    static let friendRequestQueueLifetime: TimeInterval = 10 * 60
+
     private let backend: SocialInboxBackend
     private let session: AccountSession
     private let center: PresentationCenter
     private let launcher: DuelInviteLauncher
     private let routerProvider: @MainActor () -> AppRouter?
+    private let now: () -> Date
 
     private var listeners: [Any] = []
     /// Stamp the live listeners were created for (nil = none).
@@ -63,7 +82,9 @@ final class SocialInbox {
          session: AccountSession,
          center: PresentationCenter,
          launcher: DuelInviteLauncher,
-         router: @escaping @MainActor () -> AppRouter?) {
+         router: @escaping @MainActor () -> AppRouter?,
+         now: @escaping () -> Date = Date.init) {
+        self.now = now
         self.backend = backend
         self.session = session
         self.center = center
@@ -168,11 +189,12 @@ final class SocialInbox {
                                           accessibilityLabel: "Decline duel from \(name)") {
                 Task { try? await backend.rejectDuelInvitation(invite) }
             },
+            dismiss: Self.laterButton(accessibilityLabel: "Later. The invite stays in Friends"),
             accessibilitySummary: "\(name) invited you to a \(mode) duel")
         return PresentationRequest(
             key: Keys.duelInvite(invite.id), content: .actionCard(card), stamp: stamp,
             priority: .high, expiresAt: invite.expiresAt, whileProtected: .queue,
-            feedback: .invitation,
+            feedback: .invitation, dwell: Self.cardDwell,
             revalidate: {
                 guard let row = await backend.loadDuelInvitation(id: invite.id) else { return false }
                 return row.status == .pending && !row.isExpired
@@ -301,10 +323,12 @@ final class SocialInbox {
                                           accessibilityLabel: "Decline friend request from \(name)") { [weak self] in
                 Task { await self?.respond(to: request, accept: false, stamp: stamp) }
             },
+            dismiss: Self.laterButton(accessibilityLabel: "Later. The request stays in Friends"),
             accessibilitySummary: "Friend request from \(name)")
         return PresentationRequest(
             key: Keys.friendRequest(request.id), content: .actionCard(card), stamp: stamp,
-            priority: .medium, whileProtected: .queue, feedback: .invitation,
+            priority: .medium, expiresAt: now().addingTimeInterval(Self.friendRequestQueueLifetime),
+            whileProtected: .queue, feedback: .invitation, dwell: Self.cardDwell,
             revalidate: {
                 await backend.loadIncomingFriendRequests().contains { $0.id == request.id }
             })
@@ -356,6 +380,11 @@ final class SocialInbox {
     }
 
     // MARK: Helpers
+
+    /// "Later": dismiss only. The center removes the card; no server call.
+    static func laterButton(accessibilityLabel: String) -> PresentationButton {
+        PresentationButton(title: "Later", role: .cancel, accessibilityLabel: accessibilityLabel)
+    }
 
     /// Usernames are user controlled; shown as plain text, capped.
     static func displayName(_ raw: String) -> String {

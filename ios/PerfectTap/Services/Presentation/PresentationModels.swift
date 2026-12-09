@@ -96,6 +96,11 @@ struct ActionCardModel {
     var expiry: Expiry? = nil
     var primary: PresentationButton
     var secondary: PresentationButton? = nil
+    /// Non-destructive close ("Later", F-W2-1): rendered as a close button and
+    /// the VoiceOver escape action. It only removes the card from the screen;
+    /// nothing is sent to the server, the item stays in its list (Friends,
+    /// Duels) and the same key is not shown again this session epoch.
+    var dismiss: PresentationButton? = nil
     /// One VoiceOver sentence for the whole card (falls back to the texts).
     var accessibilitySummary: String? = nil
 }

@@ -21,6 +21,10 @@ import UIKit
 //     enqueue, before display, after revalidation and before a button action.
 //     An account switch clears the queue and removes what is showing.
 //   - No auto-navigation, ever: only a user tap runs a button action.
+//   - A card with a `dwell` (social cards, F-W2-1) leaves the screen when it
+//     runs out (x2 with VoiceOver), exactly like a "Later" tap: nothing is sent,
+//     its key stays presented for the epoch, and the next item is shown. So one
+//     unanswered card never holds the single slot indefinitely.
 // Best effort (not guaranteed): delivery itself. A request may be dropped
 // (expiry, switch, app killed) and is never retried by the center.
 
@@ -313,7 +317,10 @@ final class PresentationCenter: ObservableObject {
     }
 
     private func dwell(for request: PresentationRequest) -> TimeInterval? {
-        if let dwell = request.dwell { return dwell }
+        if let dwell = request.dwell {
+            // Actionable cards get twice the time with VoiceOver (F-W2-1).
+            return request.kind == .actionCard && isVoiceOverRunning() ? dwell * 2 : dwell
+        }
         switch request.content {
         case .toast:
             return isVoiceOverRunning() ? PTTokens.Motion.toastDwellVoiceOver : PTTokens.Motion.toastDwell

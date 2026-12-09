@@ -117,8 +117,9 @@ final class FakeSocialBackend: SocialInboxBackend {
         markedInProgress.append(invitationId)
         return true
     }
-    func acceptFriendRequest(_ request: FriendRequest) async throws {}
-    func rejectFriendRequest(_ request: FriendRequest) async throws {}
+    private(set) var friendResponses: [String] = []
+    func acceptFriendRequest(_ request: FriendRequest) async throws { friendResponses.append("accept:\(request.id)") }
+    func rejectFriendRequest(_ request: FriendRequest) async throws { friendResponses.append("reject:\(request.id)") }
 }
 
 /// Builders + harness shared by the social tests.
@@ -235,7 +236,8 @@ final class SocialInboxTests: SocialTestCase {
         inbox = SocialInbox(backend: backend, session: session, center: center,
                             launcher: DuelInviteLauncher(backend: { [unowned self] in self.backend },
                                                          session: { [unowned self] in self.session }),
-                            router: { [unowned self] in self.router })
+                            router: { [unowned self] in self.router },
+                            now: { [unowned self] in self.clock })
         inbox.start()
     }
 
@@ -402,6 +404,100 @@ final class SocialInboxTests: SocialTestCase {
         backend.deliver(.outgoingRequests, requests: [])
         await drain()
         XCTAssertEqual(presented, [])
+    }
+
+    // MARK: F-W2-1: local dismissal, display lifetime, queue flow
+
+    private func waitingToast(_ key: String) -> PresentationRequest {
+        PresentationRequest(key: key, content: .toast(ToastModel(message: "Reward confirmed")),
+                            stamp: session.stamp, priority: .low, whileProtected: .queue)
+    }
+
+    func testLaterDismissesFriendRequestLocallyAndQueueFlows() async {
+        let r = request("r1")
+        backend.incomingRequestRows = [r]
+        backend.deliver(.incomingRequests, requests: [r])
+        await drain()
+        XCTAssertEqual(currentKey, "friend-request:r1")
+        center.enqueue(waitingToast("reward:x"))
+        XCTAssertEqual(center.queuedKeys, ["reward:x"], "waits behind the card")
+
+        guard let card = currentCard(), let later = card.dismiss, let id = center.current?.id else {
+            return XCTFail("friend-request card needs a Later button")
+        }
+        XCTAssertEqual(later.title, "Later")
+        XCTAssertEqual(card.secondary?.title, "Decline", "Decline stays available")
+        center.perform(later, in: id)
+        await drain()
+
+        XCTAssertEqual(backend.friendResponses, [], "Later never sends accept/reject")
+        XCTAssertEqual(currentKey, "reward:x", "the next item flows after Later")
+        XCTAssertTrue(inbox.isListening)
+
+        // Realtime redeliveries of the same pending row: not shown again this epoch.
+        center.dismissCurrent()
+        for _ in 0..<3 { backend.deliver(.incomingRequests, requests: [r]) }
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertEqual(presented.filter { $0 == "friend-request:r1" }.count, 1)
+
+        // A new event (new request row) is a new key and is shown.
+        let r2 = request("r2", from: "user-c")
+        backend.incomingRequestRows = [r, r2]
+        backend.deliver(.incomingRequests, requests: [r, r2])
+        await drain()
+        XCTAssertEqual(currentKey, "friend-request:r2")
+    }
+
+    func testLaterOnIncomingDuelInviteSendsNothingAndIsNotReshown() async {
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        guard let card = currentCard(), let later = card.dismiss, let id = center.current?.id else {
+            return XCTFail("duel invite card needs a Later button")
+        }
+        XCTAssertEqual(card.secondary?.title, "Decline")
+        center.perform(later, in: id)
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertEqual(backend.rejectedInvites, [])
+        XCTAssertEqual(backend.acceptedInvites, [])
+
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        XCTAssertNil(center.current, "same invite, same epoch: not re-presented")
+        XCTAssertEqual(presented, ["duel-invite:i1"])
+    }
+
+    func testSocialCardsHaveADwellAndFriendRequestsADisplayLifetime() async {
+        let r = request("r1")
+        backend.incomingRequestRows = [r]
+        backend.deliver(.incomingRequests, requests: [r])
+        await drain()
+        XCTAssertEqual(center.current?.request.dwell, SocialInbox.cardDwell)
+        XCTAssertEqual(center.current?.request.expiresAt,
+                       clock.addingTimeInterval(SocialInbox.friendRequestQueueLifetime))
+        center.dismissCurrent()
+
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(center.current?.request.dwell, SocialInbox.cardDwell)
+        XCTAssertEqual(center.current?.request.expiresAt, i.expiresAt, "invite keeps its server expiry")
+    }
+
+    func testFriendRequestWaitingPastItsDisplayLifetimeIsDropped() async {
+        let r = request("r1")
+        backend.incomingRequestRows = [r]
+        startRound()
+        backend.deliver(.incomingRequests, requests: [r])
+        clock = clock.addingTimeInterval(SocialInbox.friendRequestQueueLifetime + 1)
+        endRound()
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertTrue(dropped.contains { $0.0 == "friend-request:r1" && $0.1 == .expired })
     }
 
     // MARK: Account scoping (C-13a, D1-06, D1-13)

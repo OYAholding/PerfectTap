@@ -286,6 +286,43 @@ final class PresentationCenterTests: XCTestCase {
         XCTAssertEqual(center.current?.request.key, "card")
     }
 
+    // F-W2-1: a card with a dwell steps aside on its own; the queue flows and
+    // the key is not shown again in this epoch.
+    func testActionCardDwellStepsAsideAndNextItemFlows() async throws {
+        let timed = PresentationCenter(safety: safety, session: session, feedback: feedback,
+                                       announcer: announcer, store: nil, autoDismiss: true,
+                                       isVoiceOverRunning: { false })
+        var shown: [String] = []
+        timed.onPresent = { shown.append($0.key) }
+        var social = card("friend-request:r1")
+        social.dwell = 0.05
+        timed.enqueue(social)
+        timed.enqueue(toast("reward:x", policy: .queue))
+        XCTAssertEqual(timed.current?.request.key, "friend-request:r1")
+        XCTAssertEqual(timed.queuedKeys, ["reward:x"])
+
+        for _ in 0..<100 where timed.current?.request.key == "friend-request:r1" {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(timed.current?.request.key, "reward:x", "the card no longer blocks the queue")
+        timed.dismissCurrent()
+        XCTAssertEqual(timed.enqueue(social), .duplicate, "not re-presented after timing out")
+        XCTAssertEqual(shown, ["friend-request:r1", "reward:x"])
+    }
+
+    func testCardDwellDoublesWithVoiceOver() async throws {
+        let timed = PresentationCenter(safety: safety, session: session, feedback: feedback,
+                                       announcer: announcer, store: nil, autoDismiss: true,
+                                       isVoiceOverRunning: { true })
+        var social = card("friend-request:r1")
+        social.dwell = 0.5
+        timed.enqueue(social)
+        try await Task.sleep(nanoseconds: 650_000_000)
+        XCTAssertEqual(timed.current?.request.key, "friend-request:r1", "0.5 s x2 with VoiceOver")
+        for _ in 0..<300 where timed.current != nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertNil(timed.current)
+    }
+
     func testWithdrawRemovesQueuedAndShowing() {
         startRound()
         center.enqueue(card("x"))

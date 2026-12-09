@@ -112,6 +112,7 @@ private struct PTButtonRow<Content: View>: View {
 }
 
 private struct PTDismissButton: View {
+    var label: String = "Dismiss"
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -122,7 +123,7 @@ private struct PTDismissButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Dismiss")
+        .accessibilityLabel(label)
     }
 }
 
@@ -262,7 +263,15 @@ struct PTActionCardView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: PTTokens.Radius.l)
         VStack(alignment: .leading, spacing: PTTokens.Spacing.l) {
-            header
+            HStack(alignment: .top, spacing: PTTokens.Spacing.xs) {
+                header
+                if let dismiss = model.dismiss {
+                    Spacer(minLength: 0)
+                    PTDismissButton(label: dismiss.accessibilityLabel ?? dismiss.title) { onAction(dismiss) }
+                        .padding(.top, -PTTokens.Spacing.s)
+                        .padding(.trailing, -PTTokens.Spacing.s)
+                }
+            }
             PTButtonRow {
                 if let secondary = model.secondary {
                     PTPresentationButtonView(button: secondary) { onAction(secondary) }
@@ -276,6 +285,7 @@ struct PTActionCardView: View {
         .shadow(color: PTTokens.Elevation.glowGold.color, radius: PTTokens.Elevation.glowGold.radius, y: PTTokens.Elevation.glowGold.y)
         .frame(maxWidth: PTTokens.Size.iPadMaxContentWidth)
         .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { if let dismiss = model.dismiss { onAction(dismiss) } }
     }
 
     @ViewBuilder private var header: some View {
