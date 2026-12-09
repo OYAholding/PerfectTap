@@ -200,6 +200,55 @@ final class DuelAutoLaunchCoordinatorTests: SocialTestCase {
         XCTAssertEqual(backend.loadDuelCalls, 2)
     }
 
+    // MARK: F-W2-4 an ignored tap never loses the card
+
+    func testIgnoredPlayNowTapRequeuesTheCard() async {
+        let i = accepted()
+        backend.duels[i.duelId] = readyDuel(for: i)
+        backend.deliver(.outgoingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(currentKey, "duel-accepted:o1")
+
+        router.path = [.game(.classic)]   // a round is on the stack: the launcher ignores the tap
+        await tapPrimary()
+
+        XCTAssertEqual(router.path, [.game(.classic)], "nothing launched")
+        XCTAssertNil(DuelContext.load())
+        XCTAssertEqual(backend.markedInProgress, [])
+        XCTAssertEqual(currentKey, "duel-accepted:o1", "the card comes back instead of being lost for the epoch")
+        XCTAssertEqual(presented.filter { $0 == "duel-accepted:o1" }.count, 2)
+    }
+
+    func testIgnoredPlayNowTapAfterALaunchElsewhereIsDroppedAtRevalidation() async {
+        let i = accepted()
+        backend.duels[i.duelId] = readyDuel(for: i)
+        backend.deliver(.outgoingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(currentKey, "duel-accepted:o1")
+
+        // Launched from Friends meanwhile: receipt + round on the stack.
+        DuelInviteLaunchReceiptStore.markHandled(inviteId: i.id, duelId: i.duelId)
+        router.path = [.game(.classic)]
+        await tapPrimary()
+
+        XCTAssertNil(center.current, "no second card for a duel already launched")
+        XCTAssertTrue(dropped.contains { $0.0 == "duel-accepted:o1" && $0.1 == .invalidated })
+    }
+
+    func testIgnoredAcceptTapRequeuesTheIncomingInviteCard() async {
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(currentKey, "duel-invite:i1")
+
+        router.path = [.game(.classic)]
+        await tapPrimary()
+
+        XCTAssertEqual(backend.acceptedInvites, [], "nothing sent to the server")
+        XCTAssertEqual(currentKey, "duel-invite:i1", "the invite card is queued again, not lost")
+    }
+
     func testAcceptIncomingSavesGuestContextAndPushes() async throws {
         let i = invite("i1")
         let outcome = try await launcher.acceptIncoming(i, router: router)

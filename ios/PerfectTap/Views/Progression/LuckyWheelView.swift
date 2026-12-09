@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// What a finalized wheel spin shows (pure, unit-tested).
+/// F-W2-12: a spin resumed on appear (`resumed`: the app was closed or the
+/// screen left during the 3.6 s animation) is historical. It is credited
+/// exactly as before, but never says "You won" again and plays no sting.
+enum WheelSpinFinalizeDisplay: Equatable {
+    case youWon(playSound: Bool)
+    case neutral(String)
+    case silent
+
+    static func decide(celebrate: Bool, neutralMessage: String?, resumed: Bool) -> WheelSpinFinalizeDisplay {
+        if resumed { return .silent }
+        if celebrate { return .youWon(playSound: true) }
+        if let neutralMessage { return .neutral(neutralMessage) }
+        return .silent
+    }
+}
+
 // MARK: - LuckyWheelView (ported from LuckyWheel.jsx)
 struct LuckyWheelView: View {
     @EnvironmentObject var router: AppRouter
@@ -279,21 +296,26 @@ struct LuckyWheelView: View {
             saveRewardedSpinIDs(rewarded)
             profile = PlayerProfile.load() ?? PlayerProfile()
         }
-        if celebrateSpin {
+        let display = WheelSpinFinalizeDisplay.decide(celebrate: celebrateSpin,
+                                                      neutralMessage: spinNeutralMessage,
+                                                      resumed: !playRewardSound)
+        switch display {
+        case .youWon(let playSound):
             result = won.label
-        } else if let message = spinNeutralMessage {
+            if playSound { SoundEngine.shared.play(.dailyReward) }
+        case .neutral(let message):
             // Neutral (capped): no "You won", no sting.
             if let stamp = spinNeutralStamp {
                 PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)), stamp: stamp)
             }
+        case .silent:
+            // Duplicate reply, or a spin resumed on appear (F-W2-12): the
+            // balance updates, nothing is celebrated.
+            break
         }
-        // else: silent confirmation (duplicate reply): nothing is celebrated.
         clearPendingSpin()
         isSpinning = false
         spinRequestReserved = false
-        if playRewardSound && celebrateSpin {
-            SoundEngine.shared.play(.dailyReward)
-        }
         celebrateSpin = true
         spinNeutralMessage = nil
         spinNeutralStamp = nil

@@ -5,7 +5,9 @@ import SwiftUI
 //
 // One observable answer to "may anything interrupt the player right now?".
 //
-//   isProtected = a round is running (GameViewModel.phase ∈ {countdown, playing, revive})
+//   isProtected = a round is running (GameViewModel.phase ∈ {countdown, playing, revive},
+//                 or `.finished` while the game route is still on the stack, plus
+//                 one run-loop turn after Game Over replaces it: F-W2-4)
 //                 OR a full-screen ad is on screen
 //                 OR a system sheet is open (StoreKit, Sign in with Apple, ATT, UMP)
 //   isBusy      = the tutorial, a Home sheet or a purchase flow is active
@@ -61,6 +63,12 @@ final class GameplaySafety: ObservableObject {
     /// The game route is on the navigation stack (covers the moment between
     /// push and the first phase report).
     private(set) var isGameRouteActive = false
+    /// F-W2-4: the round finished and the game route has just been replaced
+    /// (game → Game Over). Protection is held until the next main run-loop
+    /// turn, so nothing presents, plays feedback or announces inside the
+    /// synchronous finish path (`finish()` → `onGameFinished` → `replaceStack`).
+    private(set) var isHandingOffRoundEnd = false
+    private var handOffGeneration = 0
 
     private var sheets: [UUID: SystemSheet] = [:]
     private var busy: [UUID: BusyReason] = [:]
@@ -82,9 +90,27 @@ final class GameplaySafety: ObservableObject {
     /// last phase, so an abandoned screen can never keep protection on.
     func setGameRouteActive(_ active: Bool) {
         guard active != isGameRouteActive || (!active && gamePhase != nil) else { return }
+        // Leaving a finished round (the Game Over route replaces it) is still
+        // inside the finish path: hold protection for one run-loop turn.
+        let leavingFinishedRound = !active && isGameRouteActive && gamePhase == .finished
         isGameRouteActive = active
         if !active { gamePhase = nil }
+        if leavingFinishedRound { beginRoundEndHandOff() }
         recompute()
+    }
+
+    /// Holds protection until the next main run-loop turn (F-W2-4). By then
+    /// the navigation change has been committed and the Game Over screen is
+    /// the one on screen; queued items are pumped from there.
+    private func beginRoundEndHandOff() {
+        handOffGeneration += 1
+        let generation = handOffGeneration
+        isHandingOffRoundEnd = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.handOffGeneration == generation else { return }
+            self.isHandingOffRoundEnd = false
+            self.recompute()
+        }
     }
 
     /// Marks a system sheet / full-screen ad as open until the token ends.
@@ -181,12 +207,17 @@ final class GameplaySafety: ObservableObject {
     private func recompute() {
         let gameProtected: Bool
         if let gamePhase {
+            // F-W2-4: `.finished` on a game screen that is still on the stack
+            // is the round-finish path (GameView reports the phase synchronously
+            // inside `finish()`, before `onGameFinished`). It stays protected
+            // until the game route leaves (Game Over replaces it).
             gameProtected = Self.isProtectedPhase(gamePhase)
+                || (gamePhase == .finished && isGameRouteActive)
         } else {
             // Game route pushed, GameView not reported yet: the round is starting.
             gameProtected = isGameRouteActive
         }
-        let newProtected = gameProtected || !sheets.isEmpty
+        let newProtected = gameProtected || isHandingOffRoundEnd || !sheets.isEmpty
         let newBusy = !busy.isEmpty
         guard newProtected != isProtected || newBusy != isBusy else { return }
         if newProtected != isProtected { isProtected = newProtected }

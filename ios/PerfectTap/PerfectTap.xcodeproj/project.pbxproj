@@ -156,6 +156,7 @@
 		B3DEF0613093A7ADF87E6CAA /* Perf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 926588BC8C7FF96F4BFFFF99 /* Perf.swift */; };
 		B4577C7CBEC8094B367007B2 /* RewardClaimLimiter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 119C68EDFBF57434223A1F3A /* RewardClaimLimiter.swift */; };
 		B71BAFDE6C5DA76B7D5F7082 /* GameplayPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7952A5493EC9D1FE66767438 /* GameplayPerformanceTests.swift */; };
+		B741AA8FFA22BAAD494A6D97 /* W2MinorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929AADA37E5238EDE7C94622 /* W2MinorsTests.swift */; };
 		B8F3ADDF597DB5E06112F353 /* GameBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = E350779B14464EB647F28558 /* GameBackend.swift */; };
 		BB3514DB678BFFD94139C618 /* quack_attack_lifeLost.caf in Resources */ = {isa = PBXBuildFile; fileRef = B5932D8829AB95D37FA4BCD7 /* quack_attack_lifeLost.caf */; };
 		C0BF5E4441EB0BFBFC3AE5EB /* CosmeticShopTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 106ED2A074C3003B2FB6F274 /* CosmeticShopTests.swift */; };
@@ -345,6 +346,7 @@
 		9190029EF44E6306875CDBC7 /* PresentedEventStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentedEventStoreTests.swift; sourceTree = "<group>"; };
 		924833802B624A9E76F14EAE /* SoundPackCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundPackCatalog.swift; sourceTree = "<group>"; };
 		926588BC8C7FF96F4BFFFF99 /* Perf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Perf.swift; sourceTree = "<group>"; };
+		929AADA37E5238EDE7C94622 /* W2MinorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = W2MinorsTests.swift; sourceTree = "<group>"; };
 		946E4BF59404191A9E2C2DF9 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		95FCC2B3451E85F76D66CC41 /* GameMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameMode.swift; sourceTree = "<group>"; };
 		979CA5660C4D2DCA8E917BFB /* quack_attack_tap.caf */ = {isa = PBXFileReference; path = quack_attack_tap.caf; sourceTree = "<group>"; };
@@ -540,6 +542,7 @@
 				358CA9E68A557A8DD23DC847 /* SocialPresentationTests.swift */,
 				65303288097EF4DD82C2D77E /* StabilityRegressionTests.swift */,
 				4C75868A125000157351554F /* TimingEngineTests.swift */,
+				929AADA37E5238EDE7C94622 /* W2MinorsTests.swift */,
 			);
 			path = PerfectTapTests;
 			sourceTree = "<group>";
@@ -1372,6 +1375,7 @@
 				A46B6817FAAACE32CFD8AFE2 /* SocialPresentationTests.swift in Sources */,
 				9FB219D87DF2FA42C011C01E /* StabilityRegressionTests.swift in Sources */,
 				D3EEEB8D79675DCE566FEDBD /* TimingEngineTests.swift in Sources */,
+				B741AA8FFA22BAAD494A6D97 /* W2MinorsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

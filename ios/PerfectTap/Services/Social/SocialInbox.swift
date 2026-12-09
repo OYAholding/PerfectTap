@@ -204,7 +204,8 @@ final class SocialInbox {
     private func acceptIncoming(_ invite: DuelInvitation, stamp: AccountStamp) async {
         guard session.isCurrent(stamp), let router = routerProvider() else { return }
         do {
-            _ = try await launcher.acceptIncoming(invite, router: router)
+            let outcome = try await launcher.acceptIncoming(invite, router: router)
+            if outcome == .ignored { requeueAfterIgnoredTap(incomingInviteRequest(invite, stamp: stamp)) }
         } catch {
             guard session.isCurrent(stamp) else { return }
             center.enqueue(PresentationRequest(
@@ -281,11 +282,24 @@ final class SocialInbox {
     private func playNow(_ invite: DuelInvitation, stamp: AccountStamp) async {
         guard session.isCurrent(stamp), let router = routerProvider() else { return }
         let outcome = await launcher.launchOutgoing(invite, router: router)
+        if outcome == .ignored { return requeueAfterIgnoredTap(playNowRequest(invite, stamp: stamp)) }
         guard outcome == .notPlayable, session.isCurrent(stamp) else { return }
         center.enqueue(PresentationRequest(
             key: "duel-not-playable:\(invite.id):\(UUID().uuidString)",
             content: .toast(ToastModel(message: "This duel is no longer playable.", tone: .info)),
             stamp: stamp, allowWhileBusy: true, feedback: .cancel))
+    }
+
+    /// F-W2-4: a card tap that did nothing (`.ignored`: a round is on the stack,
+    /// or another launch for this invite is in flight) must not lose the card
+    /// for the rest of the epoch. The tap already dismissed it and its key is
+    /// still "presented", so forget the key and queue the card again. Its
+    /// revalidation at display time drops it if the duel was launched
+    /// meanwhile (receipt / DuelContext) or the invite is no longer pending.
+    private func requeueAfterIgnoredTap(_ request: PresentationRequest) {
+        guard session.isCurrent(request.stamp) else { return }
+        center.forgetPresented(key: request.key)
+        center.enqueue(request)
     }
 
     private func outcomeToast(_ invite: DuelInvitation, key: String, message: String,

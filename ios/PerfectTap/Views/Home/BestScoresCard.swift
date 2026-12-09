@@ -151,15 +151,37 @@ struct ProfileSyncBanner: View {
 /// signed-in account (kept for support, never credited here).
 /// 1.2.1 (plan §10): waits while gameplay is protected and appears afterwards;
 /// if a round starts while it is up, it is hidden and comes back after the round.
+/// F-W2-13 (native by design, text and purchase logic unchanged): it also waits
+/// while the app is busy (purchase flow, tutorial, sheets) and while the
+/// PresentationHost shows a modal or celebration, so it never co-shows with
+/// one. It is deduplicated per transaction and account by
+/// `PurchaseEnvironmentNotice.markMismatch` (on disk), which is the only
+/// place that raises it.
 struct PurchaseEnvironmentAlert: ViewModifier {
     @ObservedObject private var notice = PurchaseEnvironmentNotice.shared
     @ObservedObject private var safety = GameplaySafety.shared
+    @ObservedObject private var center = PresentationCenter.shared
+
+    /// Pure gate (unit-tested): the alert may be on screen now.
+    static func mayShow(pending: Bool, isProtected: Bool, isBusy: Bool,
+                        hostKind: PresentationKind?) -> Bool {
+        guard pending, !isProtected, !isBusy else { return false }
+        switch hostKind {
+        case .modal?, .celebration?: return false
+        case .toast?, .banner?, .actionCard?, nil: return true
+        }
+    }
+
+    @MainActor private var gateOpen: Bool {
+        Self.mayShow(pending: notice.isPresented, isProtected: safety.isProtected,
+                     isBusy: safety.isBusy, hostKind: center.current?.request.kind)
+    }
 
     @MainActor private var isPresented: Binding<Bool> {
         Binding(
-            get: { notice.isPresented && !safety.isProtected },
-            // Only a user dismissal (not protection hiding it) clears the notice.
-            set: { if !$0 && !safety.isProtected { notice.isPresented = false } })
+            get: { gateOpen },
+            // Only a user dismissal (not the gate hiding it) clears the notice.
+            set: { if !$0 && gateOpen { notice.isPresented = false } })
     }
 
     func body(content: Content) -> some View {

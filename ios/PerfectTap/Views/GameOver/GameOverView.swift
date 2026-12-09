@@ -78,7 +78,7 @@ struct GameOverView: View {
                     }
 
                     // Quests, challenge, season (read-only, loaded after appearance)
-                    GameOverProgressSection()
+                    GameOverProgressSection(resultID: result.id.uuidString)
 
                     // Buttons
                     actionButtons
