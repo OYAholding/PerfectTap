@@ -957,6 +957,36 @@ final class FulfillmentHoldTests: XCTestCase {
         if let savedProfile { savedProfile.save() } else { PlayerProfile.clearSaved() }
     }
 
+    /// 1.2.0 incident (2026-12-07): the server answered invalid_signature to a
+    /// genuine payment and the app finished it without credit. No server error
+    /// code may ever finish a transaction unfulfilled; only revocation does.
+    func testNoServerErrorCodeFinishesAPaidTransaction() async {
+        let codes = ["invalid_signature", "wrong_bundle", "invalid_transaction", "missing_account_token",
+                     "account_mismatch", "unknown_product", "disabled_product", "owned_by_other_account",
+                     "verification_not_configured", "rate_limited", "internal_error", "environment_unassigned",
+                     "invalid_payload", "some_future_code", ""]
+        for code in codes {
+            for http in [400, 403, 409, 429, 500, 503] {
+                let result = SupabaseService.purchaseVerification(
+                    httpStatus: http, body: Data(#"{"error":"\#(code)"}"#.utf8))
+                if case .rejected = result { XCTFail("\(code) (HTTP \(http)) would finish the transaction") }
+            }
+        }
+        // End to end through the pipeline: coins stay uncredited and unfinished.
+        let defaults = UserDefaults(suiteName: "dispute-\(UUID().uuidString)")!
+        let disputed = SupabaseService.purchaseVerification(
+            httpStatus: 400, body: Data(#"{"error":"invalid_signature"}"#.utf8))
+        let pm = PurchaseManager(defaults: defaults, verifier: FixedVerifier(answer: disputed),
+                                 salesStatusProvider: NoSales())
+        pm.automaticRetryEnabled = false
+        let coins = PurchaseEvent(transactionID: 9_001, productID: CoinPackID.small.rawValue, isRevoked: false,
+                                  appAccountToken: UUID(uuidString: policyUserA))
+        let outcome = await pm.deliver(coins, jws: "jws")
+        XCTAssertEqual(outcome, .deferred, "kept unfinished for retry")
+        XCTAssertEqual(EconomyManager.shared.currentProfile().coins, 100, "nothing credited")
+        XCTAssertFalse(pm.ledgerSnapshot.hasProcessed(9_001))
+    }
+
     func testHeldReplyMapsToRetryNotRejection() {
         let hold = Data(#"{"status":"fulfillment_held","retryable":true}"#.utf8)
         XCTAssertEqual(SupabaseService.purchaseVerification(httpStatus: 503, body: hold), .unavailable)
@@ -966,7 +996,8 @@ final class FulfillmentHoldTests: XCTestCase {
         XCTAssertEqual(SupabaseService.purchaseVerification(status: "received_pending_fulfillment", reason: nil),
                        .unavailable)
         XCTAssertEqual(SupabaseService.purchaseVerification(
-            httpStatus: 400, body: Data(#"{"error":"invalid_signature"}"#.utf8)), .rejected("invalid_signature"))
+            httpStatus: 400, body: Data(#"{"error":"invalid_signature"}"#.utf8)), .unavailable,
+            "a server signature error on a StoreKit-verified transaction is retried, never finished")
         XCTAssertEqual(SupabaseService.purchaseVerification(
             httpStatus: 409, body: Data(#"{"error":"account_mismatch"}"#.utf8)), .unavailable)
     }
@@ -1016,7 +1047,7 @@ final class FulfillmentHoldTests: XCTestCase {
     func testInvalidEnvironmentIsNeverCreditedFinishedOrUnlocked() async {
         XCTAssertEqual(SupabaseService.purchaseVerification(
             httpStatus: 400, body: Data(#"{"error":"invalid_environment"}"#.utf8)), .invalidEnvironment)
-        XCTAssertFalse(SupabaseService.definitiveRejections.contains("invalid_environment"))
+        XCTAssertFalse(SupabaseService.serverDisputes.contains("invalid_environment"))
         let defaults = UserDefaults(suiteName: "env-\(UUID().uuidString)")!
         let pm = PurchaseManager(defaults: defaults, verifier: FixedVerifier(answer: .invalidEnvironment),
                                  salesStatusProvider: NoSales())
