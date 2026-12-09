@@ -98,6 +98,7 @@
 		73D30FDB35DD058528653805 /* SocialPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46ECA9732D639ADFE359239E /* SocialPresentation.swift */; };
 		75F430CC511A93BA455B4F4A /* PresentedEventStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9190029EF44E6306875CDBC7 /* PresentedEventStoreTests.swift */; };
 		76CD747A939FDF3E3A682F01 /* boom_mode_lifeLost.caf in Resources */ = {isa = PBXBuildFile; fileRef = 185404CE21873AC6091C5C20 /* boom_mode_lifeLost.caf */; };
+		7741B8286DFF58C9A9E4BFEC /* EconomyPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE2643327BE81FEC2028839 /* EconomyPresentationTests.swift */; };
 		777B81450897D6B601A00BF6 /* CosmeticLoadoutSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E03C6ED3C448512CCD5CFA8 /* CosmeticLoadoutSync.swift */; };
 		7C5443B3DBF64C6BDF65802A /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6D3450CFE33A0B375A5B9D /* AppRouter.swift */; };
 		7D0D511319042A888A5532AA /* SocialComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A31FAC0D9FD43AEF8F549517 /* SocialComponents.swift */; };
@@ -407,6 +408,7 @@
 		F5256523E56CE17B3E109BB1 /* GameplaySafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameplaySafetyTests.swift; sourceTree = "<group>"; };
 		F865A01228C04F03CB144E9A /* boom_mode_great_v1.caf */ = {isa = PBXFileReference; path = boom_mode_great_v1.caf; sourceTree = "<group>"; };
 		FBCB1B47354A4BF438AEA463 /* HapticsEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsEngine.swift; sourceTree = "<group>"; };
+		FCE2643327BE81FEC2028839 /* EconomyPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EconomyPresentationTests.swift; sourceTree = "<group>"; };
 		FD1CD086283F5F110D11B8C6 /* Monetization.AppStoreIAP.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Monetization.AppStoreIAP.xcconfig; sourceTree = "<group>"; };
 		FE97637FA2BE427FCBFC9DEC /* Monetization.Off.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Monetization.Off.xcconfig; sourceTree = "<group>"; };
 		FFDDF96A2FE4F1AB843E9BC0 /* Monetization.AppStoreIAPStaging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Monetization.AppStoreIAPStaging.xcconfig; sourceTree = "<group>"; };
@@ -498,6 +500,7 @@
 				106ED2A074C3003B2FB6F274 /* CosmeticShopTests.swift */,
 				71FF0296CDAC82436774C35C /* DuelSettlementTests.swift */,
 				729B65091672749BC9495B84 /* EconomyFollowupTests.swift */,
+				FCE2643327BE81FEC2028839 /* EconomyPresentationTests.swift */,
 				B1681D690134602552F8B7EB /* EconomyServiceTests.swift */,
 				D92D1BBD138A68DD9C441579 /* EconomySimulationTests.swift */,
 				8C21B66226905092B4B80C1B /* GamePhaseTests.swift */,
@@ -1307,6 +1310,7 @@
 				C0BF5E4441EB0BFBFC3AE5EB /* CosmeticShopTests.swift in Sources */,
 				9E49A3DC43AFFC7EB2C389B0 /* DuelSettlementTests.swift in Sources */,
 				8CE3C180DC9A47B9E0ED0EC8 /* EconomyFollowupTests.swift in Sources */,
+				7741B8286DFF58C9A9E4BFEC /* EconomyPresentationTests.swift in Sources */,
 				C86EB5AD69D27144DBFA128D /* EconomyServiceTests.swift in Sources */,
 				938C047C2D8B16EA46BF6845 /* EconomySimulationTests.swift in Sources */,
 				62021B5EB2283FEECE31FD1E /* GamePhaseTests.swift in Sources */,
