@@ -266,7 +266,9 @@ struct EntitlementLedger: Codable, Equatable {
 enum PurchaseVerification: Equatable {
     /// Server accepted the signed transaction (and granted it in its ledger).
     case verified
-    /// Signature / bundle / environment invalid: never grant.
+    /// Refunded / revoked according to the server: never grant, finish.
+    /// (Server-side signature / bundle errors are retried, see
+    /// `SupabaseService.serverDisputes`.)
     case rejected(String)
     /// Server not reachable: keep the transaction unfinished and retry later.
     case unavailable
