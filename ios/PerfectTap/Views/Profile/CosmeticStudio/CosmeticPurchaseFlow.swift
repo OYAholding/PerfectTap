@@ -204,8 +204,49 @@ final class CosmeticPurchaseFlow: ObservableObject {
 
 extension View {
     /// Confirmation dialog + result alert for a `CosmeticPurchaseFlow`.
-    func cosmeticPurchaseFlow(_ flow: CosmeticPurchaseFlow) -> some View {
-        modifier(CosmeticPurchaseFlowModifier(flow: flow))
+    /// `useHost` (1.2.1, E1): present through PresentationCenter. Only for
+    /// screens that are not inside a sheet (the Host sits under sheets); the
+    /// Preview Studio sheet keeps the native alerts.
+    @ViewBuilder
+    func cosmeticPurchaseFlow(_ flow: CosmeticPurchaseFlow, useHost: Bool = false) -> some View {
+        if useHost {
+            modifier(CosmeticPurchaseFlowHostModifier(flow: flow))
+        } else {
+            modifier(CosmeticPurchaseFlowModifier(flow: flow))
+        }
+    }
+}
+
+/// Same confirm → result sequence as `CosmeticPurchaseFlowModifier`, through
+/// the Host: a confirm modal (nothing is charged before "Unlock"), then a
+/// result modal ("Equip now" / "Later") when items were granted, else a toast.
+private struct CosmeticPurchaseFlowHostModifier: ViewModifier {
+    @ObservedObject var flow: CosmeticPurchaseFlow
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: flow.pending) { request in
+                guard let request else { return }
+                flow.pending = nil
+                PresentationCenter.shared.show(.modal(ModalModel(
+                    title: request.title, message: request.detail,
+                    confirm: PresentationButton(title: "Unlock for \(CoinFormat.coins(request.price))") {
+                        Task { await flow.confirm(request) }
+                    })), feedback: .confirm)
+            }
+            .onChange(of: flow.message) { message in
+                guard let message else { return }
+                flow.message = nil
+                if flow.lastGranted.isEmpty {
+                    PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)))
+                } else {
+                    PresentationCenter.shared.show(.modal(ModalModel(
+                        title: message,
+                        confirm: PresentationButton(title: "Equip now") { flow.equipLastGranted() },
+                        cancel: PresentationButton(title: "Later", role: .cancel) { flow.clearGranted() })),
+                        feedback: .reward)
+                }
+            }
     }
 }
 

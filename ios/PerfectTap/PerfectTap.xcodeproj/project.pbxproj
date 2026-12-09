@@ -172,7 +172,9 @@
 		DD33D4E6D5B601E8CB5B1AB8 /* PresentationCenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72313CBF59A84AF98CC18AF6 /* PresentationCenterTests.swift */; };
 		DD540EF8DDE124CA7828A42D /* AdManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC219F16D11B4A20869DC746 /* AdManager.swift */; };
 		DFC30E95FE10244BDC3688E0 /* SetUsernameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5743C0587E2AA0DE2A228632 /* SetUsernameView.swift */; };
+		E0F8B10A5E78D9B31B5B82AB /* SupabaseService+E1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01BE7CF146798DDBA2E89FA7 /* SupabaseService+E1.swift */; };
 		E3D45BCA84AD6F72B9BEC1E7 /* quack_attack_great_v2.caf in Resources */ = {isa = PBXBuildFile; fileRef = 811D97FACDD4DA524044FF2B /* quack_attack_great_v2.caf */; };
+		E82449E63AEDB3339E083FF6 /* EconomyPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6171941979A07DDCBCD182 /* EconomyPresentation.swift */; };
 		E93F986911BF6F73ED3CE571 /* CosmeticEconomyHardeningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7478B988DDDC71BD138D7016 /* CosmeticEconomyHardeningTests.swift */; };
 		EE0A2737B24B631FFDE99888 /* DuelLobbyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB144655DBE70DAD84BC758 /* DuelLobbyView.swift */; };
 		EE17B897592BE4BBDCEB18D7 /* BackendCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2754EC3C8C3DAFD69C770B5 /* BackendCodecTests.swift */; };
@@ -218,6 +220,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		01BE7CF146798DDBA2E89FA7 /* SupabaseService+E1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SupabaseService+E1.swift"; sourceTree = "<group>"; };
 		01E23D5C355699D9BE4585FF /* LegacyClaimIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyClaimIdentityTests.swift; sourceTree = "<group>"; };
 		0254D8266FEBE3A7F003F704 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 		033201DE74AC2F6490004DE3 /* LeaderboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaderboardView.swift; sourceTree = "<group>"; };
@@ -345,6 +348,7 @@
 		AC6D3450CFE33A0B375A5B9D /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		AD736F75085FE008815E13EA /* PerfectTapUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PerfectTapUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AE36DC1843F84D423FBCBFE4 /* CosmeticGameplayIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CosmeticGameplayIntegrationTests.swift; sourceTree = "<group>"; };
+		AE6171941979A07DDCBCD182 /* EconomyPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EconomyPresentation.swift; sourceTree = "<group>"; };
 		AEC4ACB84D5F86EADD377E85 /* DesignBaselineScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignBaselineScreenshotTests.swift; sourceTree = "<group>"; };
 		AF77B922F90E72C6CCD53B72 /* CosmeticQATests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CosmeticQATests.swift; sourceTree = "<group>"; };
 		AFC8C8DA628428FF25DCAD1B /* GameSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameSettingsView.swift; sourceTree = "<group>"; };
@@ -432,6 +436,7 @@
 				E350779B14464EB647F28558 /* GameBackend.swift */,
 				568451359E13C8AA70311BDF /* OfflineBackend.swift */,
 				450B7CCEF9A019A7C1E97F0B /* SupabaseService.swift */,
+				01BE7CF146798DDBA2E89FA7 /* SupabaseService+E1.swift */,
 			);
 			path = Backend;
 			sourceTree = "<group>";
@@ -718,6 +723,7 @@
 		5D5C884B15B0B894B5046731 /* Presentation */ = {
 			isa = PBXGroup;
 			children = (
+				AE6171941979A07DDCBCD182 /* EconomyPresentation.swift */,
 				D127B71E27B4B1D534FAB83C /* PresentationBootstrap.swift */,
 				37DBA203021ED9654A96DFFD /* PresentationCenter.swift */,
 				2287FA69F6844540818CD2E5 /* PresentationHost.swift */,
@@ -1200,6 +1206,7 @@
 				B1D5CFE1E057E9EAD8A6A2F5 /* EconomyEvent.swift in Sources */,
 				CD55ECB47EAC23DF8316018A /* EconomyManager.swift in Sources */,
 				345A9BD0BACEEF3595F6BC88 /* EconomyOutbox.swift in Sources */,
+				E82449E63AEDB3339E083FF6 /* EconomyPresentation.swift in Sources */,
 				A2A425303A340D9B1A8DF74D /* EconomyService.swift in Sources */,
 				2A00C4BB7B0F223A21E4DC20 /* EffectsSettings.swift in Sources */,
 				20292D3178E0921724A87638 /* EntitlementLedger.swift in Sources */,
@@ -1255,6 +1262,7 @@
 				73D30FDB35DD058528653805 /* SocialPresentation.swift in Sources */,
 				334CDB83691177A98E5D02AE /* SoundEngine.swift in Sources */,
 				A0CDC9D6A34481AC80521AB7 /* SoundPackCatalog.swift in Sources */,
+				E0F8B10A5E78D9B31B5B82AB /* SupabaseService+E1.swift in Sources */,
 				A6675798514E682E4730DD91 /* SupabaseService.swift in Sources */,
 				A7B86CE07ACB635EA7604F65 /* TapBarView.swift in Sources */,
 				6CF52BA882A844CE31E94D02 /* ThemeManager.swift in Sources */,

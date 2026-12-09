@@ -31,5 +31,7 @@ enum PresentationBootstrap {
         }.store(in: &subscriptions)
         // Instantiate so it observes safety/session from launch.
         _ = PresentationCenter.shared
+        // E1: background IAP credits are presented app-wide (first credit, owner only).
+        EconomyPresentationBootstrap.start()
     }
 }

@@ -344,7 +344,9 @@ struct PTModalView: View {
                         .foregroundColor(PTTokens.ColorToken.textSecondary)
                 }
                 PTButtonRow {
-                    PTPresentationButtonView(button: model.cancel) { onAction(model.cancel) }
+                    if model.showsCancel {
+                        PTPresentationButtonView(button: model.cancel) { onAction(model.cancel) }
+                    }
                     PTPresentationButtonView(button: model.confirm) { onAction(model.confirm) }
                 }
                 .padding(.top, PTTokens.Spacing.s)

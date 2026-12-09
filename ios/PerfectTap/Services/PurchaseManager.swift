@@ -61,6 +61,12 @@ struct CoinPackCreditEvent: Equatable {
     let productID: String
     let coins: Int
     let origin: CoinPackCreditEventOrigin
+    // 1.2.1 exposure only (plan §9.1–9.2): who/what the credit belongs to and
+    // the server's first-credit answer. Never read by delivery.
+    var transactionID: UInt64? = nil
+    var appAccountToken: UUID? = nil
+    /// nil = no server answer (on-device verifier, or acknowledged earlier).
+    var serverCredit: PurchaseServerCredit? = nil
 }
 
 enum CoinPackPurchaseResult: Equatable {
@@ -74,6 +80,10 @@ enum CoinPackPurchaseResult: Equatable {
 
 enum PremiumPurchaseResult: Equatable {
     case success
+    /// 1.2.1: unlocked from Apple's signed history while the server has not
+    /// acknowledged it yet (`DeliveryOutcome.provisional`). Shown as "Pending
+    /// confirmation", never as "is yours".
+    case provisional
     case pending
     case cancelled
     /// Paid, but the server could not be reached: delivered automatically later.
@@ -310,9 +320,15 @@ final class PurchaseManager: ObservableObject {
             return .failed(message: "Product not found")
         }
         switch await purchase(product, accountToken: accountToken) {
-        case .delivered(let effects, let alreadyDelivered):
+        case .delivered(let effects, let alreadyDelivered, _, let serverCredit):
             let credited = effects.reduce(0) { if case .creditCoins(let n) = $1 { return $0 + n } else { return $0 } }
-            if credited > 0 { return .success(creditedCoins: credited, delivery: .creditedNow) }
+            // C-11: "credited now" follows the server's first-credit answer when
+            // there is one (a reinstall re-delivering an already-granted
+            // consumable credits the local ledger, but is not a new credit).
+            if credited > 0 {
+                return .success(creditedCoins: credited,
+                                delivery: serverCredit == .alreadyCredited ? .alreadyCredited : .creditedNow)
+            }
             if alreadyDelivered { return .success(creditedCoins: packID.coinAmount, delivery: .alreadyCredited) }
             return .failed(message: "Purchase completed, but no coins were credited.")
         case .deferred:
@@ -347,7 +363,7 @@ final class PurchaseManager: ObservableObject {
 
     private func premiumResult(from outcome: PurchaseFlowOutcome) -> PremiumPurchaseResult {
         switch outcome {
-        case .delivered:           return .success
+        case .delivered(_, _, let provisional, _): return provisional ? .provisional : .success
         case .deferred:            return .deferred
         case .pending:             return .pending
         case .cancelled:           return .cancelled
@@ -356,7 +372,9 @@ final class PurchaseManager: ObservableObject {
     }
 
     private enum PurchaseFlowOutcome {
-        case delivered([EntitlementEffect], alreadyDelivered: Bool)
+        /// `provisional` / `serverCredit`: presentation exposure only (1.2.1).
+        case delivered([EntitlementEffect], alreadyDelivered: Bool, provisional: Bool,
+                       serverCredit: PurchaseServerCredit?)
         case deferred
         case pending
         case cancelled
@@ -378,9 +396,13 @@ final class PurchaseManager: ObservableObject {
                 }
                 let wasProcessed = ledger.hasProcessed(transaction.id)
                 switch await deliver(transaction, jws: verification.jwsRepresentation, origin: .purchaseFlow) {
-                case .delivered(let effects), .provisional(let effects):
+                case .delivered(let effects):
                     // The background listener may have delivered it first.
-                    return .delivered(effects, alreadyDelivered: wasProcessed || effects.isEmpty)
+                    return .delivered(effects, alreadyDelivered: wasProcessed || effects.isEmpty, provisional: false,
+                                      serverCredit: serverCredits[transaction.id])
+                case .provisional(let effects):
+                    return .delivered(effects, alreadyDelivered: wasProcessed || effects.isEmpty, provisional: true,
+                                      serverCredit: serverCredits[transaction.id])
                 case .rejected(let reason):   return .failed("The purchase was rejected: \(reason)")
                 case .deferred:               return .deferred
                 }
@@ -543,7 +565,10 @@ final class PurchaseManager: ObservableObject {
         if case .delivered(let effects) = outcome {
             for case .creditCoins(let coins) in effects {
                 lastCoinPackCreditEvent = CoinPackCreditEvent(productID: event.productID, coins: coins,
-                                                              origin: creditOrigin(origin))
+                                                              origin: creditOrigin(origin),
+                                                              transactionID: event.transactionID,
+                                                              appAccountToken: event.appAccountToken,
+                                                              serverCredit: serverCredits[event.transactionID])
             }
         }
         return outcome
@@ -680,6 +705,10 @@ final class PurchaseManager: ObservableObject {
     static let verificationBackoffBase: TimeInterval = 30
     static let verificationBackoffCap: TimeInterval = 3_600
     private var verificationBackoff: [UInt64: (failures: Int, nextAttempt: Date)] = [:]
+    /// 1.2.1 exposure: the server's first-credit answer per transaction, as
+    /// reported by the verifier. Read only when publishing presentation data.
+    private var serverCredits: [UInt64: PurchaseServerCredit] = [:]
+    func serverCredit(for transactionID: UInt64) -> PurchaseServerCredit? { serverCredits[transactionID] }
 
     nonisolated static func verificationDelay(failures: Int) -> TimeInterval {
         guard failures > 0 else { return 0 }
@@ -704,7 +733,8 @@ final class PurchaseManager: ObservableObject {
     /// Server verification with the per-transaction backoff. nil = skipped.
     private func verifyWithBackoff(_ event: PurchaseEvent, jws: String, bypass: Bool) async -> PurchaseVerification? {
         if !bypass, isBackingOff(event.transactionID) { return nil }
-        let result = await verifier.verify(jws: jws)
+        let (result, credit) = await verifier.verifyReportingCredit(jws: jws)
+        if let credit { serverCredits[event.transactionID] = credit }
         recordVerification(result, transactionID: event.transactionID)
         return result
     }
@@ -753,5 +783,10 @@ struct SupabasePurchaseVerifier: PurchaseVerifying {
     func verify(jws: String) async -> PurchaseVerification {
         guard let service = Backend.shared as? SupabaseService else { return .unavailable }
         return await service.verifyPurchase(jws: jws)
+    }
+
+    func verifyReportingCredit(jws: String) async -> (verification: PurchaseVerification, credit: PurchaseServerCredit?) {
+        guard let service = Backend.shared as? SupabaseService else { return (.unavailable, nil) }
+        return await service.verifyPurchaseReportingCredit(jws: jws)
     }
 }

@@ -350,16 +350,33 @@ final class SupabaseService: GameBackend {
     }
 
     func verifyPurchase(jws: String) async -> PurchaseVerification {
+        await verifyPurchaseReportingCredit(jws: jws).verification
+    }
+
+    /// Same call and same mapping as `verifyPurchase`, plus the raw 2xx status
+    /// exposed as first-credit (1.2.1 presentation only, C-11).
+    func verifyPurchaseReportingCredit(jws: String) async -> (verification: PurchaseVerification, credit: PurchaseServerCredit?) {
         struct Body: Encodable { let signedTransaction: String }
         struct Reply: Decodable { let status: String; let reason: String? }
         do {
             let reply: Reply = try await client.functions.invoke(
                 "verify-purchase", options: FunctionInvokeOptions(body: Body(signedTransaction: jws)))
-            return Self.purchaseVerification(status: reply.status, reason: reply.reason)
+            return (Self.purchaseVerification(status: reply.status, reason: reply.reason),
+                    Self.purchaseServerCredit(status: reply.status))
         } catch FunctionsError.httpError(let httpStatus, let data) {
-            return Self.purchaseVerification(httpStatus: httpStatus, body: data)
+            return (Self.purchaseVerification(httpStatus: httpStatus, body: data), nil)
         } catch {
-            return .unavailable
+            return (.unavailable, nil)
+        }
+    }
+
+    /// `granted` = first credit; `already_granted` / `verified_local_restore` =
+    /// recorded before. Anything else carries no first-credit meaning.
+    nonisolated static func purchaseServerCredit(status: String) -> PurchaseServerCredit? {
+        switch status {
+        case "granted": return .firstCredit
+        case "already_granted", "verified_local_restore": return .alreadyCredited
+        default: return nil
         }
     }
 

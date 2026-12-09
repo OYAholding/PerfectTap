@@ -73,10 +73,12 @@ struct SeasonPassView: View {
             // Reload profile to get latest state
             profile = PlayerProfile.load() ?? profile
         }
-        .alert("Reward Temporarily Unavailable", isPresented: $showRewardUnavailableAlert) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(rewardUnavailableMessage)
+        // 1.2.1 (E1, §9.3): neutral notice through the Host instead of an alert.
+        .onChange(of: showRewardUnavailableAlert) { show in
+            guard show else { return }
+            showRewardUnavailableAlert = false
+            PresentationCenter.shared.show(.banner(BannerModel(
+                title: "Reward temporarily unavailable", message: rewardUnavailableMessage, tone: .info)))
         }
     }
 

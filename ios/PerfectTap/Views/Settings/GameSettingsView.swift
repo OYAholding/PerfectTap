@@ -20,7 +20,6 @@ struct GameSettingsView: View {
     @State private var profile: PlayerProfile = PlayerProfile.load() ?? PlayerProfile()
     @State private var showPrivacyPolicy = false
     @State private var showTermsOfUse = false
-    @State private var restoreMessage: String?
 
     /// Real build version (was hard-coded "1.0.0" while the app ships 1.0.2).
     static var appVersion: String {
@@ -155,11 +154,8 @@ struct GameSettingsView: View {
                             Button {
                                 Task {
                                     let result = await PurchaseManager.shared.restorePurchases()
-                                    switch result {
-                                    case .restored(let count): restoreMessage = "Restored \(count) purchase\(count == 1 ? "" : "s")."
-                                    case .nothingToRestore: restoreMessage = "No restorable purchases were found."
-                                    case .failed(let message): restoreMessage = message
-                                    }
+                                    // 1.2.1 (E1): one summary modal through the Host.
+                                    PresentationCenter.shared.show(EconomyNotices.restoreSummary(result))
                                 }
                             } label: {
                                 HStack {
@@ -326,12 +322,6 @@ struct GameSettingsView: View {
             }
         } message: {
             Text("Enter your password to complete account deletion.")
-        }
-        .alert(restoreMessage ?? "", isPresented: Binding(
-            get: { restoreMessage != nil },
-            set: { if !$0 { restoreMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { restoreMessage = nil }
         }
     }
 

@@ -106,6 +106,8 @@ struct ModalModel {
     var confirm: PresentationButton
     /// Cancel is the default / escape action.
     var cancel: PresentationButton = PresentationButton(title: "Cancel", role: .cancel)
+    /// false = one-button acknowledgement (E1: summaries); escape still runs `cancel`.
+    var showsCancel: Bool = true
 }
 
 struct CelebrationModel {

@@ -186,7 +186,7 @@ struct CosmeticStudioShopSection: View {
                     .background(Color.black.opacity(0.35))
             }
         }
-        .cosmeticPurchaseFlow(flow)
+        .cosmeticPurchaseFlow(flow, useHost: true)
         .sheet(item: $previewRequest, onDismiss: reload) { request in
             CosmeticPreviewStudioView(request: request)
                 .environmentObject(themeManager)

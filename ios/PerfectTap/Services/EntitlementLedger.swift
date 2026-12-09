@@ -279,6 +279,28 @@ enum PurchaseVerification: Equatable {
 @MainActor
 protocol PurchaseVerifying {
     func verify(jws: String) async -> PurchaseVerification
+    /// 1.2.1 (plan §9.2, C-11), presentation only: the same verification plus
+    /// the server's first-credit answer when it gave one (`granted` vs
+    /// `already_granted`). `verification` drives delivery exactly as `verify`
+    /// does; `credit` is never used to grant, finish or retry anything.
+    func verifyReportingCredit(jws: String) async -> (verification: PurchaseVerification, credit: PurchaseServerCredit?)
+}
+
+extension PurchaseVerifying {
+    /// Verifiers without a server answer (on-device, unavailable, test fakes)
+    /// report no first-credit status.
+    func verifyReportingCredit(jws: String) async -> (verification: PurchaseVerification, credit: PurchaseServerCredit?) {
+        (await verify(jws: jws), nil)
+    }
+}
+
+/// Server first-credit semantics of `verify-purchase` (presentation only).
+enum PurchaseServerCredit: Equatable {
+    /// `granted`: this call recorded the transaction for the first time.
+    case firstCredit
+    /// `already_granted` / `verified_local_restore`: recorded before (replay,
+    /// reinstall, listener re-delivery). Never celebrated.
+    case alreadyCredited
 }
 
 /// Used while server verification is not deployed: StoreKit has already
