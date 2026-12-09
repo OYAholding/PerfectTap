@@ -43,7 +43,7 @@ struct DailyRewardsView: View {
 
                 // Streak
                 HStack(spacing: 8) {
-                    Text("🔥")
+                    ArtImage(.glyphFire, size: 20) { Text("🔥") }
                     Text("\(profile.dailyRewardStreak) day streak")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(.white.opacity(0.8))
@@ -80,7 +80,7 @@ struct DailyRewardsView: View {
                 .padding(.horizontal, 20)
 
                 if showClaimed {
-                    Text("🎉 +\(claimedAmount) coins claimed!")
+                    Text("\(ArtText.glyph(.rewardDailyGift, fallback: "🎉", size: 18)) +\(claimedAmount) coins claimed!")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
                         .padding(.top, 16)
@@ -112,8 +112,10 @@ struct DailyRewardsView: View {
                 .font(.system(size: 10, weight: .bold))
                 .tracking(1)
                 .foregroundColor(isCurrent ? Color(red: 0.98, green: 0.73, blue: 0.26) : .white.opacity(0.3))
-            Text("🪙")
-                .font(.system(size: 20))
+            ArtImage(.coinSingle, size: 24) {
+                Text("🪙")
+                    .font(.system(size: 20))
+            }
                 .opacity(isFuture ? 0.3 : 1)
             Text("+\(dayRewards[day])")
                 .font(.system(size: 13, weight: .bold))

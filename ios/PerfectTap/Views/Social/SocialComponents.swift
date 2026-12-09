@@ -64,7 +64,9 @@ struct SocialPlayerRow<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatar.map { ShopItem.avatarEmoji(for: $0) } ?? "👤").font(.system(size: 24))
+            AvatarView.orLegacy(id: avatar, size: .s, state: dimmed ? .locked : .unselected) {
+                Text(avatar.map { ShopItem.avatarEmoji(for: $0) } ?? "👤").font(.system(size: 24))
+            }
                 .opacity(dimmed ? 0.5 : 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13, weight: .bold))

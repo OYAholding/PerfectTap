@@ -85,7 +85,7 @@ struct SeasonPassView: View {
     private var seasonHeader: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("⚡")
+                ArtImage(.glyphBolt, size: 20) { Text("⚡") }
                 Text(season.title)
                     .font(.system(size: 16, weight: .black))
                     .foregroundColor(.white)
@@ -155,7 +155,7 @@ struct SeasonPassView: View {
         let fraction = Double(progress) / Double(Self.adsRequired)
 
         return VStack(spacing: 12) {
-            Text("👑 Unlock Premium Track")
+            Text("\(ArtText.glyph(.seasonCrown, fallback: "👑", size: 18)) Unlock Premium Track")
                 .font(.system(size: 15, weight: .black))
                 .foregroundColor(.white)
             Text("Watch rewarded ads to unlock exclusive avatars, themes, and badges")
@@ -409,7 +409,7 @@ private struct TierCard: View {
                     .foregroundColor(Color(red: 0.22, green: 0.82, blue: 0.49))
             } else if canClaim {
                 Button(action: onClaim) {
-                    Text(hasPendingPremium ? "CLAIM ★" : "CLAIM")
+                    Text(hasPendingPremium ? "CLAIM \(ArtText.glyph(.glyphStar, fallback: "★", size: 10))" : "CLAIM")
                         .font(.system(size: 9, weight: .black)).tracking(1)
                         .foregroundColor(.white)
                         .padding(.horizontal, 12).padding(.vertical, 5)
@@ -436,7 +436,13 @@ private struct TierCard: View {
 
             if let reward = reward {
                 VStack(spacing: 3) {
-                    Text(reward.icon).font(.system(size: unlocked ? 24 : 18)).opacity(unlocked ? 1 : 0.3)
+                    Group {
+                        if let avatarID = reward.avatarID {
+                            AvatarView.orLegacy(id: avatarID, size: unlocked ? .s : .xs) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
+                        } else {
+                            ArtImage(reward.artID, size: unlocked ? 28 : 22) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
+                        }
+                    }.opacity(unlocked ? 1 : 0.3)
                     Text(reward.label.prefix(8)).font(.system(size: 7, weight: .bold)).foregroundColor(.white.opacity(unlocked ? 0.6 : 0.2)).lineLimit(1)
                 }
             }

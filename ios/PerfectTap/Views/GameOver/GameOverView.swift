@@ -128,9 +128,11 @@ struct GameOverView: View {
 
             if result.isNewBest {
                 HStack(spacing: 6) {
-                    Image(systemName: "trophy.fill")
-                        .foregroundColor(.yellow)
-                        .font(.system(size: 12))
+                    ArtImage(.crownBest, size: 16) {
+                        Image(systemName: "trophy.fill")
+                            .foregroundColor(.yellow)
+                            .font(.system(size: 12))
+                    }
                     Text("NEW BEST!")
                         .font(.system(size: 11, weight: .black))
                         .tracking(2)
@@ -289,7 +291,7 @@ struct GameOverView: View {
             .frame(height: 8)
 
             if let newLevel = result.leveledUp {
-                Text("🎉 LEVEL UP! Level \(newLevel)!")
+                Text("\(ArtText.glyph(.celebrateLevelUp, fallback: "🎉", size: 16)) LEVEL UP! Level \(newLevel)!")
                     .font(.system(size: 13, weight: .black))
                     .foregroundColor(.yellow)
                     .transition(.scale.combined(with: .opacity))
@@ -318,12 +320,12 @@ struct GameOverView: View {
 
             ForEach(result.newAchievements) { ach in
                 HStack(spacing: 8) {
-                    Text(ach.icon).font(.system(size: 18))
+                    ArtImage(ach.artID, size: 22) { Text(ach.icon).font(.system(size: 18)) }
                     Text(ach.title)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white.opacity(0.8))
                     Spacer()
-                    Text("+\(ach.reward) 🪙")
+                    Text("+\(ach.reward) \(ArtText.glyph(.coinSingle, fallback: "🪙", size: 14))")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
                 }

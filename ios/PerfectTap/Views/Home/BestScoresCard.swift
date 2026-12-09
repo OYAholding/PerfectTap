@@ -45,7 +45,7 @@ struct HomeBestBadge: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 6) {
-                Image(systemName: "trophy.fill").font(.system(size: 12)).foregroundColor(.yellow)
+                ArtImage(.crownBest, size: 16) { Image(systemName: "trophy.fill").font(.system(size: 12)).foregroundColor(.yellow) }
                 Text("Best · \(mode.displayName.uppercased()) ").foregroundColor(.white.opacity(0.6))
                     + Text("\(best.score)").fontWeight(.bold).foregroundColor(.white)
                 Image(systemName: best.source.symbol)

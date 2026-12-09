@@ -126,7 +126,7 @@ private struct ChallengeRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(challenge.icon).font(.system(size: 24)).opacity(isDone ? 1 : 0.6)
+            ArtImage(challenge.artID, size: 28) { Text(challenge.icon).font(.system(size: 24)) }.opacity(isDone ? 1 : 0.6)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(challenge.title).font(.system(size: 14, weight: .bold))
@@ -138,7 +138,7 @@ private struct ChallengeRow: View {
                         .font(.system(size: 9, weight: .black)).tracking(1)
                         .foregroundColor(diffColor)
                     Text("•").foregroundColor(.white.opacity(0.2))
-                    Text(challenge.rewardLabel).font(.system(size: 11, weight: .bold))
+                    ArtText.withCoinGlyph(challenge.rewardLabel, size: 13).font(.system(size: 11, weight: .bold))
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
                 }
             }

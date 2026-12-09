@@ -5,7 +5,7 @@ struct LeaderboardView: View {
     @EnvironmentObject var router: AppRouter
     @State private var selectedMode: GameMode = .classic
     @State private var selectedTab: Int = 0  // 0 = Global, 1 = Friends
-    @State private var entries: [(username: String, score: Int)] = []
+    @State private var entries: [LeaderboardEntry] = []
     @State private var isLoading = false
     @State private var currentRequestID: UInt64 = 0
     @State private var activeLoadTask: Task<Void, Never>? = nil
@@ -63,13 +63,14 @@ struct LeaderboardView: View {
                 if isLoading {
                     ProgressView().tint(.white.opacity(0.5)).padding(.top, 40)
                 } else if entries.isEmpty {
+                    ArtImage(.emptyLeaderboard, size: 96, decorative: true) { EmptyView() }
                     Text("No scores yet. Be the first!")
                         .font(.system(size: 13)).foregroundColor(.white.opacity(0.3)).padding(.top, 40)
                 } else {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 8) {
                             ForEach(Array(entries.enumerated()), id: \.offset) { i, entry in
-                                LeaderboardRow(rank: i + 1, username: entry.username, score: entry.score)
+                                LeaderboardRow(rank: i + 1, username: entry.username, score: entry.score, avatar: entry.avatar)
                             }
                         }
                         .padding(.horizontal, 20)
@@ -99,15 +100,16 @@ struct LeaderboardView: View {
                 }
             }
 
-            let loadedEntries: [(username: String, score: Int)]
+            let loadedEntries: [LeaderboardEntry]
             if tab == 0 {
-                loadedEntries = await Backend.shared.loadLeaderboard(mode: mode)
+                // v2 → v1 fallback inside; other failures throw (E1 renders the error state).
+                loadedEntries = (try? await Backend.shared.loadLeaderboardEntries(mode: mode, limit: 20)) ?? []
             } else {
                 let profile = PlayerProfile.load() ?? PlayerProfile()
                 // Canonical friendships from the backend, plus the local mirror.
                 let canonical = await Backend.shared.loadFriendUIDs()
                 let friendUIDs = Array(Set(canonical + profile.friends))
-                loadedEntries = await Backend.shared.loadFriendsLeaderboard(friendUIDs: friendUIDs, mode: mode)
+                loadedEntries = await Backend.shared.loadFriendsLeaderboardEntries(friendUIDs: friendUIDs, mode: mode)
             }
 
             guard !Task.isCancelled else { return }
@@ -121,6 +123,7 @@ private struct LeaderboardRow: View {
     let rank: Int
     let username: String
     let score: Int
+    var avatar: String? = nil
 
     var rankColor: Color {
         switch rank {
@@ -133,10 +136,15 @@ private struct LeaderboardRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(rank <= 3 ? ["🥇","🥈","🥉"][rank-1] : "#\(rank)")
-                .font(.system(size: rank <= 3 ? 22 : 14, weight: .bold))
-                .foregroundColor(rankColor)
+            ArtImage(ArtCatalog.trophyArtID(forRank: rank), size: 28) {
+                Text(rank <= 3 ? ["🥇","🥈","🥉"][rank-1] : "#\(rank)")
+                    .font(.system(size: rank <= 3 ? 22 : 14, weight: .bold))
+                    .foregroundColor(rankColor)
+            }
                 .frame(width: 36)
+            if let avatar {
+                AvatarView.orLegacy(id: avatar, size: .s) { EmptyView() }
+            }
 
             Text(username)
                 .font(.system(size: 14, weight: .semibold))

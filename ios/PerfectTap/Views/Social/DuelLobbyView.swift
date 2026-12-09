@@ -71,7 +71,7 @@ struct DuelLobbyView: View {
                         if let guestName = d.guestName {
                             let guestEmoji = ShopItem.avatarEmoji(for: d.guestAvatar)
                             HStack(spacing: 8) {
-                                Text(guestEmoji).font(.system(size: 28))
+                                AvatarView.orLegacy(id: d.guestAvatar, size: .m) { Text(guestEmoji).font(.system(size: 28)) }
                                 Text(guestName)
                                     .font(.system(size: 15, weight: .bold))
                                     .foregroundColor(.white)

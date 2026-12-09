@@ -420,7 +420,9 @@ struct PTCelebrationView: View {
 
     @ViewBuilder private var art: some View {
         // Decoded only when this view exists, i.e. never while protected.
-        if let name = model.artImageName, UIImage(named: name) != nil {
+        // B3: manifest art only when approved (ArtResolver); other bundle images as before.
+        if let name = model.artImageName,
+           ArtCatalog.entry(rawID: name) == nil ? UIImage(named: name) != nil : ArtResolver.imageName(rawID: name) != nil {
             Image(name)
                 .resizable()
                 .scaledToFit()

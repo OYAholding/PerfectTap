@@ -44,6 +44,12 @@ struct FriendDetailView: View {
         return ShopItem.avatarEmoji(for: fp.equippedAvatar)
     }
 
+    /// Avatar id for art (nil → `avatar_default`, the art counterpart of 👤).
+    private var avatarArtID: String? {
+        guard let fp = friendProfile, friendshipState != .unavailable, friendshipState != .deleted else { return nil }
+        return fp.equippedAvatar
+    }
+
     var body: some View {
         ZStack {
             SocialStyle.background.ignoresSafeArea()
@@ -115,7 +121,7 @@ struct FriendDetailView: View {
     // MARK: - Profile Header
     private var profileHeader: some View {
         VStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 56))
+            AvatarView.orLegacy(id: avatarArtID, size: .l) { Text(avatarEmoji).font(.system(size: 56)) }
 
             Text(displayName)
                 .font(.system(size: 22, weight: .black))
@@ -377,7 +383,7 @@ struct FriendDetailView: View {
                             selectedDuelMode = mode
                         } label: {
                             HStack(spacing: 4) {
-                                Text(mode.emoji).font(.system(size: 14))
+                                ArtImage(mode.artID, size: 16) { Text(mode.emoji).font(.system(size: 14)) }
                                 Text(mode.displayName.uppercased())
                                     .font(.system(size: 10, weight: .black)).tracking(0.5)
                             }
