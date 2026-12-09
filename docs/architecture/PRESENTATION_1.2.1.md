@@ -89,7 +89,8 @@ PresentationCenter.shared.dismissCurrent()
 - `revalidate` runs right before display, after protection ends, and runs again if protection interrupts it. `false` discards the request.
 - The stamp is checked at enqueue, before display, after revalidation and before a button action. An account switch cancels revalidation, clears the queue and removes the current item without animation.
 - **No auto-navigation.** Button actions run only on a user tap, after dismissal, and only if the stamp is still current.
-- Toasts dwell 3 s (4 s with VoiceOver). Banners without an action dwell 5 s. Cards, modals and celebrations stay until the user acts or they expire.
+- Toasts dwell 3 s (4 s with VoiceOver). Banners without an action dwell 5 s. Cards, modals and celebrations stay until the user acts or they expire, unless the request sets a `dwell`. An action card's `dwell` doubles with VoiceOver.
+- **Queue policy for social cards (F-W2-1).** The center has one slot and no pre-emption. So that one unanswered card never blocks the queue, the incoming duel-invite and friend-request cards have (a) a non-destructive close, `ActionCardModel.dismiss` ("Later", also the VoiceOver escape action), and (b) `dwell: SocialInbox.cardDwell` (20 s, 40 s with VoiceOver). Both only remove the card. Nothing is sent to the server, the row stays in the Friends lists (Accept / Decline stay there and on the card), and the key stays presented for the session epoch, so Realtime redeliveries do not bring it back. A new row (new key) is shown normally. After that, the next queued item (reward toast, IAP credit, update modal) is shown. A friend request has no server expiry, so its card waits at most `SocialInbox.friendRequestQueueLifetime` (10 min) in the queue. The "Play Now" card is unchanged (secondary "Later", invite expiry).
 
 ### Best effort
 - Delivery. A request may be dropped (expiry, switch, app killed) and is not retried.
@@ -101,7 +102,7 @@ PresentationCenter.shared.dismissCurrent()
 ### D1 (social; `DuelAutoLaunchCoordinator` stays D1's, C did not touch it)
 - **Incoming invite / rematch:** `.actionCard`, priority `.high`, key `"duel-invite:\(id)"`, `expiresAt: invite.expiresAt`, `ActionCardModel(eyebrow: "Duel invite", title: username, subtitle: mode, avatarID: senderAvatar, expiry: .init(startsAt: createdAt, expiresAt: expiresAt), primary: Accept, secondary: Decline)`, `feedback: .invitation`. Add a `revalidate` that re-reads the row status.
 - **"{username} accepted, Play Now" (§8.4):** `.actionCard`, `.high`, key `"duel-accepted:\(invite.id)"`. `revalidate`: `loadDuel` plus `presentationState == .readyToPlay`, not expired, `DuelContext.load() == nil`. The Play Now button action runs the existing flow (`DuelContext.save`, `router.push(.game)`, `markDuelInvitationInProgress`). Secondary is "Later". The center never navigates on its own.
-- **Declined / expired:** `.toast` (default `.drop` while protected), `feedback: .cancel`. **Friend request:** `.actionCard` `.medium`. **Request accepted:** `.toast` with `whileProtected: .queue`.
+- **Declined / expired:** `.toast` (default `.drop` while protected), `feedback: .cancel`. **Friend request:** `.actionCard` `.medium`, `dismiss: "Later"`, `dwell` 20 s, `expiresAt` = enqueue + 10 min. The incoming invite card also has `dismiss: "Later"` and `dwell` 20 s (see §4, queue policy). **Request accepted:** `.toast` with `whileProtected: .queue`.
 - Capture `AccountSession.shared.stamp` when the listener starts. Register listeners with `registerAccountScoped`, and restart them from `observeSwitches`.
 - `withdraw(key:)` when a row is cancelled or deleted.
 
@@ -114,6 +115,9 @@ PresentationCenter.shared.dismissCurrent()
   - unavailable: for each `purgeExpired()` intent, one toast "Reward is still being verified…".
   - `duplicate`: silent.
 - Call `RewardIntentStore.shared.begin(eventKey:stamp:)` when the user starts the action. Poll only `liveEventKeys(stamp:)`. Intents are cleared on account switch (bootstrap).
+- **Verification window (F-W2-2).** The 90 s window starts when the reward is earned: `RewardVerificationTracker.track` (called when the ad is dismissed with a reward, or right after a claim is sent) calls `startVerificationWindow`, which moves `windowStartedAt` to now for an intent of the same account and epoch. `createdAt` (before the ad) is kept for the 5 min `recorded_at` tolerance. An ad of any length gets the full pending → confirmed / unavailable flow.
+- **Status RPC missing (F-W2-3).** If `get_economy_event_status` answers PGRST202 / 42883 / 404 (a backend before O8), the tracker ends the pending state with no toast (`.unverifiable`), refreshes the confirmed balance (read only), and `ServerFunctionMemo` remembers the miss for the app session, so later rewards show no pending state and make no request. `get_leaderboard_v2` uses the same memo: after the first miss the board calls v1 directly. In memory only; a relaunch after the deployment uses the new functions. The deploy-order gate (O8 + B4 before a 1.2.1 build ships) stays in force regardless.
+- `applied` with `granted == 0` is a silent confirmation: no "Reward confirmed", no feedback.
 - **First credit (IAP):** celebrate only on `creditedNow`. Stamp the request with the transaction's `appAccountToken` as `accountID` and the epoch from flow start. `isCurrent` compares case-insensitively.
 
 ### B3 (avatar art)
