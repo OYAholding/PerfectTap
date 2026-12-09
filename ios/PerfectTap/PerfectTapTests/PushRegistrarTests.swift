@@ -242,6 +242,41 @@ final class PushRegistrarTests: XCTestCase {
         XCTAssertEqual(store.installation, inst, "device-level credentials are kept")
         XCTAssertNil(r.bindingID(for: uidA))
         XCTAssertNil(r.bindingID(for: uidB))
+        // F-D2-8: the active server binding of the previous account is not
+        // orphaned; its unregister is deferred to that account.
+        XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), [binding1])
+        XCTAssertEqual(store.pendingUnregisters(now: clock).first?.accountID, uidA)
+    }
+
+    func testAccountSwitchDuringRegistrationThenPreviousAccountReturnsUnregistersTheBinding() async {
+        let r = await optedInRegistrar()
+        await r.start()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        backend.onRegister = { [unowned self] in
+            self.session.accountDidChange(to: self.uidB)
+            self.backend.currentUID = self.uidB
+        }
+        await r.didRegister(deviceToken: tokenBytes)
+        backend.onRegister = nil
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertTrue(backend.unregistered.isEmpty, "not sendable from B's session")
+
+        backend.currentUID = uidA
+        session.accountDidChange(to: uidA)
+        await waitUntil("orphan binding unregistered") { self.backend.unregistered == [self.binding1] }
+        XCTAssertEqual(store.pendingUnregisters(now: clock), [])
+    }
+
+    func testAccountSwitchDuringPendingRegistrationQueuesNothing() async {
+        let r = await optedInRegistrar()
+        backend.registerResults = [reg(binding1, .pending, new: inst)]
+        backend.onRegister = { [unowned self] in
+            self.session.accountDidChange(to: self.uidB)
+            self.backend.currentUID = self.uidB
+        }
+        await r.didRegister(deviceToken: tokenBytes)
+        XCTAssertNil(store.binding)
+        XCTAssertEqual(store.pendingUnregisters(now: clock), [], "a pending binding never receives alerts and expires (R3/R8)")
     }
 
     func testRegistrationRefusedWhenBackendAndSessionDisagree() async {
@@ -355,6 +390,89 @@ final class PushRegistrarTests: XCTestCase {
         XCTAssertEqual(store.pendingUnregisters(now: clock), [])
     }
 
+    /// Polls the main actor until `condition` holds (account-switch handlers
+    /// run in a Task). Fails after ~2 s.
+    func waitUntil(_ message: String, _ condition: @escaping @MainActor () -> Bool) async {
+        for _ in 0..<200 {
+            if condition() { return }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTFail("timed out: \(message)")
+    }
+
+    /// Offline sign-out of an active binding, then the device is "back online".
+    func offlineSignOutOfActiveBinding(_ r: PushRegistrar) async {
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        backend.failUnregister = .network
+        await r.prepareForSignOut()
+        XCTAssertFalse(r.isOptedIn)
+        XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), [binding1])
+        backend.failUnregister = nil
+        backend.calls = []
+    }
+
+    // F-D2-1: the deferred unregister must not wait for a new push opt-in.
+    func testDeferredUnregisterRunsWhenSameAccountSignsInAgainWithoutOptingIn() async {
+        let r = await optedInRegistrar()
+        await r.start()                                   // follows account switches
+        await offlineSignOutOfActiveBinding(r)
+        let registersBefore = system.registerCalls
+
+        backend.currentUID = nil                          // signed out
+        session.accountDidChange(to: nil)
+        try? await Task.sleep(nanoseconds: 50_000_000)    // let the switch handler run
+        XCTAssertEqual(backend.calls, [], "nobody signed in: nothing can be sent")
+        backend.currentUID = uidA                         // same account signs in again, push still off
+        session.accountDidChange(to: uidA)
+        await waitUntil("deferred unregister sent") { self.backend.unregistered == [self.binding1] }
+
+        XCTAssertEqual(backend.calls, ["unregister:\(binding1)"], "no registration while not opted in")
+        XCTAssertEqual(store.pendingUnregisters(now: clock), [])
+        XCTAssertFalse(r.isOptedIn, "the flush does not turn push back on")
+        XCTAssertEqual(system.registerCalls, registersBefore, "no APNs registration without opt-in")
+        XCTAssertEqual(system.authorizationRequests, 0, "never prompts")
+    }
+
+    func testDeferredUnregisterRunsAtNextLaunchWithoutOptIn() async {
+        let r = await optedInRegistrar()
+        await offlineSignOutOfActiveBinding(r)
+        // The user stays signed in to the same account; the app relaunches online.
+        let relaunched = makeRegistrar()
+        XCTAssertFalse(relaunched.isOptedIn)
+        await relaunched.start()
+        XCTAssertEqual(backend.unregistered, [binding1])
+        XCTAssertEqual(store.pendingUnregisters(now: clock), [])
+        XCTAssertFalse(backend.calls.contains { $0.hasPrefix("register") })
+    }
+
+    func testDeferredUnregisterIsNotSentForADifferentAccountWithoutOptIn() async {
+        let r = await optedInRegistrar()
+        await r.start()
+        await offlineSignOutOfActiveBinding(r)
+        backend.currentUID = uidB
+        session.accountDidChange(to: uidB)                // another account, push off
+        await r.resume()                                  // and the switch handler's own resume
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(backend.calls, [], "B's session cannot (and must not) unregister A's binding")
+        XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), [binding1])
+        XCTAssertEqual(store.pendingUnregisters(now: clock).first?.accountID, uidA)
+
+        // A signs in again later, still without opting in: now it is sent.
+        backend.currentUID = uidA
+        session.accountDidChange(to: uidA)
+        await waitUntil("sent for the owner account") { self.backend.unregistered == [self.binding1] }
+        XCTAssertEqual(store.pendingUnregisters(now: clock), [])
+    }
+
+    func testDeferredUnregisterStaysQueuedWhileStillOffline() async {
+        let r = await optedInRegistrar()
+        await offlineSignOutOfActiveBinding(r)
+        backend.failUnregister = .network
+        await r.resume()
+        XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), [binding1], "retried at the next launch or switch")
+    }
+
     func testPendingBindingIsNotDeferredOnOfflineSignOut() async {
         let r = await optedInRegistrar()
         backend.registerResults = [reg(binding1, .pending, new: inst)]
@@ -386,6 +504,44 @@ final class PushRegistrarTests: XCTestCase {
         XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), ["old-b"])
         XCTAssertEqual(system.unregisterCalls, 1)
         XCTAssertFalse(r.isOptedIn)
+    }
+
+    // F-D2-2: only a confirmed deletion forgets the binding.
+    func testDeletionNeedingReauthReleasesTheBindingLikeASignOut() async {
+        let r = await optedInRegistrar()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        store.addPendingUnregister(PendingPushUnregister(bindingID: "old-a", accountID: uidA, createdAt: clock), now: clock)
+        await r.accountDeletionFinished(.requiresReauth, accountID: uidA)
+        XCTAssertTrue(backend.unregistered.contains(binding1), "the account still exists: server unregister")
+        XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), ["old-a"],
+                       "deferred calls of the still-existing account are kept")
+        XCTAssertNil(store.binding)
+        XCTAssertFalse(r.isOptedIn)
+    }
+
+    func testDeletionNeedingReauthWhileOfflineDefersTheUnregister() async {
+        let r = await optedInRegistrar()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        backend.failUnregister = .network
+        await r.accountDeletionFinished(.requiresReauth, accountID: uidA)
+        XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), [binding1],
+                       "not forgotten: the binding still exists on the server")
+        XCTAssertEqual(store.pendingUnregisters(now: clock).first?.accountID, uidA)
+    }
+
+    func testConfirmedDeletionForgetsBindingAndDeferredCallsWithoutServerCall() async {
+        let r = await optedInRegistrar()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        store.addPendingUnregister(PendingPushUnregister(bindingID: "old-a", accountID: uidA, createdAt: clock), now: clock)
+        backend.calls = []
+        await r.accountDeletionFinished(.success, accountID: uidA)
+        XCTAssertEqual(backend.calls, [], "bindings cascaded with the account")
+        XCTAssertNil(store.binding)
+        XCTAssertEqual(store.pendingUnregisters(now: clock), [])
+        XCTAssertEqual(system.unregisterCalls, 1)
     }
 
     // MARK: Launch

@@ -135,8 +135,13 @@ final class PushRegistrar: ObservableObject {
     }
 
     func resume() async {
-        guard isEnabled(), isOptedIn else { return }
+        guard isEnabled() else { return }
+        // Deferred unregisters (R19) run whatever the opt-in state: an offline
+        // sign-out turned push off, so gating them on isOptedIn would leave the
+        // server binding active until the user re-enabled push (F-D2-1). The
+        // flush sends only for the signed-in owner account.
         await flushPendingUnregisters()
+        guard isOptedIn else { return }
         guard await system.authorizationStatus() == .authorized else { return }
         system.registerForRemoteNotifications()   // → didRegister(deviceToken:)
     }
@@ -189,7 +194,18 @@ final class PushRegistrar: ObservableObject {
             let reg = try await backend.registerPushDevice(token: token, environment: environment,
                                                            installation: store.installation)
             if let inst = reg.newInstallation { store.installation = inst }
-            guard session.isCurrent(stamp) else { return }   // account switched mid-call
+            guard session.isCurrent(stamp) else {
+                // Account switched mid-call: the reply is not adopted locally,
+                // but an active server binding for the previous account would
+                // otherwise stay untracked (F-D2-8). Defer its unregister; it is
+                // sent when that account is signed in again (flush), or lapses (R8).
+                // A pending binding never receives alerts and expires (R3/R8).
+                if reg.state == .active {
+                    store.addPendingUnregister(PendingPushUnregister(bindingID: reg.bindingID, accountID: account,
+                                                                     createdAt: now()), now: now())
+                }
+                return
+            }
             store.binding = PushBindingRecord(bindingID: reg.bindingID, accountID: account, token: token,
                                               state: reg.state.rawValue, updatedAt: now())
             isBindingActive = reg.state == .active
@@ -242,7 +258,23 @@ final class PushRegistrar: ObservableObject {
         setOptedIn(false)   // a new account starts with push off
     }
 
-    /// The server account is gone (its bindings cascade-deleted).
+    /// Routes the outcome of a delete-account attempt (F-D2-2). Only a
+    /// confirmed server deletion means the bindings cascaded; otherwise the
+    /// account (and its active binding) still exists, so release it like a
+    /// sign-out (server unregister, or deferred). Call while the session that
+    /// attempted the deletion is still current.
+    func accountDeletionFinished(_ result: BackendDeleteResult, accountID: String?) async {
+        guard isEnabled() else { return }
+        switch result {
+        case .success:
+            accountDeleted(accountID: accountID)
+        case .requiresReauth, .noUser:
+            await prepareForSignOut()
+        }
+    }
+
+    /// The server account is gone (its bindings cascade-deleted). Call ONLY
+    /// after the server confirmed the deletion.
     func accountDeleted(accountID: String?) {
         guard isEnabled() else { return }
         if let accountID { store.removePendingUnregisters(where: { $0.accountID == accountID }, now: now()) }

@@ -442,9 +442,10 @@ final class AuthViewModel: ObservableObject {
         //    the Auth token needed for Firestore writes.
         let deletedUID = Backend.shared.currentUID
         let result = await Backend.shared.deleteCurrentAccount()
-        // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): the server bindings
-        // cascade with the account; stop local delivery and forget the binding.
-        PushRegistrar.shared.accountDeleted(accountID: AccountSession.normalize(deletedUID))
+        // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): only a confirmed
+        // deletion forgets the binding (the server bindings cascaded); any other
+        // outcome releases it like a sign-out (unregister or defer, F-D2-2).
+        await PushRegistrar.shared.accountDeletionFinished(result, accountID: AccountSession.normalize(deletedUID))
 
         if result == .requiresReauth {
             // Firestore doc is already deleted, but Auth user needs re-auth.
@@ -474,7 +475,14 @@ final class AuthViewModel: ObservableObject {
             return
         }
 
+        let deletedUID = Backend.shared.currentUID
         let success = await Backend.shared.reauthenticateAndDelete(email: email, password: password)
+        if success {
+            // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): the binding was
+            // already released when deletion first needed re-auth; now that the
+            // account is gone, drop its deferred unregisters too (F-D2-2).
+            PushRegistrar.shared.accountDeleted(accountID: AccountSession.normalize(deletedUID))
+        }
         if !success {
             errorMessage = "Incorrect password. Your data has been deleted but the login may remain. Contact support if needed."
         }

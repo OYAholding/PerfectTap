@@ -83,15 +83,17 @@ struct PushSettingsSection: View {
                 Text("Off: notifications say only \"New friend request\" or \"You have a new duel invitation\". "
                      + "On: the sender's username appears on this device's Lock Screen. Usernames are chosen by "
                      + "other players. If you sign out while offline, names can keep appearing on this device "
-                     + "until it reconnects (at most 30 days).")
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.4))
+                     + "until the app is next opened online with that account signed in (at most 30 days).")
+                    .font(.footnote)
+                    .foregroundColor(.white.opacity(0.6))
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 16).padding(.bottom, 12)
             }
             if let message = model.message {
                 Text(message)
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(.footnote)
+                    .foregroundColor(.white.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 16).padding(.bottom, 12)
             }
         }
@@ -112,8 +114,9 @@ struct PushSettingsSection: View {
 
     private func row(_ label: String, icon: String, isOn: Binding<Bool>) -> some View {
         HStack {
-            Image(systemName: icon).font(.system(size: 16)).foregroundColor(accent).frame(width: 28)
-            Text(label).font(.system(size: 14, weight: .medium)).foregroundColor(.white)
+            Image(systemName: icon).font(.body).foregroundColor(accent).frame(minWidth: 28)
+                .accessibilityHidden(true)
+            Text(label).font(.subheadline.weight(.medium)).foregroundColor(.white)
             Spacer()
             Toggle(label, isOn: isOn).labelsHidden().tint(accent)
         }
