@@ -134,7 +134,7 @@ Deno.test({ name: "R14: provider error → failed_retry, central breaker open, b
   const s = store();
   const seen: string[] = [];
   const out = await runDispatch({
-    store: s, transport: new RecordingTransport(seen, () => ({ status: 403, reason: "InvalidProviderToken", apnsId: null, timestampMs: null })),
+    store: s, transport: new RecordingTransport(seen, () => ({ status: 400, reason: "BadTopic", apnsId: null, timestampMs: null })),
     tokens: new CentralTokenSource(s, "it-prov", await signer()), topic: "com.perfecttap.app", worker: "it-prov", log: () => {},
   });
   assert(out.breakerTripped);
@@ -144,6 +144,40 @@ Deno.test({ name: "R14: provider error → failed_retry, central breaker open, b
   assertEquals(await psql("select state from private.push_bindings where binding_id = 'd3b00000-0000-0000-0000-000000000001'"), "active");
   assertEquals(await psql(`select count(*) from private.push_deliveries where status = 'failed_retry' and last_reason like 'provider:%'`), "1");
   await psql("update private.push_dispatch_state set breaker_open_until = null");
+} });
+
+Deno.test({ name: "F-D2-5 over PostgREST: InvalidProviderToken → cache invalidated by generation, attempt not counted, no re-sign within 20 min", ignore: !enabled, fn: async () => {
+  await psql(`update private.push_deliveries set status = 'skipped' where status in ('queued', 'failed_retry', 'claimed');
+              update private.apns_provider_token set jwt = null, issued_at = null, refreshing_by = null, refresh_until = null;`);
+  await seed(2, 43);
+  const s = store();
+  const seen: string[] = [];
+  const out = await runDispatch({
+    store: s, transport: new RecordingTransport(seen, () => ({ status: 403, reason: "InvalidProviderToken", apnsId: null, timestampMs: null })),
+    tokens: new CentralTokenSource(s, "it-tok", await signer()), topic: "com.perfecttap.app", worker: "it-tok", log: () => {},
+  });
+  assert(out.breakerTripped);
+  assert(out.tokenInvalidated);
+  assertEquals([out.retry, out.final, out.released, seen.length], [0, 0, 2, 1]);
+  assertEquals(await psql("select (jwt is null)::text || ':' || (issued_at is not null)::text from private.apns_provider_token"), "true:true");
+  assertEquals(await psql(`select count(*) from private.push_deliveries where status in ('queued', 'failed_retry') and attempts = 0
+                            and outbox_id in (select id from private.push_outbox where created_at > now() - interval '1 minute')`), "2");
+  await psql("update private.push_dispatch_state set breaker_open_until = null");
+  const again = await runDispatch({
+    store: s, transport: new RecordingTransport(seen), tokens: new CentralTokenSource(s, "it-tok2", await signer()),
+    topic: "com.perfecttap.app", worker: "it-tok2", log: () => {},
+  });
+  assert(again.noToken, "the 20-min APNs token-update floor: wait, nothing claimed");
+  assertEquals(seen.length, 1);
+  // The breaker-released row waits for the breaker's open_until; time passes.
+  await psql(`update private.apns_provider_token set issued_at = now() - interval '21 minutes';
+              update private.push_dispatch_state set breaker_open_until = null;
+              update private.push_deliveries set next_attempt_at = now() where status in ('queued', 'failed_retry');`);
+  const third = await runDispatch({
+    store: s, transport: new RecordingTransport(seen), tokens: new CentralTokenSource(s, "it-tok3", await signer()),
+    topic: "com.perfecttap.app", worker: "it-tok3", log: () => {},
+  });
+  assertEquals(third.sent, 2, "after the floor a fresh JWT is signed and the released deliveries go out");
 } });
 
 Deno.test({ name: "R18 over PostgREST: anon/publishable key cannot call dispatcher RPCs", ignore: !enabled, fn: async () => {

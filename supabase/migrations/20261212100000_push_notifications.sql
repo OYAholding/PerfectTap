@@ -33,6 +33,14 @@
 -- installation, at creation), challenge nonces (only to the dispatcher, for
 -- the one send), the provider JWT (only to the dispatcher). Tokens appear in
 -- logs as a 12-hex SHA-256 prefix only.
+--
+-- QA hardening (F_QA_W3 F-D2-3..6), edited in place because this migration was
+-- never shared or deployed (local stacks are reset): challenges are per
+-- (token, apns_env) and die with their delivery; the per-installation confirm
+-- limiter counts verified installations only; provider-token errors invalidate
+-- the cached JWT (generation-fenced) and do not consume a delivery attempt;
+-- plaintext nonces are cleared on every terminal path, enforced by a trigger
+-- and a CHECK.
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
@@ -83,6 +91,9 @@ create table private.push_token_proofs (
 create table private.push_challenges (
   challenge_id              uuid primary key default gen_random_uuid(),
   token                     text not null,
+  -- F-D2-3: the challenge is addressed to one APNs environment; a claim in the
+  -- other environment gets its own challenge (never a reused one it cannot get).
+  apns_env                  text not null default 'production' check (apns_env in ('development', 'production')),
   nonce_hash                bytea not null check (octet_length(nonce_hash) = 32),
   -- R4: plaintext held for the dispatcher's single send only; cleared after
   -- the send or at expiry. Never readable by a client role, never logged.
@@ -95,11 +106,17 @@ create table private.push_challenges (
   consumed_by_installation  uuid,
   invalidated_at            timestamptz,
   invalidated_reason        text,
-  failed_attempts           int not null default 0
+  failed_attempts           int not null default 0,
+  -- R4 / F-D2-6: a consumed or invalidated challenge never keeps its plaintext
+  -- (push_challenge_scrub_nonce clears it first; this is the backstop).
+  constraint push_challenges_terminal_no_plain
+    check (nonce_plain is null or (consumed_at is null and invalidated_at is null))
 );
--- R9: one in-flight challenge per token (expired ones are invalidated first).
-create unique index push_challenges_live_token_key on private.push_challenges (token)
+-- R9: one in-flight challenge per (token, environment) (expired and dead ones
+-- are invalidated first).
+create unique index push_challenges_live_token_key on private.push_challenges (token, apns_env)
   where consumed_at is null and invalidated_at is null;
+create index push_challenges_plain_expiry_idx on private.push_challenges (expires_at) where nonce_plain is not null;
 create index push_challenges_token_created_idx on private.push_challenges (token, created_at);
 create index push_challenges_installation_idx on private.push_challenges (triggered_by_installation, token, created_at);
 create index push_challenges_user_idx on private.push_challenges (triggered_by_user, created_at);
@@ -325,18 +342,28 @@ begin
   end loop;
 end $$;
 
--- R9: issue (or reuse) the one in-flight challenge for a token, within the
--- per-token, per-(installation, token) and per-user 24 h budgets.
+-- R9: issue (or reuse) the one in-flight challenge for (token, environment),
+-- within the per-token, per-(installation, token) and per-user 24 h budgets.
+-- A challenge is reused only while it can still reach the device: unexpired,
+-- unconsumed, not invalidated, and its delivery not ended without a send
+-- (F-D2-3; push_on_challenge_delivery_end normally invalidates it already).
 -- Returns 'issued' | 'reused' | 'throttled'. Caller holds the token lock.
-create or replace function private.push_issue_challenge(p_token text, p_installation uuid, p_user uuid, p_binding uuid)
+create or replace function private.push_issue_challenge(
+  p_token text, p_apns_env text, p_installation uuid, p_user uuid, p_binding uuid)
 returns text language plpgsql set search_path = '' as $$
 declare v_nonce text; v_id uuid;
 begin
   update private.push_challenges
      set invalidated_at = now(), invalidated_reason = 'expired', nonce_plain = null
    where token = p_token and consumed_at is null and invalidated_at is null and expires_at <= now();
+  update private.push_challenges ch
+     set invalidated_at = now(), invalidated_reason = 'delivery_failed', nonce_plain = null
+   where ch.token = p_token and ch.consumed_at is null and ch.invalidated_at is null
+     and not exists (select 1 from private.push_deliveries d
+                      where d.challenge_id = ch.challenge_id
+                        and d.status in ('queued', 'claimed', 'failed_retry', 'sent'));
   if exists (select 1 from private.push_challenges
-              where token = p_token and consumed_at is null and invalidated_at is null) then
+              where token = p_token and apns_env = p_apns_env and consumed_at is null and invalidated_at is null) then
     perform private.push_log(p_token, p_installation, p_user, p_binding, 'challenge_reused');
     return 'reused';
   end if;
@@ -351,8 +378,9 @@ begin
     return 'throttled';
   end if;
   v_nonce := encode(extensions.gen_random_bytes(16), 'hex');   -- 128-bit nonce (R4)
-  insert into private.push_challenges (token, nonce_hash, nonce_plain, triggered_by_installation, triggered_by_user, expires_at)
-  values (p_token, extensions.digest(decode(v_nonce, 'hex'), 'sha256'), v_nonce, p_installation, p_user,
+  insert into private.push_challenges (token, apns_env, nonce_hash, nonce_plain, triggered_by_installation,
+                                       triggered_by_user, expires_at)
+  values (p_token, p_apns_env, extensions.digest(decode(v_nonce, 'hex'), 'sha256'), v_nonce, p_installation, p_user,
           now() + private.push_challenge_ttl())
   returning challenge_id into v_id;
   insert into private.push_deliveries (purpose, challenge_id, binding_id) values ('challenge', v_id, p_binding);
@@ -360,6 +388,41 @@ begin
   perform private.push_wake();
   return 'issued';
 end $$;
+
+-- R4 / F-D2-6: whatever path consumes or invalidates a challenge, its
+-- plaintext nonce goes in the same row update.
+create or replace function private.push_challenge_scrub_nonce()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.consumed_at is not null or new.invalidated_at is not null then
+    new.nonce_plain := null;
+  end if;
+  return new;
+end $$;
+create trigger push_challenges_scrub_nonce before insert or update on private.push_challenges
+  for each row execute function private.push_challenge_scrub_nonce();
+
+-- F-D2-3 / F-D2-6: a challenge delivery that reached a terminal state ends the
+-- plaintext; one that ended WITHOUT a send (failed_final, skipped: wrong
+-- environment, bad token, retries exhausted, finalizer) also kills the
+-- challenge, so the next claim gets a fresh one instead of a dead reuse.
+-- Covers complete, skip and finalize (every status writer).
+create or replace function private.push_on_challenge_delivery_end()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.purpose <> 'challenge' or new.status is not distinct from old.status then return null; end if;
+  if new.status = 'sent' then
+    update private.push_challenges set nonce_plain = null
+     where challenge_id = new.challenge_id and nonce_plain is not null;
+  elsif new.status in ('failed_final', 'skipped') then
+    update private.push_challenges
+       set invalidated_at = now(), invalidated_reason = 'delivery_failed', nonce_plain = null
+     where challenge_id = new.challenge_id and consumed_at is null and invalidated_at is null;
+  end if;
+  return null;
+end $$;
+create trigger push_deliveries_challenge_end after update of status on private.push_deliveries
+  for each row execute function private.push_on_challenge_delivery_end();
 
 -- ---------------------------------------------------------------------------
 -- C. Client RPCs
@@ -468,7 +531,7 @@ begin
   end if;
   -- Re-issued on later launches while still pending (D0 §10 a); the result is
   -- not returned (it would tell a claimant that someone else claimed).
-  perform private.push_issue_challenge(v_token, v_inst, uid, b.binding_id);
+  perform private.push_issue_challenge(v_token, p_apns_env, v_inst, uid, b.binding_id);
   return jsonb_strip_nulls(jsonb_build_object(
     'binding_id', b.binding_id, 'state', 'pending',
     'installation_id', case when v_new then v_inst end, 'installation_secret', v_secret));
@@ -490,14 +553,19 @@ declare
   v_activated uuid;
 begin
   perform private.check_rate(uid, 'push_confirm', 30, interval '1 hour');           -- R6 per user
+  -- F-D2-4: before verification the installation id is only a claim, so the
+  -- pre-verification limiter is keyed on (caller, claimed id): junk confirms
+  -- by someone who knows a victim's installation id exhaust only the caller's
+  -- own key. The per-installation limiter counts verified calls only.
   if p_installation_id is not null then
-    perform private.push_check_rate('confirm:' || p_installation_id::text, 30, interval '1 hour');   -- R6 per installation
+    perform private.push_check_rate('confirm_claim:' || uid::text || ':' || p_installation_id::text, 30, interval '1 hour');
   end if;
   v_inst := private.push_verify_installation(p_installation_id, p_secret);
   if v_inst is null then
     perform private.push_log(null, null, uid, null, 'confirm_bad_installation');
     return jsonb_build_object('status', 'rejected');
   end if;
+  perform private.push_check_rate('confirm:' || v_inst::text, 30, interval '1 hour');   -- R6 per (verified) installation
   if v_token !~ '^[0-9a-f]{64,200}$' then return jsonb_build_object('status', 'rejected'); end if;
 
   perform private.push_lock_token(v_token);
@@ -793,16 +861,20 @@ begin
   select * into b from private.push_bindings where binding_id = d.binding_id;
 
   if d.purpose = 'challenge' then
-    select * into c from private.push_challenges where challenge_id = d.challenge_id;
-    if c.consumed_at is not null or c.invalidated_at is not null or c.expires_at <= now() + interval '30 seconds'
-       or c.nonce_plain is null then
+    select * into c from private.push_challenges where challenge_id = d.challenge_id for update;
+    if c.consumed_at is null and c.invalidated_at is null and c.expires_at <= now() + interval '30 seconds' then
+      update private.push_challenges set invalidated_at = now(), invalidated_reason = 'expired', nonce_plain = null
+       where challenge_id = c.challenge_id;   -- F-D2-6: no plaintext past expiry
+      v_reason := 'challenge_not_live';
+    elsif c.consumed_at is not null or c.invalidated_at is not null or c.nonce_plain is null then
       v_reason := 'challenge_not_live';
     end if;
     if v_reason is not null then
       perform private.push_skip(p_id, p_lease_gen, v_reason);
       return jsonb_build_object('send', false, 'reason', v_reason, 'applied', true);
     end if;
-    return jsonb_build_object('send', true, 'purpose', 'challenge', 'token', c.token, 'apns_env', b.apns_env,
+    -- F-D2-3: the challenge's own environment (fixed at issue), not the binding's.
+    return jsonb_build_object('send', true, 'purpose', 'challenge', 'token', c.token, 'apns_env', c.apns_env,
                               'challenge_id', c.challenge_id, 'nonce', c.nonce_plain, 'expires_at', c.expires_at);
   end if;
 
@@ -862,6 +934,12 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare
   v_reason text := left(regexp_replace(coalesce(p_reason, ''), '[^A-Za-z0-9_]', '', 'g'), 48);
   v_class text;
+  -- F-D2-5: the cached provider JWT is at fault, not the delivery: the attempt
+  -- is given back (like release_push_delivery) and the dispatcher invalidates
+  -- the cache (apns_token_invalidate, generation-fenced). The breaker still
+  -- trips, so the row waits for it instead of burning an attempt per cycle.
+  v_token_err boolean := v_reason in ('InvalidProviderToken', 'ExpiredProviderToken', 'MissingProviderToken',
+                                      'TooManyProviderTokenUpdates');
   v_ts timestamptz;
   v_applied int;
   v_revoked int;
@@ -880,19 +958,24 @@ begin
     v_ts := to_timestamp(p_apns_timestamp_ms::double precision / 1000.0);   -- APNs timestamp is in ms
   end if;
 
+  v_token_err := v_token_err and v_class = 'provider';
   with done as (
     update private.push_deliveries d
        set status = case
              when v_class = 'sent' then 'sent'
+             when v_token_err then case when d.attempts - 1 > 0 then 'failed_retry' else 'queued' end
              when v_class in ('provider', 'retry') and d.attempts < private.push_max_attempts() then 'failed_retry'
              else 'failed_final' end,
+           attempts = case when v_token_err then greatest(d.attempts - 1, 0) else d.attempts end,
            next_attempt_at = case
+             when v_token_err then now()   -- gated by the breaker the dispatcher trips
              when v_class in ('provider', 'retry')
              then now() + (array[interval '1 minute', interval '5 minutes', interval '15 minutes'])[least(greatest(d.attempts, 1), 3)]
              else d.next_attempt_at end,
            apns_id = case when v_class = 'sent' then left(p_apns_id, 64) else d.apns_id end,
            last_reason = v_class || ':' || coalesce(nullif(v_reason, ''), coalesce(p_http_status, 0)::text)
-                         || case when v_class in ('provider', 'retry') and d.attempts >= private.push_max_attempts()
+                         || case when v_token_err then ' | released'
+                                 when v_class in ('provider', 'retry') and d.attempts >= private.push_max_attempts()
                                  then ' | max_attempts' else '' end,
            claimed_by = null, lease_until = null, updated_at = now()
      where d.id = p_id and d.lease_gen = p_lease_gen and d.status = 'claimed'
@@ -905,13 +988,9 @@ begin
        and v_class in ('unregistered', 'bad_token')
        and b.binding_id = done.binding_id and b.state = 'active'
        and (v_class <> 'unregistered' or (v_ts is not null and b.last_seen_at < v_ts))
-    returning b.binding_id),
-  chal as (
-    update private.push_challenges ch set nonce_plain = null
-      from done
-     where done.purpose = 'challenge' and ch.challenge_id = done.challenge_id
-       and done.status in ('sent', 'failed_final')
-    returning ch.challenge_id)
+    returning b.binding_id)
+  -- Challenge rows: nonce cleared / dead challenge invalidated by the
+  -- push_deliveries_challenge_end trigger (same statement).
   select (select count(*) from done), (select count(*) from rev), (select status from done limit 1)
     into v_applied, v_revoked, v_status;
 
@@ -921,7 +1000,11 @@ begin
       where d.id = p_id;
   end if;
   return jsonb_build_object('applied', v_applied = 1, 'status', v_status, 'class', v_class,
-                            'revoked', v_revoked > 0, 'breaker', v_class = 'provider');
+                            'revoked', v_revoked > 0, 'breaker', v_class = 'provider',
+                            'released', v_applied = 1 and v_token_err,
+                            'token_invalid', v_applied = 1 and v_token_err
+                                             and v_reason in ('InvalidProviderToken', 'ExpiredProviderToken',
+                                                              'MissingProviderToken'));
 end $$;
 
 -- Gives back an unsent claimed row (circuit breaker opened mid-batch, or too
@@ -954,6 +1037,13 @@ begin
      and (   status = 'failed_retry'
           or (status = 'claimed' and lease_until < now()) );
   get diagnostics n = row_count;
+  -- (challenge rows finalized here are invalidated by push_deliveries_challenge_end)
+  -- R4 / F-D2-6: runs at the start of every dispatcher run, so no plaintext
+  -- nonce outlives its expiry by more than one run (sweep_push is only hygiene).
+  update private.push_challenges set invalidated_at = now(), invalidated_reason = 'expired', nonce_plain = null
+   where nonce_plain is not null and expires_at <= now() and consumed_at is null and invalidated_at is null;
+  update private.push_challenges set nonce_plain = null
+   where nonce_plain is not null and expires_at <= now();
   return n;
 end $$;
 
@@ -1012,6 +1102,11 @@ begin
   if t.jwt is not null and v_age < 40 * 60 then
     return jsonb_build_object('jwt', t.jwt, 'generation', t.generation);
   end if;
+  -- F-D2-5: after an invalidation APNs still allows one token update per
+  -- 20 min (TooManyProviderTokenUpdates): wait instead of re-signing sooner.
+  if t.jwt is null and v_age < 20 * 60 then
+    return jsonb_build_object('wait', true);
+  end if;
   if t.refreshing_by is null or t.refresh_until < now() or t.refreshing_by = p_worker then
     update private.apns_provider_token set refreshing_by = left(p_worker, 64), refresh_until = now() + interval '30 seconds'
      where id = 1;
@@ -1036,6 +1131,25 @@ begin
      set jwt = p_jwt, issued_at = now(), generation = generation + 1, refreshing_by = null, refresh_until = null
    where id = 1;
   return true;
+end $$;
+
+-- F-D2-5: APNs rejected the cached JWT (InvalidProviderToken,
+-- ExpiredProviderToken, MissingProviderToken). Drop it, fenced on the
+-- generation the failed send used, so a token refreshed meanwhile by another
+-- worker is kept. issued_at stays: the next refresh waits out the 20-min
+-- APNs update floor (apns_token_acquire). TooManyProviderTokenUpdates never
+-- invalidates (re-signing is exactly what APNs refused).
+create or replace function private.apns_token_invalidate(p_generation bigint, p_reason text)
+returns boolean language plpgsql volatile security definer set search_path = '' as $$
+declare n int;
+begin
+  if p_reason is null or p_reason not in ('InvalidProviderToken', 'ExpiredProviderToken', 'MissingProviderToken') then
+    return false;
+  end if;
+  update private.apns_provider_token set jwt = null
+   where id = 1 and generation = p_generation and jwt is not null;
+  get diagnostics n = row_count;
+  return n = 1;
 end $$;
 
 -- Circuit breaker (R14): provider-side errors pause all sending centrally.
@@ -1129,6 +1243,9 @@ returns jsonb language sql volatile security invoker set search_path = '' as $$
 create or replace function public.apns_token_store(p_worker text, p_jwt text)
 returns boolean language sql volatile security invoker set search_path = '' as $$
   select private.apns_token_store(p_worker, p_jwt) $$;
+create or replace function public.apns_token_invalidate(p_generation bigint, p_reason text)
+returns boolean language sql volatile security invoker set search_path = '' as $$
+  select private.apns_token_invalidate(p_generation, p_reason) $$;
 create or replace function public.push_breaker_trip(p_reason text, p_seconds int)
 returns timestamptz language sql volatile security invoker set search_path = '' as $$
   select private.push_breaker_trip(p_reason, p_seconds) $$;
@@ -1149,7 +1266,8 @@ begin
     'push_check_rate(text,integer,interval)', 'push_verify_installation(uuid,text)', 'push_lock_token(text)',
     'push_wake()', 'push_kind_category(text)', 'push_category_enabled(uuid,text)', 'push_same_env(uuid,uuid)',
     'push_binding_eligible(uuid,uuid)', 'push_enforce_device_cap(uuid,uuid)',
-    'push_issue_challenge(text,uuid,uuid,uuid)', 'push_enqueue(text,uuid,uuid,uuid,timestamp with time zone)',
+    'push_issue_challenge(text,text,uuid,uuid,uuid)', 'push_challenge_scrub_nonce()',
+    'push_on_challenge_delivery_end()', 'push_enqueue(text,uuid,uuid,uuid,timestamp with time zone)',
     'push_on_duel_invitation()', 'push_on_friend_request()', 'push_skip(bigint,bigint,text)'] loop
     execute format('revoke all on function private.%s from public, anon, authenticated, service_role', f);
   end loop;
@@ -1168,7 +1286,7 @@ begin
     'claim_push_deliveries(text,integer)', 'revalidate_push_delivery(bigint,bigint)',
     'complete_push_delivery(bigint,bigint,integer,text,text,bigint)', 'release_push_delivery(bigint,bigint,text)',
     'finalize_push_deliveries()', 'sweep_push()', 'apns_token_acquire(text)', 'apns_token_store(text,text)',
-    'push_breaker_trip(text,integer)', 'push_breaker_state()', 'push_pop_stats()'] loop
+    'apns_token_invalidate(bigint,text)', 'push_breaker_trip(text,integer)', 'push_breaker_state()', 'push_pop_stats()'] loop
     execute format('revoke all on function private.%s from public, anon, authenticated, service_role', f);
     execute format('grant execute on function private.%s to service_role', f);
   end loop;
@@ -1176,7 +1294,7 @@ begin
     'push_claim_deliveries(text,integer)', 'push_revalidate_delivery(bigint,bigint)',
     'push_complete_delivery(bigint,bigint,integer,text,text,bigint)', 'push_release_delivery(bigint,bigint,text)',
     'push_finalize_deliveries()', 'push_sweep()', 'apns_token_acquire(text)', 'apns_token_store(text,text)',
-    'push_breaker_trip(text,integer)', 'push_breaker_state()', 'push_pop_stats()'] loop
+    'apns_token_invalidate(bigint,text)', 'push_breaker_trip(text,integer)', 'push_breaker_state()', 'push_pop_stats()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated, service_role', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;

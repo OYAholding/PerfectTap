@@ -34,6 +34,7 @@ class FakeStore implements PushStore {
   token: TokenAcquire = { jwt: JWT, generation: 1 };
   stored: string[] = [];
   storeAccepts = true;
+  invalidations: { generation: number; reason: string }[] = [];
 
   claim(): Promise<Claimed[]> { this.calls.push("claim"); return Promise.resolve(this.batch); }
   revalidate(id: number): Promise<Revalidation> {
@@ -53,6 +54,10 @@ class FakeStore implements PushStore {
   sweep(): Promise<Record<string, number>> { return Promise.resolve({}); }
   tokenAcquire(): Promise<TokenAcquire> { this.calls.push("token"); return Promise.resolve(this.token); }
   tokenStore(_w: string, jwt: string): Promise<boolean> { this.stored.push(jwt); return Promise.resolve(this.storeAccepts); }
+  tokenInvalidate(generation: number, reason: string): Promise<boolean> {
+    this.invalidations.push({ generation, reason });
+    return Promise.resolve(true);
+  }
   breakerTrip(reason: string): Promise<void> { this.trips.push(reason); this.breaker = true; return Promise.resolve(); }
   breakerOpen(): Promise<boolean> { return Promise.resolve(this.breaker); }
 }
@@ -144,6 +149,72 @@ Deno.test("R14: a provider error trips the central breaker; the rest of the batc
   assertEquals(tr.sent.length, 1);
   assertEquals(store.releases.map((r) => r.reason), ["breaker_open", "breaker_open"]);
   assertEquals(out.revoked, 0);
+});
+
+// F-D2-5: SQL classifies; these mirror complete_push_delivery's reply shape.
+const TOKEN_ERRORS = ["InvalidProviderToken", "ExpiredProviderToken", "MissingProviderToken"];
+function providerCompletion(_http: number, reason: string): Completion {
+  const tokenErr = TOKEN_ERRORS.includes(reason) || reason === "TooManyProviderTokenUpdates";
+  return {
+    applied: true, status: tokenErr ? "queued" : "failed_retry", class: "provider", revoked: false, breaker: true,
+    released: tokenErr, token_invalid: TOKEN_ERRORS.includes(reason),
+  };
+}
+
+for (const reason of TOKEN_ERRORS) {
+  Deno.test(`F-D2-5: ${reason} invalidates the cached JWT of the generation used, once; the attempt is released`, async () => {
+    const store = new FakeStore();
+    store.token = { jwt: JWT, generation: 7 };
+    store.batch = [claimed(1), claimed(2)];
+    store.completion = providerCompletion;
+    const tr = new FakeTransport(() => ({ status: 403, reason, apnsId: null, timestampMs: null }));
+    const out = await runDispatch({ store, transport: tr, tokens: tokens(store), topic: "t", worker: "w", log: () => {} });
+    assertEquals(store.invalidations, [{ generation: 7, reason }]);
+    assert(out.tokenInvalidated);
+    assert(out.breakerTripped);
+    assertEquals([out.retry, out.final, out.released, tr.sent.length], [0, 0, 2, 1],
+      "the failed row is released by SQL, the rest by the breaker; nothing burns an attempt");
+  });
+}
+
+Deno.test("F-D2-5: a freshly refreshed JWT is invalidated by ITS generation (acquire generation + 1)", async () => {
+  const store = new FakeStore();
+  store.token = { refresh: true, generation: 4 };
+  store.batch = [claimed(1)];
+  store.completion = providerCompletion;
+  const tr = new FakeTransport(() => ({ status: 403, reason: "ExpiredProviderToken", apnsId: null, timestampMs: null }));
+  await runDispatch({ store, transport: tr, tokens: tokens(store), topic: "t", worker: "w", log: () => {} });
+  assertEquals(store.invalidations, [{ generation: 5, reason: "ExpiredProviderToken" }]);
+});
+
+Deno.test("F-D2-5: TooManyProviderTokenUpdates and other provider errors never invalidate the cache", async () => {
+  for (const reason of ["TooManyProviderTokenUpdates", "BadTopic", "Forbidden"]) {
+    const store = new FakeStore();
+    store.batch = [claimed(1)];
+    store.completion = providerCompletion;
+    const status = reason === "TooManyProviderTokenUpdates" ? 429 : 403;
+    const tr = new FakeTransport(() => ({ status, reason, apnsId: null, timestampMs: null }));
+    const out = await runDispatch({ store, transport: tr, tokens: tokens(store), topic: "t", worker: "w", log: () => {} });
+    assertEquals(store.invalidations, [], reason);
+    assertFalse(out.tokenInvalidated);
+    assert(out.breakerTripped);
+    if (reason === "TooManyProviderTokenUpdates") assertEquals([out.released, out.retry], [1, 0]);
+    else assertEquals([out.released, out.retry], [0, 1], "a non-token provider error still counts the attempt (bounded)");
+  }
+});
+
+Deno.test("F-D2-5: no JWT handed out → nothing to invalidate", async () => {
+  const store = new FakeStore();
+  const src = tokens(store);
+  assertFalse(await src.invalidate("InvalidProviderToken"));
+  store.token = { wait: true };
+  assertEquals(await src.get(), null);
+  assertFalse(await src.invalidate("InvalidProviderToken"));
+  store.token = { refresh: true, generation: 2 };
+  store.storeAccepts = false;
+  assertEquals(await src.get(), null);
+  assertFalse(await src.invalidate("InvalidProviderToken"), "a token the cache refused is never invalidated by generation");
+  assertEquals(store.invalidations, []);
 });
 
 Deno.test("R14: breaker already open → nothing claimed", async () => {

@@ -7,7 +7,10 @@
 //     send-time revalidation; one APNs request with AbortSignal.timeout(10 s);
 //     fenced completion (SQL derives the outcome and any revocation).
 //  4. A provider-side error trips the central circuit breaker; the rest of the
-//     batch is released unsent (attempt not counted).
+//     batch is released unsent (attempt not counted). A provider-TOKEN error
+//     (APNs rejected the JWT) also gives the failed row's attempt back (SQL)
+//     and invalidates the cached JWT of that generation (F-D2-5), so the next
+//     cycle signs a fresh one (respecting the 20-min APNs update floor).
 //
 // Delivery to APNs is at-least-once, bounded by 3 attempts. It is never
 // exactly-once: a crash after APNs accepted a request and before completion
@@ -23,6 +26,8 @@ export const BREAKER_SECONDS = 300;
 export interface ProviderTokenSource {
   /** A JWT to send with, or null when none may be used right now. */
   get(): Promise<string | null>;
+  /** APNs rejected the JWT last returned by get(): drop it from the cache. */
+  invalidate?(reason: string): Promise<boolean>;
 }
 
 export type DispatchSummary = {
@@ -36,6 +41,7 @@ export type DispatchSummary = {
   revoked: number;
   breakerTripped: boolean;
   noToken: boolean;
+  tokenInvalidated: boolean;
 };
 
 export type Logger = (event: string, fields: Record<string, string | number | boolean>) => void;
@@ -63,7 +69,7 @@ export async function runDispatch(d: DispatchDeps): Promise<DispatchSummary> {
   const timeoutMs = d.sendTimeoutMs ?? SEND_TIMEOUT_MS;
   const out: DispatchSummary = {
     claimed: 0, sent: 0, skipped: 0, retry: 0, final: 0, stale: 0,
-    released: 0, revoked: 0, breakerTripped: false, noToken: false,
+    released: 0, revoked: 0, breakerTripped: false, noToken: false, tokenInvalidated: false,
   };
 
   await d.store.finalize();
@@ -90,7 +96,8 @@ export async function runDispatch(d: DispatchDeps): Promise<DispatchSummary> {
       case "skipped": out.skipped++; break;
       case "stale": out.stale++; break;
       case "done":
-        if (outcome.status === "sent") out.sent++;
+        if (outcome.released) out.released++;
+        else if (outcome.status === "sent") out.sent++;
         else if (outcome.status === "failed_retry") out.retry++;
         else out.final++;
         if (outcome.revoked) out.revoked++;
@@ -99,6 +106,10 @@ export async function runDispatch(d: DispatchDeps): Promise<DispatchSummary> {
           out.breakerTripped = true;
           await d.store.breakerTrip(outcome.reason, BREAKER_SECONDS);
           log("breaker_tripped", { reason: outcome.reason, delivery: c.id });
+        }
+        if (outcome.tokenInvalid && !out.tokenInvalidated && d.tokens.invalidate) {
+          out.tokenInvalidated = await d.tokens.invalidate(outcome.reason);
+          log("provider_token_invalidated", { reason: outcome.reason, applied: out.tokenInvalidated });
         }
         break;
     }
@@ -109,7 +120,15 @@ export async function runDispatch(d: DispatchDeps): Promise<DispatchSummary> {
 type Outcome =
   | { kind: "skipped" }
   | { kind: "stale" }
-  | { kind: "done"; status: string; revoked: boolean; breaker: boolean; reason: string };
+  | {
+    kind: "done";
+    status: string;
+    revoked: boolean;
+    breaker: boolean;
+    reason: string;
+    released: boolean;
+    tokenInvalid: boolean;
+  };
 
 async function processOne(
   d: DispatchDeps,
@@ -145,5 +164,7 @@ async function processOne(
     revoked: done.revoked,
     breaker: done.breaker,
     reason: res.reason || String(res.status),
+    released: done.released === true,
+    tokenInvalid: done.token_invalid === true,
   };
 }

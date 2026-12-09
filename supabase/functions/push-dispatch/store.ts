@@ -21,6 +21,10 @@ export type Completion = {
   class: string;
   revoked: boolean;
   breaker: boolean;
+  /** F-D2-5: provider-token error: the attempt was given back (row queued again). */
+  released?: boolean;
+  /** F-D2-5: APNs rejected the JWT itself: the cached token must be invalidated. */
+  token_invalid?: boolean;
 };
 
 export type TokenAcquire =
@@ -44,6 +48,7 @@ export interface PushStore {
   sweep(): Promise<Record<string, number>>;
   tokenAcquire(worker: string): Promise<TokenAcquire>;
   tokenStore(worker: string, jwt: string): Promise<boolean>;
+  tokenInvalidate(generation: number, reason: string): Promise<boolean>;
   breakerTrip(reason: string, seconds: number): Promise<void>;
   breakerOpen(): Promise<boolean>;
 }
@@ -116,6 +121,9 @@ export class SupabasePushStore implements PushStore {
   }
   tokenStore(worker: string, jwt: string): Promise<boolean> {
     return this.call("apns_token_store", { p_worker: worker, p_jwt: jwt });
+  }
+  tokenInvalidate(generation: number, reason: string): Promise<boolean> {
+    return this.call("apns_token_invalidate", { p_generation: generation, p_reason: reason });
   }
   async breakerTrip(reason: string, seconds: number): Promise<void> {
     await this.call("push_breaker_trip", { p_reason: reason, p_seconds: seconds });

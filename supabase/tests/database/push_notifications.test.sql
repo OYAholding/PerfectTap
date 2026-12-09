@@ -12,7 +12,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(156);
+select plan(157);
 
 -- ------------------------------------------------------------------ fixtures
 insert into private.sandbox_identity_allowlist (email, ticket, reason, created_by)
@@ -159,8 +159,8 @@ select ok((select bool_and(p.prosecdef and p.proconfig @> array['search_path=""'
              ('register_push_device', 'confirm_push_challenge', 'unregister_push_device', 'set_push_preferences',
               'get_push_preferences', 'set_push_lock_screen_names', 'claim_push_deliveries', 'revalidate_push_delivery',
               'complete_push_delivery', 'release_push_delivery', 'finalize_push_deliveries', 'sweep_push',
-              'apns_token_acquire', 'apns_token_store', 'push_breaker_trip', 'push_breaker_state', 'push_pop_stats',
-              'push_on_duel_invitation', 'push_on_friend_request')),
+              'apns_token_acquire', 'apns_token_store', 'apns_token_invalidate', 'push_breaker_trip', 'push_breaker_state',
+              'push_pop_stats', 'push_on_duel_invitation', 'push_on_friend_request')),
   'R18: every push entry point is SECURITY DEFINER with search_path=''''');
 select ok((select bool_and(p.proconfig @> array['search_path=""'])
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -172,7 +172,8 @@ select ok((select bool_and(not p.prosecdef and p.proconfig @> array['search_path
              ('register_push_device', 'confirm_push_challenge', 'unregister_push_device', 'set_push_preferences',
               'get_push_preferences', 'set_push_lock_screen_names', 'push_claim_deliveries', 'push_revalidate_delivery',
               'push_complete_delivery', 'push_release_delivery', 'push_finalize_deliveries', 'push_sweep',
-              'apns_token_acquire', 'apns_token_store', 'push_breaker_trip', 'push_breaker_state', 'push_pop_stats')),
+              'apns_token_acquire', 'apns_token_store', 'apns_token_invalidate', 'push_breaker_trip', 'push_breaker_state',
+              'push_pop_stats')),
   'R18: public wrappers are SECURITY INVOKER with search_path=''''');
 select ok((select bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE')
                            and not has_function_privilege('anon', p.oid, 'EXECUTE')
@@ -190,10 +191,12 @@ select ok((select bool_and(has_function_privilege('service_role', p.oid, 'EXECUT
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where (n.nspname = 'public' and p.proname in ('push_claim_deliveries', 'push_revalidate_delivery',
                     'push_complete_delivery', 'push_release_delivery', 'push_finalize_deliveries', 'push_sweep',
-                    'apns_token_acquire', 'apns_token_store', 'push_breaker_trip', 'push_breaker_state', 'push_pop_stats'))
+                    'apns_token_acquire', 'apns_token_store', 'apns_token_invalidate', 'push_breaker_trip',
+                    'push_breaker_state', 'push_pop_stats'))
               or (n.nspname = 'private' and p.proname in ('claim_push_deliveries', 'revalidate_push_delivery',
                     'complete_push_delivery', 'release_push_delivery', 'finalize_push_deliveries', 'sweep_push',
-                    'apns_token_acquire', 'apns_token_store', 'push_breaker_trip', 'push_breaker_state', 'push_pop_stats'))),
+                    'apns_token_acquire', 'apns_token_store', 'apns_token_invalidate', 'push_breaker_trip',
+                    'push_breaker_state', 'push_pop_stats'))),
   'R18/R15 (proacl): dispatcher RPCs, provider-token cache included, are service_role only');
 select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
                         unnest(array['anon', 'authenticated', 'service_role']) r(role)
@@ -201,7 +204,8 @@ select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.p
                         ('push_ct_equal', 'push_log', 'push_check_rate', 'push_verify_installation', 'push_lock_token',
                          'push_wake', 'push_category_enabled', 'push_same_env', 'push_binding_eligible',
                          'push_enforce_device_cap', 'push_issue_challenge', 'push_enqueue', 'push_skip',
-                         'push_token_hash_prefix', 'push_on_duel_invitation', 'push_on_friend_request')
+                         'push_token_hash_prefix', 'push_on_duel_invitation', 'push_on_friend_request',
+                         'push_challenge_scrub_nonce', 'push_on_challenge_delivery_end')
                         and has_function_privilege(r.role, p.oid, 'EXECUTE')),
   'R18 (proacl): internal helpers and trigger functions are executable by no client role');
 select ok(not exists (select 1 from pg_publication_tables where schemaname = 'private'
@@ -736,9 +740,14 @@ begin
     insert into prov_out values (p.reason, pg_temp.svc_complete(did, g, p.http, p.reason));
   end loop;
 end $$;
-select ok((select bool_and(out->>'revoked' = 'false' and out->>'breaker' = 'true' and out->>'status' = 'failed_retry') from prov_out)
+select ok((select bool_and(out->>'revoked' = 'false' and out->>'breaker' = 'true') from prov_out)
           and (select count(*) = 6 from prov_out),
-  'R14: InvalidProviderToken/ExpiredProviderToken/MissingProviderToken/TooManyProviderTokenUpdates/BadTopic/TopicDisallowed → failed_retry, breaker, never revoke');
+  'R14: InvalidProviderToken/ExpiredProviderToken/MissingProviderToken/TooManyProviderTokenUpdates/BadTopic/TopicDisallowed → breaker, never revoke');
+select ok((select bool_and(out->>'status' = 'queued' and out->>'released' = 'true') from prov_out
+            where reason in ('InvalidProviderToken', 'ExpiredProviderToken', 'MissingProviderToken', 'TooManyProviderTokenUpdates'))
+          and (select bool_and(out->>'status' = 'failed_retry' and out->>'released' = 'false') from prov_out
+                where reason in ('BadTopic', 'TopicDisallowed')),
+  'F-D2-5: provider-TOKEN errors give the attempt back (queued); other provider errors count it (failed_retry)');
 select is(pg_temp.state(:'va_b2'::uuid), 'active', 'R14: a broken key does not revoke devices');
 -- The token-fault decision is derived in SQL from (status, reason), never from a caller flag.
 update public.duel_invitations set status = 'expired' where status = 'pending';
