@@ -2,8 +2,9 @@ import SwiftUI
 
 // MARK: - AvatarView (PerfectTap 1.2.1, plan §4)
 //
-// One avatar renderer for every screen. Call sites are NOT switched yet (B3,
-// Wave 2). Avatar ids, ownership and equip state are unchanged: this view only
+// One avatar renderer for every screen. B3 call sites use
+// `AvatarView.orLegacy` (Components/Art/ArtImage.swift), which keeps today's
+// emoji rendering until avatar art is approved (O3). Avatar ids, ownership and equip state are unchanged: this view only
 // decides what to draw for an id.
 //
 // Resolution order:
@@ -45,10 +46,11 @@ struct AvatarView: View {
     }
 
     static func resolve(id: String?,
-                        imageExists: ArtCatalog.ImageLookup = ArtCatalog.bundleHasImage) -> Content {
+                        imageExists: ArtCatalog.ImageLookup = ArtCatalog.bundleHasImage,
+                        entryFor: ArtCatalog.EntryLookup = { ArtCatalog.entry($0) }) -> Content {
         let target = ArtCatalog.avatarArtID(for: id)
         for candidate in [target, ArtID.avatarDefault] {
-            if let name = ArtCatalog.displayableImageName(candidate, imageExists: imageExists) {
+            if let name = ArtCatalog.displayableImageName(candidate, imageExists: imageExists, entryFor: entryFor) {
                 return .art(imageName: name, label: label(for: candidate))
             }
         }

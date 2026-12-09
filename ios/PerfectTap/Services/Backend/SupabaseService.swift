@@ -636,6 +636,15 @@ final class SupabaseService: GameBackend {
         return rows.map { ($0.username, $0.score) }
     }
 
+    /// 1.2.1 board: `get_leaderboard_v2` (with avatar), v1 only if v2 is absent (C-18).
+    func loadLeaderboardEntries(mode: GameMode, limit: Int) async throws -> [LeaderboardEntry] {
+        try Task.checkCancellation()
+        let params = LeaderboardRPC.Params(p_mode: mode.rawValue, p_limit: limit)
+        return try await LeaderboardRPC.load(
+            v2: { try await self.client.rpc(LeaderboardRPC.v2Function, params: params).execute().value },
+            v1: { try await self.client.rpc(LeaderboardRPC.v1Function, params: params).execute().value })
+    }
+
     // MARK: - Duels
 
     private struct DuelRef: Decodable { let duel_id: String; let code: String? ; let host_name: String? }
