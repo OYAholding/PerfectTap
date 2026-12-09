@@ -44,7 +44,10 @@ export type DispatchSummary = {
   tokenInvalidated: boolean;
 };
 
-export type Logger = (event: string, fields: Record<string, string | number | boolean>) => void;
+export type Logger = (
+  event: string,
+  fields: Record<string, string | number | boolean>,
+) => void;
 
 export type DispatchDeps = {
   store: PushStore;
@@ -68,8 +71,17 @@ export async function runDispatch(d: DispatchDeps): Promise<DispatchSummary> {
   const log = d.log ?? defaultLogger;
   const timeoutMs = d.sendTimeoutMs ?? SEND_TIMEOUT_MS;
   const out: DispatchSummary = {
-    claimed: 0, sent: 0, skipped: 0, retry: 0, final: 0, stale: 0,
-    released: 0, revoked: 0, breakerTripped: false, noToken: false, tokenInvalidated: false,
+    claimed: 0,
+    sent: 0,
+    skipped: 0,
+    retry: 0,
+    final: 0,
+    stale: 0,
+    released: 0,
+    revoked: 0,
+    breakerTripped: false,
+    noToken: false,
+    tokenInvalidated: false,
   };
 
   await d.store.finalize();
@@ -88,13 +100,23 @@ export async function runDispatch(d: DispatchDeps): Promise<DispatchSummary> {
   for (const c of batch) {
     const leaseLeft = c.lease_remaining_ms - (now() - claimedAt);
     if (breakerOpen || leaseLeft < MIN_LEASE_LEFT_MS) {
-      if (await d.store.release(c.id, c.lease_gen, breakerOpen ? "breaker_open" : "lease_short")) out.released++;
+      if (
+        await d.store.release(
+          c.id,
+          c.lease_gen,
+          breakerOpen ? "breaker_open" : "lease_short",
+        )
+      ) out.released++;
       continue;
     }
     const outcome = await processOne(d, c, jwt, timeoutMs, log);
     switch (outcome.kind) {
-      case "skipped": out.skipped++; break;
-      case "stale": out.stale++; break;
+      case "skipped":
+        out.skipped++;
+        break;
+      case "stale":
+        out.stale++;
+        break;
       case "done":
         if (outcome.released) out.released++;
         else if (outcome.status === "sent") out.sent++;
@@ -107,9 +129,14 @@ export async function runDispatch(d: DispatchDeps): Promise<DispatchSummary> {
           await d.store.breakerTrip(outcome.reason, BREAKER_SECONDS);
           log("breaker_tripped", { reason: outcome.reason, delivery: c.id });
         }
-        if (outcome.tokenInvalid && !out.tokenInvalidated && d.tokens.invalidate) {
+        if (
+          outcome.tokenInvalid && !out.tokenInvalidated && d.tokens.invalidate
+        ) {
           out.tokenInvalidated = await d.tokens.invalidate(outcome.reason);
-          log("provider_token_invalidated", { reason: outcome.reason, applied: out.tokenInvalidated });
+          log("provider_token_invalidated", {
+            reason: outcome.reason,
+            applied: out.tokenInvalidated,
+          });
         }
         break;
     }
@@ -148,15 +175,27 @@ async function processOne(
   }
   const req = buildRequest(r, d.topic);
   const res = await d.transport.send(req, jwt, AbortSignal.timeout(timeoutMs));
-  const done = await d.store.complete(c.id, c.lease_gen, res.status, res.reason, res.apnsId, res.timestampMs);
+  const done = await d.store.complete(
+    c.id,
+    c.lease_gen,
+    res.status,
+    res.reason,
+    res.apnsId,
+    res.timestampMs,
+  );
   if (!done.applied) {
     // Fence did not match: another worker owns the row now. Logged, dropped.
     log("stale_completion_dropped", { delivery: c.id, http: res.status });
     return { kind: "stale" };
   }
   log("completed", {
-    delivery: c.id, purpose: c.purpose, attempt: c.attempts, http: res.status,
-    class: done.class, status: done.status ?? "", revoked: done.revoked,
+    delivery: c.id,
+    purpose: c.purpose,
+    attempt: c.attempts,
+    http: res.status,
+    class: done.class,
+    status: done.status ?? "",
+    revoked: done.revoked,
   });
   return {
     kind: "done",

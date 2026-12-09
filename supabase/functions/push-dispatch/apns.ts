@@ -4,7 +4,11 @@
 // D0 §6) to api.push.apple.com / api.sandbox.push.apple.com. Tests use a fake
 // transport or a local mock server; they never reach Apple.
 
-export type PushKind = "invite" | "rematch" | "invite_accepted" | "friend_request";
+export type PushKind =
+  | "invite"
+  | "rematch"
+  | "invite_accepted"
+  | "friend_request";
 
 export const PRODUCTION_ORIGIN = "https://api.push.apple.com";
 export const SANDBOX_ORIGIN = "https://api.sandbox.push.apple.com";
@@ -100,7 +104,10 @@ function expirationSeconds(expiresAt: string): string {
  * side only returns sender_name in that case). userInfo carries only
  * route, source_id, kind and recipient_hint = binding_id (no uid, email, score).
  */
-export function buildAlertRequest(s: AlertSendable, topic: string): ApnsRequest {
+export function buildAlertRequest(
+  s: AlertSendable,
+  topic: string,
+): ApnsRequest {
   const payload = {
     aps: {
       alert: { title: "Perfect Tap", body: alertBody(s.kind, s.sender_name) },
@@ -128,7 +135,10 @@ export function buildAlertRequest(s: AlertSendable, topic: string): ApnsRequest 
 }
 
 /** Silent PoP challenge (R4): background, priority 5, content-available only; challenge_id + nonce, nothing else. */
-export function buildChallengeRequest(s: ChallengeSendable, topic: string): ApnsRequest {
+export function buildChallengeRequest(
+  s: ChallengeSendable,
+  topic: string,
+): ApnsRequest {
   return {
     token: s.token,
     env: s.apns_env,
@@ -198,10 +208,19 @@ export class FetchApnsTransport implements ApnsTransport {
     }
   }
 
-  async send(req: ApnsRequest, jwt: string, signal: AbortSignal): Promise<ApnsResult> {
+  async send(
+    req: ApnsRequest,
+    jwt: string,
+    signal: AbortSignal,
+  ): Promise<ApnsResult> {
     if (!/^[0-9a-f]{64,200}$/.test(req.token)) {
       // Not an APNs answer: a permanent local failure, never a token fault (no revocation).
-      return { status: 400, reason: "LocalInvalidToken", apnsId: null, timestampMs: null };
+      return {
+        status: 400,
+        reason: "LocalInvalidToken",
+        apnsId: null,
+        timestampMs: null,
+      };
     }
     const url = `${this.origins[req.env]}/3/device/${req.token}`;
     try {
@@ -218,7 +237,9 @@ export class FetchApnsTransport implements ApnsTransport {
       return await parseApnsResponse(res);
     } catch (e) {
       const name = (e as Error)?.name ?? "";
-      const reason = name === "TimeoutError" || name === "AbortError" ? "timeout" : "network";
+      const reason = name === "TimeoutError" || name === "AbortError"
+        ? "timeout"
+        : "network";
       return { status: 0, reason, apnsId: null, timestampMs: null };
     }
   }

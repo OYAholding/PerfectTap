@@ -13,7 +13,11 @@ export type Claimed = {
   lease_remaining_ms: number;
 };
 
-export type Revalidation = Sendable | { send: false; reason: string; applied?: boolean };
+export type Revalidation = Sendable | {
+  send: false;
+  reason: string;
+  applied?: boolean;
+};
 
 export type Completion = {
   applied: boolean;
@@ -58,7 +62,9 @@ export interface RpcClient {
   rpc(
     fn: string,
     args?: Record<string, unknown>,
-  ): PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>;
+  ): PromiseLike<
+    { data: unknown; error: { message?: string; code?: string } | null }
+  >;
 }
 
 export class StoreError extends Error {
@@ -71,14 +77,22 @@ export class StoreError extends Error {
 export class SupabasePushStore implements PushStore {
   constructor(private readonly db: RpcClient) {}
 
-  private async call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  private async call<T>(
+    fn: string,
+    args?: Record<string, unknown>,
+  ): Promise<T> {
     const { data, error } = await this.db.rpc(fn, args);
-    if (error) throw new StoreError(fn, String(error.code ?? "error").slice(0, 16));
+    if (error) {
+      throw new StoreError(fn, String(error.code ?? "error").slice(0, 16));
+    }
     return data as T;
   }
 
   async claim(worker: string, limit: number): Promise<Claimed[]> {
-    const rows = await this.call<Claimed[]>("push_claim_deliveries", { p_worker: worker, p_limit: limit });
+    const rows = await this.call<Claimed[]>("push_claim_deliveries", {
+      p_worker: worker,
+      p_limit: limit,
+    });
     return (rows ?? []).map((r) => ({
       id: Number(r.id),
       lease_gen: Number(r.lease_gen),
@@ -88,7 +102,10 @@ export class SupabasePushStore implements PushStore {
     }));
   }
   revalidate(id: number, leaseGen: number): Promise<Revalidation> {
-    return this.call("push_revalidate_delivery", { p_id: id, p_lease_gen: leaseGen });
+    return this.call("push_revalidate_delivery", {
+      p_id: id,
+      p_lease_gen: leaseGen,
+    });
   }
   complete(
     id: number,
@@ -108,7 +125,11 @@ export class SupabasePushStore implements PushStore {
     });
   }
   release(id: number, leaseGen: number, reason: string): Promise<boolean> {
-    return this.call("push_release_delivery", { p_id: id, p_lease_gen: leaseGen, p_reason: reason });
+    return this.call("push_release_delivery", {
+      p_id: id,
+      p_lease_gen: leaseGen,
+      p_reason: reason,
+    });
   }
   finalize(): Promise<number> {
     return this.call("push_finalize_deliveries");
@@ -123,10 +144,16 @@ export class SupabasePushStore implements PushStore {
     return this.call("apns_token_store", { p_worker: worker, p_jwt: jwt });
   }
   tokenInvalidate(generation: number, reason: string): Promise<boolean> {
-    return this.call("apns_token_invalidate", { p_generation: generation, p_reason: reason });
+    return this.call("apns_token_invalidate", {
+      p_generation: generation,
+      p_reason: reason,
+    });
   }
   async breakerTrip(reason: string, seconds: number): Promise<void> {
-    await this.call("push_breaker_trip", { p_reason: reason, p_seconds: seconds });
+    await this.call("push_breaker_trip", {
+      p_reason: reason,
+      p_seconds: seconds,
+    });
   }
   async breakerOpen(): Promise<boolean> {
     const s = await this.call<{ open?: boolean }>("push_breaker_state");

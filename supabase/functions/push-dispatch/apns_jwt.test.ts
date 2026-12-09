@@ -5,7 +5,12 @@
 // written to disk (only the PUBLIC key is written to a temp dir for OpenSSL).
 // No node:crypto, no npm JWT library.
 import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
-import { b64url, b64urlDecode, buildProviderJwt, importP8 } from "./apns_jwt.ts";
+import {
+  b64url,
+  b64urlDecode,
+  buildProviderJwt,
+  importP8,
+} from "./apns_jwt.ts";
 
 const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
 const A = P - 3n;
@@ -47,18 +52,32 @@ function mul(k: bigint, p: Pt): Pt {
   }
   return r;
 }
-const toInt = (b: Uint8Array) => BigInt("0x" + ([...b].map((x) => x.toString(16).padStart(2, "0")).join("") || "0"));
-const onCurve = (q: { x: bigint; y: bigint }) => mod(q.y * q.y - (q.x * q.x * q.x + A * q.x + B), P) === 0n;
+const toInt = (b: Uint8Array) =>
+  BigInt(
+    "0x" + ([...b].map((x) => x.toString(16).padStart(2, "0")).join("") || "0"),
+  );
+const onCurve = (q: { x: bigint; y: bigint }) =>
+  mod(q.y * q.y - (q.x * q.x * q.x + A * q.x + B), P) === 0n;
 
 /** Independent ECDSA P-256 / SHA-256 verification of a JWS ES256 (raw r||s). */
-async function bigintVerify(jwt: string, q: { x: bigint; y: bigint }): Promise<boolean> {
+async function bigintVerify(
+  jwt: string,
+  q: { x: bigint; y: bigint },
+): Promise<boolean> {
   const [h, c, s] = jwt.split(".");
   const sig = b64urlDecode(s);
   if (sig.length !== 64 || !onCurve(q)) return false;
   const r = toInt(sig.slice(0, 32));
   const ss = toInt(sig.slice(32));
   if (r <= 0n || r >= N || ss <= 0n || ss >= N) return false;
-  const e = toInt(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${h}.${c}`))));
+  const e = toInt(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(`${h}.${c}`),
+      ),
+    ),
+  );
   const w = inv(ss, N);
   const X = add(mul(mod(e * w, N), G), mul(mod(r * w, N), q));
   return X !== null && mod(X.x, N) === r;
@@ -70,7 +89,9 @@ function rawToDer(sig: Uint8Array): Uint8Array {
     let i = 0;
     while (i < b.length - 1 && b[i] === 0) i++;
     const v = b.slice(i);
-    return v[0] & 0x80 ? Uint8Array.of(0x02, v.length + 1, 0, ...v) : Uint8Array.of(0x02, v.length, ...v);
+    return v[0] & 0x80
+      ? Uint8Array.of(0x02, v.length + 1, 0, ...v)
+      : Uint8Array.of(0x02, v.length, ...v);
   };
   const r = int(sig.slice(0, 32));
   const s = int(sig.slice(32));
@@ -78,7 +99,11 @@ function rawToDer(sig: Uint8Array): Uint8Array {
 }
 
 async function keyPair() {
-  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const kp = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
   const jwk = await crypto.subtle.exportKey("jwk", kp.publicKey);
   const q = { x: toInt(b64urlDecode(jwk.x!)), y: toInt(b64urlDecode(jwk.y!)) };
   return { kp, q };
@@ -94,10 +119,21 @@ async function viaP8(priv: CryptoKey): Promise<CryptoKey> {
 
 Deno.test("R20: header/claims shape, raw 64-byte signature, not DER", async () => {
   const { kp } = await keyPair();
-  const jwt = await buildProviderJwt(await viaP8(kp.privateKey), "TESTKEY001", "TESTTEAM01", 1796748055);
+  const jwt = await buildProviderJwt(
+    await viaP8(kp.privateKey),
+    "TESTKEY001",
+    "TESTTEAM01",
+    1796748055,
+  );
   const [h, c, s] = jwt.split(".");
-  assertEquals(JSON.parse(new TextDecoder().decode(b64urlDecode(h))), { alg: "ES256", kid: "TESTKEY001" });
-  assertEquals(JSON.parse(new TextDecoder().decode(b64urlDecode(c))), { iss: "TESTTEAM01", iat: 1796748055 });
+  assertEquals(JSON.parse(new TextDecoder().decode(b64urlDecode(h))), {
+    alg: "ES256",
+    kid: "TESTKEY001",
+  });
+  assertEquals(JSON.parse(new TextDecoder().decode(b64urlDecode(c))), {
+    iss: "TESTTEAM01",
+    iat: 1796748055,
+  });
   const sig = b64urlDecode(s);
   assertEquals(sig.length, 64);
   assert(!(sig[0] === 0x30 && sig[1] === 62), "not a DER SEQUENCE");
@@ -106,7 +142,11 @@ Deno.test("R20: header/claims shape, raw 64-byte signature, not DER", async () =
 Deno.test("R20: independent BigInt ECDSA verifier accepts the WebCrypto signature (20 keys)", async () => {
   for (let i = 0; i < 20; i++) {
     const { kp, q } = await keyPair();
-    const jwt = await buildProviderJwt(await viaP8(kp.privateKey), "TESTKEY001", "TESTTEAM01");
+    const jwt = await buildProviderJwt(
+      await viaP8(kp.privateKey),
+      "TESTKEY001",
+      "TESTTEAM01",
+    );
     assert(await bigintVerify(jwt, q), `key ${i}`);
   }
 });
@@ -114,7 +154,11 @@ Deno.test("R20: independent BigInt ECDSA verifier accepts the WebCrypto signatur
 Deno.test("R20: tampered signature, payload or key are rejected by the independent verifier", async () => {
   const { kp, q } = await keyPair();
   const other = await keyPair();
-  const jwt = await buildProviderJwt(await viaP8(kp.privateKey), "TESTKEY001", "TESTTEAM01");
+  const jwt = await buildProviderJwt(
+    await viaP8(kp.privateKey),
+    "TESTKEY001",
+    "TESTTEAM01",
+  );
   const [h, c, s] = jwt.split(".");
   const sig = b64urlDecode(s);
   sig[10] ^= 0x01;
@@ -123,42 +167,81 @@ Deno.test("R20: tampered signature, payload or key are rejected by the independe
   assertFalse(await bigintVerify(`${h}.${forged}.${s}`, q));
   assertFalse(await bigintVerify(jwt, other.q));
   // WebCrypto itself agrees on the tamper case.
-  assertFalse(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, kp.publicKey, sig, new TextEncoder().encode(`${h}.${c}`)));
+  assertFalse(
+    await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      kp.publicKey,
+      sig,
+      new TextEncoder().encode(`${h}.${c}`),
+    ),
+  );
 });
 
 Deno.test("R20: OpenSSL verifies the DER-converted signature (skipped if openssl is absent)", async (t) => {
   let has = false;
   try {
-    has = (await new Deno.Command("openssl", { args: ["version"], stdout: "null", stderr: "null" }).output()).success;
+    has = (await new Deno.Command("openssl", {
+      args: ["version"],
+      stdout: "null",
+      stderr: "null",
+    }).output()).success;
   } catch { /* not installed */ }
   if (!has) {
     await t.step({ name: "openssl not installed", ignore: true, fn: () => {} });
     return;
   }
   const { kp } = await keyPair();
-  const jwt = await buildProviderJwt(await viaP8(kp.privateKey), "TESTKEY001", "TESTTEAM01");
+  const jwt = await buildProviderJwt(
+    await viaP8(kp.privateKey),
+    "TESTKEY001",
+    "TESTTEAM01",
+  );
   const [h, c, s] = jwt.split(".");
   const dir = await Deno.makeTempDir({ prefix: "pt-apns-r20-" });
   try {
-    const spki = new Uint8Array(await crypto.subtle.exportKey("spki", kp.publicKey));
+    const spki = new Uint8Array(
+      await crypto.subtle.exportKey("spki", kp.publicKey),
+    );
     let bin = "";
     for (const b of spki) bin += String.fromCharCode(b);
     const armor = "-".repeat(5);
-    const pem = `${armor}BEGIN PUBLIC KEY${armor}\n${btoa(bin).match(/.{1,64}/g)!.join("\n")}\n${armor}END PUBLIC KEY${armor}\n`;
+    const pem = `${armor}BEGIN PUBLIC KEY${armor}\n${
+      btoa(bin).match(/.{1,64}/g)!.join("\n")
+    }\n${armor}END PUBLIC KEY${armor}\n`;
     await Deno.writeTextFile(`${dir}/pub.pem`, pem);
     await Deno.writeTextFile(`${dir}/data`, `${h}.${c}`);
     await Deno.writeFile(`${dir}/sig.der`, rawToDer(b64urlDecode(s)));
     const ok = await new Deno.Command("openssl", {
-      args: ["dgst", "-sha256", "-verify", `${dir}/pub.pem`, "-signature", `${dir}/sig.der`, `${dir}/data`],
-      stdout: "piped", stderr: "piped",
+      args: [
+        "dgst",
+        "-sha256",
+        "-verify",
+        `${dir}/pub.pem`,
+        "-signature",
+        `${dir}/sig.der`,
+        `${dir}/data`,
+      ],
+      stdout: "piped",
+      stderr: "piped",
     }).output();
-    assert(ok.success && new TextDecoder().decode(ok.stdout).includes("Verified OK"));
+    assert(
+      ok.success && new TextDecoder().decode(ok.stdout).includes("Verified OK"),
+    );
     const bad = b64urlDecode(s);
     bad[40] ^= 0x01;
     await Deno.writeFile(`${dir}/sig.der`, rawToDer(bad));
     const no = await new Deno.Command("openssl", {
-      args: ["dgst", "-sha256", "-verify", `${dir}/pub.pem`, "-signature", `${dir}/sig.der`, `${dir}/data`],
-      stdout: "piped", stderr: "piped",
+      args: [
+        "dgst",
+        "-sha256",
+        "-verify",
+        `${dir}/pub.pem`,
+        "-signature",
+        `${dir}/sig.der`,
+        `${dir}/data`,
+      ],
+      stdout: "piped",
+      stderr: "piped",
     }).output();
     assertFalse(no.success, "OpenSSL rejects a tampered signature");
   } finally {
@@ -168,13 +251,31 @@ Deno.test("R20: OpenSSL verifies the DER-converted signature (skipped if openssl
 
 Deno.test("invalid key or team id is refused before signing", async () => {
   const { kp } = await keyPair();
-  await assertRejects(() => buildProviderJwt(kp.privateKey, "short", "TESTTEAM01"));
+  await assertRejects(() =>
+    buildProviderJwt(kp.privateKey, "short", "TESTTEAM01")
+  );
 });
 
 Deno.test("R20: the signing path imports no node:crypto and no JWT library", async () => {
-  for (const f of ["apns_jwt.ts", "apns.ts", "dispatcher.ts", "token_cache.ts", "store.ts", "index.ts"]) {
+  for (
+    const f of [
+      "apns_jwt.ts",
+      "apns.ts",
+      "dispatcher.ts",
+      "token_cache.ts",
+      "store.ts",
+      "index.ts",
+    ]
+  ) {
     const src = await Deno.readTextFile(new URL(f, import.meta.url));
-    assertFalse(/(from|import)\s*\(?\s*["'](node:crypto|npm:jsonwebtoken|npm:jose|jsr:@panva|npm:jsrsasign)/.test(src), f);
-    assertFalse(/Deno\.createHttpClient\(/.test(src), `${f}: default module-level fetch only (R21)`);
+    assertFalse(
+      /(from|import)\s*\(?\s*["'](node:crypto|npm:jsonwebtoken|npm:jose|jsr:@panva|npm:jsrsasign)/
+        .test(src),
+      f,
+    );
+    assertFalse(
+      /Deno\.createHttpClient\(/.test(src),
+      `${f}: default module-level fetch only (R21)`,
+    );
   }
 });

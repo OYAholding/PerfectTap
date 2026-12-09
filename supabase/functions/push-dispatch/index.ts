@@ -38,14 +38,21 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return fail(405, "method_not_allowed");
   const expected = Deno.env.get("PUSH_DISPATCH_SECRET") ?? "";
   if (expected.length < 32) return fail(503, "server_not_configured");
-  if (!constantTimeEqual(req.headers.get("x-push-dispatch-secret") ?? "", expected)) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("x-push-dispatch-secret") ?? "",
+      expected,
+    )
+  ) {
     return fail(401, "not_authorized");
   }
   const p8 = Deno.env.get("APNS_KEY_P8");
   const keyId = Deno.env.get("APNS_KEY_ID") ?? "";
   const teamId = Deno.env.get("APNS_TEAM_ID") ?? "";
   const topic = Deno.env.get("APNS_TOPIC") ?? "";
-  if (!p8 || !keyId || !teamId || !topic) return fail(503, "apns_not_configured");
+  if (!p8 || !keyId || !teamId || !topic) {
+    return fail(503, "apns_not_configured");
+  }
 
   const admin = serviceClient();
   if (admin instanceof Response) return admin;
@@ -56,13 +63,29 @@ Deno.serve(async (req) => {
     if (body?.task === "sweep") return json(200, await store.sweep());
     signingKey ??= importP8(p8);
     const key = await signingKey;
-    const tokens = new CentralTokenSource(store, worker, () => buildProviderJwt(key, keyId, teamId));
-    const summary = await runDispatch({ store, transport, tokens, topic, worker });
+    const tokens = new CentralTokenSource(
+      store,
+      worker,
+      () => buildProviderJwt(key, keyId, teamId),
+    );
+    const summary = await runDispatch({
+      store,
+      transport,
+      tokens,
+      topic,
+      worker,
+    });
     return json(200, summary);
   } catch (e) {
     signingKey = null;
     // Error class only: messages could carry data.
-    console.error(JSON.stringify({ fn: "push-dispatch", event: "run_failed", error: (e as Error)?.name ?? "Error" }));
+    console.error(
+      JSON.stringify({
+        fn: "push-dispatch",
+        event: "run_failed",
+        error: (e as Error)?.name ?? "Error",
+      }),
+    );
     return fail(500, "dispatch_failed");
   }
 });
