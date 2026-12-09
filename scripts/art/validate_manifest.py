@@ -25,15 +25,23 @@ Checks (default mode, every PR):
        - no group B id (string literal or typed case) anywhere in app code outside
          Models/Art (inactive avatars never reach UI, ShopItem or economy code);
        - `approved`/`active` requires provenance (approved_by, approved_on);
-       - --release: every group A asset referenced as display art (gated or
-         imageset) must be approved, and every group A asset must be approved.
-  5. docs/art/ASSET_MANIFEST.md is up to date with the JSON.
+       - --release (version-aware, see docs/art/CI_GATE.md): every asset that is
+         release-required at the app's marketing version must be approved, and
+         a gated reference to a release-required unapproved asset is named.
+  5. Release policy (every mode, fail closed): each group declares
+     `required_from_version` (a version string, or null = never release-required;
+     group B must be null), an asset may override it; the app version is read
+     from MARKETING_VERSION in ios/PerfectTap/project.yml (the single source of
+     CFBundleShortVersionString). A missing, duplicated or unparsable version or
+     policy value is an error, never a silent pass.
+  6. docs/art/ASSET_MANIFEST.md is up to date with the JSON.
 
 Options:
   --root DIR    repository root (default: two levels above this script)
   --write-md    regenerate docs/art/ASSET_MANIFEST.md from the JSON, then validate
-  --release     additionally require every group A asset to be approved/active
-                (release-blocking criterion; not run on ordinary PRs)
+  --release     additionally require every asset release-required at the app's
+                MARKETING_VERSION (manifest required_from_version <= version) to be
+                approved/active (release/hotfix branches and PRs into them)
   --self-test   prove the checks catch violations on a temporary copy
 """
 from __future__ import annotations
@@ -46,6 +54,7 @@ import shutil
 import sys
 import tempfile
 
+SCHEMA_VERSION = 2
 EXPECTED = {"A": 89, "B": 10, "C": 12}
 EXPECTED_A_KINDS = {"raster": 43, "vector": 46}
 STATUSES = ["not-started", "concept-only", "master-received", "approved", "active"]
@@ -66,6 +75,27 @@ CATALOG_SWIFT = "ios/PerfectTap/Models/Art/ArtCatalog.swift"
 XCASSETS = "ios/PerfectTap/Assets.xcassets"
 APP_EXCLUDE_DIRS = {"PerfectTapTests", "PerfectTapUITests", "PerfectTapStoreKitTests", "build", "DerivedData"}
 ART_CODE_DIRS = ("ios/PerfectTap/Models/Art/", "ios/PerfectTap/Components/Art/")
+# Single source of the app's marketing version (CFBundleShortVersionString = $(MARKETING_VERSION)).
+PROJECT_YML = "ios/PerfectTap/project.yml"
+VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){0,3}$")
+
+
+def parse_version(value) -> tuple | None:
+    """'1.2.1' -> (1, 2, 1, 0). None for anything that is not 1-4 dot-separated integers."""
+    if not isinstance(value, str) or not VERSION_RE.match(value):
+        return None
+    parts = [int(p) for p in value.split(".")]
+    return tuple(parts + [0] * (4 - len(parts)))
+
+
+def read_text(path: str) -> str:
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def write_text(path: str, text: str) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def camel(snake: str) -> str:
@@ -90,19 +120,24 @@ def render_md(m: dict) -> str:
         f"Release {m.get('release', '?')}. Source of truth: `docs/art/manifest.json`. "
         "Pipeline: `scripts/art/export.sh`. Approvals: `docs/art/ART_PROVENANCE.md`.",
         "",
+        "Release gate: an asset is release-required when the app's `MARKETING_VERSION` "
+        "(`ios/PerfectTap/project.yml`) is at or above its group's `required_from_version` "
+        "(`never` = not release-required). Policy: `docs/art/CI_GATE.md`.",
+        "",
         "## Summary",
         "",
-        "| Group | Meaning | Assets | Raster | Vector | Approved or active |",
-        "|---|---|---:|---:|---:|---:|",
+        "| Group | Meaning | Release-required from | Assets | Raster | Vector | Approved or active |",
+        "|---|---|---|---:|---:|---:|---:|",
     ]
     for g in ("A", "B", "C"):
         ga = [a for a in assets if a["group"] == g]
+        req = m["groups"][g]["required_from_version"] or "never"
         out.append(
-            f"| {g} | {m['groups'][g]['description']} | {len(ga)} | "
+            f"| {g} | {m['groups'][g]['description']} | {req} | {len(ga)} | "
             f"{sum(a['kind'] == 'raster' for a in ga)} | {sum(a['kind'] == 'vector' for a in ga)} | "
             f"{sum(a['status'] in APPROVED for a in ga)} |"
         )
-    out.append(f"| **Total** | | **{len(assets)}** | | | **{sum(a['status'] in APPROVED for a in assets)}** |")
+    out.append(f"| **Total** | | | **{len(assets)}** | | | **{sum(a['status'] in APPROVED for a in assets)}** |")
     for g in ("A", "B", "C"):
         for sub, title in m["groups"][g]["subgroups"].items():
             rows = [a for a in assets if a["subgroup"] == sub]
@@ -114,7 +149,9 @@ def render_md(m: dict) -> str:
                 emoji = " ".join(a["replaces"].get("emoji", []))
                 refs = len(a["replaces"].get("refs", []))
                 rep = (emoji + (f" ({refs} file{'s' if refs != 1 else ''})" if refs else "")).strip() or "-"
-                out.append(f"| `{a['id']}` | {a['kind']} | {a['status']} | {a['display_size']} | {exp} | {rep} | "
+                override = f" (required from {a['required_from_version'] or 'never'})" \
+                    if "required_from_version" in a else ""
+                out.append(f"| `{a['id']}` | {a['kind']} | {a['status']}{override} | {a['display_size']} | {exp} | {rep} | "
                            f"{a['accessibility_label']} |")
     return "\n".join(out) + "\n"
 
@@ -132,11 +169,22 @@ def check_schema(m: dict, r: Report) -> list[dict]:
     for key in ("schema_version", "groups", "assets"):
         if key not in m:
             r.err(f"manifest: missing top-level key '{key}'")
+    if "schema_version" in m and m["schema_version"] != SCHEMA_VERSION:
+        r.err(f"manifest: schema_version {m['schema_version']!r} is not supported (expected {SCHEMA_VERSION})")
     assets = m.get("assets")
     if not isinstance(assets, list):
         r.err("manifest: 'assets' must be a list")
         return []
     groups = m.get("groups", {})
+    if not isinstance(groups, dict):
+        r.err("manifest: 'groups' must be an object")
+        groups = {}
+    for g in groups:
+        if g not in EXPECTED:
+            r.err(f"manifest: unknown group '{g}' (allowed: {sorted(EXPECTED)})")
+    for g in EXPECTED:
+        if not isinstance(groups.get(g), dict):
+            r.err(f"manifest: group '{g}' is not declared")
     seen: set[str] = set()
     for i, a in enumerate(assets):
         where = f"assets[{i}] ({a.get('id', '?') if isinstance(a, dict) else '?'})"
@@ -157,7 +205,7 @@ def check_schema(m: dict, r: Report) -> list[dict]:
             seen.add(aid)
         if a.get("group") not in EXPECTED:
             r.err(f"{where}: group must be one of A/B/C")
-        elif a.get("subgroup") not in groups.get(a["group"], {}).get("subgroups", {}):
+        elif a.get("subgroup") not in (groups.get(a["group"]) or {}).get("subgroups", {}):
             r.err(f"{where}: subgroup '{a.get('subgroup')}' not declared for group {a['group']}")
         if a.get("kind") not in KINDS:
             r.err(f"{where}: kind must be one of {KINDS}")
@@ -178,6 +226,81 @@ def check_schema(m: dict, r: Report) -> list[dict]:
             if missing:
                 r.err(f"{where}: status '{a['status']}' requires provenance {missing} (see ART_PROVENANCE.md)")
     return [a for a in assets if isinstance(a, dict)]
+
+
+def check_release_policy(m: dict, assets: list[dict], r: Report) -> dict:
+    """asset id -> required-from version tuple (None = never release-required). Fails closed."""
+    groups = m.get("groups") if isinstance(m.get("groups"), dict) else {}
+    group_req: dict[str, tuple | None] = {}
+    for g in EXPECTED:
+        decl = groups.get(g)
+        if not isinstance(decl, dict):
+            continue  # reported by check_schema
+        if "required_from_version" not in decl:
+            r.err(f"release policy: group {g} has no 'required_from_version' (use a version string or null)")
+            continue
+        raw = decl["required_from_version"]
+        if raw is None:
+            group_req[g] = None
+        elif parse_version(raw) is None:
+            r.err(f"release policy: group {g} required_from_version {raw!r} is not a version like '1.2.1'")
+            continue
+        else:
+            group_req[g] = parse_version(raw)
+        if g == "B" and group_req[g] is not None:
+            r.err("release policy: group B is never displayed; its required_from_version must be null")
+    effective: dict[str, tuple | None] = {}
+    for a in assets:
+        aid, g = a.get("id"), a.get("group")
+        if not isinstance(aid, str) or g not in EXPECTED:
+            continue
+        if "required_from_version" in a:
+            raw = a["required_from_version"]
+            if raw is not None and parse_version(raw) is None:
+                r.err(f"release policy: {aid} required_from_version {raw!r} is not a version like '1.2.1'")
+                continue
+            if g == "B" and raw is not None:
+                r.err(f"release policy: {aid} is group B (never displayed); required_from_version must be null")
+                continue
+            effective[aid] = parse_version(raw) if raw is not None else None
+        elif g in group_req:
+            effective[aid] = group_req[g]
+    return effective
+
+
+def read_app_version(root: str, r: Report) -> tuple[str | None, tuple | None]:
+    """MARKETING_VERSION from project.yml: exactly one distinct, parsable value, or an error."""
+    path = os.path.join(root, PROJECT_YML)
+    try:
+        src = read_text(path)
+    except OSError as e:
+        r.err(f"release policy: cannot read app version from {PROJECT_YML} ({e})")
+        return None, None
+    values = []
+    for line in src.splitlines():
+        mm = re.match(r"^\s*MARKETING_VERSION\s*:\s*(.*?)\s*$", line)
+        if mm:
+            v = re.sub(r"\s+#.*$", "", mm.group(1)).strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+                v = v[1:-1]
+            values.append(v)
+        sv = re.match(r"^\s*CFBundleShortVersionString\s*:\s*(.*?)\s*$", line)
+        if sv and re.sub(r"\s+#.*$", "", sv.group(1)).strip().strip("'\"") != "$(MARKETING_VERSION)":
+            r.err(f"release policy: {PROJECT_YML} CFBundleShortVersionString must be $(MARKETING_VERSION) "
+                  f"(found {sv.group(1)!r}); the gate reads MARKETING_VERSION")
+    distinct = sorted(set(values))
+    if not distinct:
+        r.err(f"release policy: no MARKETING_VERSION in {PROJECT_YML}; cannot decide release-required art")
+        return None, None
+    if len(distinct) > 1:
+        r.err(f"release policy: {PROJECT_YML} declares several MARKETING_VERSION values {distinct}; "
+              "the gate needs exactly one")
+        return None, None
+    parsed = parse_version(distinct[0])
+    if parsed is None:
+        r.err(f"release policy: MARKETING_VERSION {distinct[0]!r} in {PROJECT_YML} is not a version like '1.2.1'")
+        return distinct[0], None
+    return distinct[0], parsed
 
 
 def check_counts(assets: list[dict], m: dict, r: Report) -> dict:
@@ -223,7 +346,7 @@ def check_swift_mirror(root: str, assets: list[dict], r: Report) -> dict:
     if not os.path.isfile(path):
         r.err(f"{CATALOG_SWIFT}: missing")
         return {}
-    cases, rows = parse_catalog_swift(open(path, encoding="utf-8").read(), r)
+    cases, rows = parse_catalog_swift(read_text(path), r)
     by_id = {a["id"]: a for a in assets}
     for name, raw in cases.items():
         if raw not in by_id:
@@ -277,7 +400,8 @@ def wired_imagesets(root: str) -> dict[str, str]:
     return found
 
 
-def check_references_and_gate(root: str, assets: list[dict], cases: dict, r: Report, release: bool) -> None:
+def check_references_and_gate(root: str, assets: list[dict], cases: dict, r: Report, release: bool,
+                              required: set[str], version_str: str | None) -> None:
     by_id = {a["id"]: a for a in assets}
     case_to_id = {name: raw for name, raw in cases.items()}
     group_b = {a["id"] for a in assets if a["group"] == "B"}
@@ -295,7 +419,7 @@ def check_references_and_gate(root: str, assets: list[dict], cases: dict, r: Rep
     for rel, full in app_swift_files(root):
         if rel == CATALOG_SWIFT:
             continue
-        src = strip_comments(open(full, encoding="utf-8").read())
+        src = strip_comments(read_text(full))
         in_art_code = rel.startswith(ART_CODE_DIRS)
         for m in raw_ref.finditer(src):
             if m.group(1) not in by_id:
@@ -338,27 +462,37 @@ def check_references_and_gate(root: str, assets: list[dict], cases: dict, r: Rep
         if a["group"] == "C":
             r.err(f"release gate: group C {aid} is referenced in {sorted(set(where))} but C is not wired in 1.2.1 "
                   f"(status {a['status']})")
-        elif a["group"] == "A" and release:
+        elif release and aid in required:
             r.err(f"--release: {aid} (status {a['status']}) is referenced as display art in {sorted(set(where))} "
-                  f"but is not approved; Release would show the fallback")
+                  f"but is not approved; required for app version {version_str}, Release would show the fallback")
 
     if release:
-        pending = [a["id"] for a in assets if a["group"] == "A" and a["status"] not in APPROVED]
+        pending = [a["id"] for a in assets if a["id"] in required and a["status"] not in APPROVED]
         if pending:
-            r.err(f"--release: {len(pending)} group A assets are not approved (e.g. {', '.join(pending[:5])})")
+            r.err(f"--release: {len(pending)} assets release-required at app version {version_str} are not approved "
+                  f"(e.g. {', '.join(pending[:5])})")
 
 
 def validate(root: str, write_md: bool = False, release: bool = False, quiet: bool = False) -> tuple[list[str], dict]:
     r = Report()
     mpath = os.path.join(root, MANIFEST)
     try:
-        m = json.load(open(mpath, encoding="utf-8"))
+        m = json.loads(read_text(mpath))
     except (OSError, ValueError) as e:
         return [f"{MANIFEST}: cannot load ({e})"], {}
+    if not isinstance(m, dict):
+        return [f"{MANIFEST}: top level must be an object"], {}
     assets = check_schema(m, r)
     counts = check_counts(assets, m, r)
+    req_from = check_release_policy(m, assets, r)
+    version_str, version = read_app_version(root, r)
+    required = {aid for aid, v in req_from.items() if v is not None and version is not None and version >= v}
+    counts.update(app_version=version_str or "?", required=len(required),
+                  required_pending=sum(a["id"] in required and a.get("status") not in APPROVED for a in assets))
+    if release and version is None:
+        r.err("--release: app version unknown; refusing to decide release-required art (fail closed)")
     cases = check_swift_mirror(root, assets, r)
-    check_references_and_gate(root, assets, cases, r, release)
+    check_references_and_gate(root, assets, cases, r, release, required, version_str)
 
     md_path = os.path.join(root, MANIFEST_MD)
     if not r.errors or write_md:
@@ -369,8 +503,8 @@ def validate(root: str, write_md: bool = False, release: bool = False, quiet: bo
             expected_md = None
         if expected_md is not None:
             if write_md:
-                open(md_path, "w", encoding="utf-8").write(expected_md)
-            elif not os.path.isfile(md_path) or open(md_path, encoding="utf-8").read() != expected_md:
+                write_text(md_path, expected_md)
+            elif not os.path.isfile(md_path) or read_text(md_path) != expected_md:
                 r.err(f"{MANIFEST_MD} is stale: run scripts/art/validate_manifest.py --write-md")
     return r.errors, counts
 
@@ -385,10 +519,10 @@ def self_test(root: str) -> int:
         return tmp
 
     def edit(path: str, fn) -> None:
-        src = open(path, encoding="utf-8").read()
+        src = read_text(path)
         new = fn(src)
         assert new != src, f"self-test mutation did not apply to {path}"
-        open(path, "w", encoding="utf-8").write(new)
+        write_text(path, new)
 
     def view_file(tmp: str) -> str:
         p = os.path.join(tmp, APP, "Views/SelfTestArtView.swift")
@@ -463,14 +597,30 @@ def self_test(root: str) -> int:
         ok = (not errors) == should_pass
         failures += not ok
         print(f"  {'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f" -> {errors[:3]}"))
-    # --release must fail today (nothing approved yet).
-    rel_errors, _ = validate(root, release=True)
-    ok = any(e.startswith("--release") for e in rel_errors)
-    failures += not ok
-    print(f"  {'ok  ' if ok else 'FAIL'} --release blocks while group A is unapproved")
-    # --release names a gated reference to an unapproved group A asset.
+    def set_version(tmp: str, version: str) -> None:
+        p = os.path.join(tmp, PROJECT_YML)
+        src, n = re.subn(r'MARKETING_VERSION:\s*"[^"]*"', f'MARKETING_VERSION: "{version}"',
+                         read_text(p))
+        assert n == 1, f"self-test: expected one MARKETING_VERSION in {p}"
+        write_text(p, src)
+
+    # Version-aware --release (full matrix: scripts/art/test_validate_manifest.py).
+    for version, should_block in (("1.2.0", False), ("1.2.0.1", False), ("1.2.1", True), ("1.2.2", True)):
+        tmp = copy_tree()
+        try:
+            set_version(tmp, version)
+            rel_errors, _ = validate(tmp, release=True)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        blocked = any(e.startswith("--release") for e in rel_errors)
+        ok = blocked == should_block and (should_block or not rel_errors)
+        failures += not ok
+        print(f"  {'ok  ' if ok else 'FAIL'} --release at app version {version} "
+              f"{'blocks' if should_block else 'passes'} with unapproved group A" + ("" if ok else f" -> {rel_errors[:3]}"))
+    # --release names a gated reference to an unapproved, release-required group A asset.
     tmp = copy_tree()
     try:
+        set_version(tmp, "1.2.1")
         open(view_file(tmp), "w").write("let v = ArtImage(.trophySilver, size: 1) { EmptyView() }\n")
         rel_errors, _ = validate(tmp, release=True)
     finally:
@@ -495,6 +645,8 @@ def main() -> int:
     if counts:
         print("art manifest: total {total} | A {A} (raster {A_raster}, vector {A_vector}) | B {B} | C {C} | "
               "approved/active {approved}".format(**counts))
+        print("art release policy: app version {app_version} | release-required {required} | "
+              "required and not approved {required_pending}".format(**counts))
     if errors:
         for e in errors:
             print(f"ERROR: {e}", file=sys.stderr)

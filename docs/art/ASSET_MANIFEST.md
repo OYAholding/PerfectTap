@@ -4,14 +4,16 @@
 
 Release 1.2.1. Source of truth: `docs/art/manifest.json`. Pipeline: `scripts/art/export.sh`. Approvals: `docs/art/ART_PROVENANCE.md`.
 
+Release gate: an asset is release-required when the app's `MARKETING_VERSION` (`ios/PerfectTap/project.yml`) is at or above its group's `required_from_version` (`never` = not release-required). Policy: `docs/art/CI_GATE.md`.
+
 ## Summary
 
-| Group | Meaning | Assets | Raster | Vector | Approved or active |
-|---|---|---:|---:|---:|---:|
-| A | Active in 1.2.1, release-blocking | 89 | 43 | 46 | 0 |
-| B | Extended avatars, inactive, not blocking; never displayed in UI | 10 | 10 | 0 | 0 |
-| C | Optional / future, not blocking | 12 | 12 | 0 | 0 |
-| **Total** | | **111** | | | **0** |
+| Group | Meaning | Release-required from | Assets | Raster | Vector | Approved or active |
+|---|---|---|---:|---:|---:|---:|
+| A | Active in 1.2.1, release-blocking | 1.2.1 | 89 | 43 | 46 | 0 |
+| B | Extended avatars, inactive, not blocking; never displayed in UI | never | 10 | 10 | 0 | 0 |
+| C | Optional / future, not blocking | never | 12 | 12 | 0 | 0 |
+| **Total** | | | **111** | | | **0** |
 
 ## A1 Avatars (10)
 

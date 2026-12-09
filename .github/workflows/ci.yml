@@ -34,14 +34,21 @@ jobs:
         run: scripts/security/check-secret-files.sh
       - name: App Supabase target is consistent (project.yml == supabase/.perfecttap-ref, publishable key only)
         run: scripts/security/check-backend-target.sh
-      - name: Art manifest + release gate (111 ids, Swift mirror, no unapproved A/C or any B art displayed)
+      - name: Art manifest + release gate (111 ids, Swift mirror, no unapproved A/C or any B art displayed, gate regression tests)
         run: |
           python3 scripts/art/validate_manifest.py --self-test
+          python3 scripts/art/test_validate_manifest.py
           python3 scripts/art/validate_manifest.py
-      - name: Art release gate (release branches only; every group A asset approved, no gated reference unapproved)
-        # Fails by design until the owner approves the art masters (O3): 1.2.1 cannot ship
-        # with fallback emoji. Ordinary PRs run the default mode above.
-        if: startsWith(github.ref, 'refs/heads/release/')
+      - name: Art release gate (release/hotfix pushes + PRs into them; version-aware, docs/art/CI_GATE.md)
+        # The checked-out tree's MARKETING_VERSION (ios/PerfectTap/project.yml) decides which assets
+        # are release-required (manifest required_from_version): a 1.2.0.x hotfix is not blocked by
+        # 1.2.1 art, while >= 1.2.1 fails until every group A asset is approved (O3). Missing or
+        # malformed version/policy fails closed. On PRs the merge result is checked, so failures show
+        # before merge. Ordinary PRs into main run the default mode above.
+        if: >-
+          startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/hotfix/') ||
+          (github.event_name == 'pull_request' &&
+          (startsWith(github.base_ref, 'release/') || startsWith(github.base_ref, 'hotfix/')))
         run: python3 scripts/art/validate_manifest.py --release
       - name: Decorative emoji scan (REPORT-ONLY until O3/O4; --strict is the D10 release mode)
         run: python3 scripts/art/emoji_scan.py
