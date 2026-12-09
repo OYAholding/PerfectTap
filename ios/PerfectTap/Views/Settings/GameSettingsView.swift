@@ -186,6 +186,10 @@ struct GameSettingsView: View {
                             }
                             .disabled(isDeleting)
                         }
+                        // 1.2.1 push notifications: only when PT_PUSH_ENABLED (NO until O7).
+                        if FeatureFlags.pushEnabled {
+                            settingsSection("NOTIFICATIONS") { PushSettingsSection() }
+                        }
                         // Privacy (ATT status + Google privacy choices where required)
                         settingsSection("PRIVACY") {
                             Button {

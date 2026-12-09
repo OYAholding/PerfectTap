@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import GoogleMobileAds
 import FirebaseCore
 
@@ -14,7 +15,39 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         FirebaseService.connectToLocalEmulatorsIfRequested()
         // Ads are NOT started here: ConsentManager (Google UMP + Apple ATT) starts them
         // once the app is active and consent has been handled. See ConsentManager.swift.
+        // 1.2.1 push (docs/push/PUSH_1.2.1.md): only with PT_PUSH_ENABLED (NO until O7).
+        if FeatureFlags.pushEnabled {
+            UNUserNotificationCenter.current().delegate = NotificationCenterDelegateAdapter.shared
+        }
         return true
+    }
+
+    // MARK: 1.2.1 push (inert while FeatureFlags.pushEnabled is NO)
+
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        guard FeatureFlags.pushEnabled else { return }
+        Task { @MainActor in await PushRegistrar.shared.didRegister(deviceToken: deviceToken) }
+    }
+
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        guard FeatureFlags.pushEnabled else { return }
+        Task { @MainActor in PushRegistrar.shared.didFailToRegister() }
+    }
+
+    /// Silent proof-of-possession challenge (content-available, no alert).
+    func application(_ application: UIApplication,
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard FeatureFlags.pushEnabled else { completionHandler(.noData); return }
+        Task { @MainActor in
+            switch await PushRegistrar.shared.handleSilentPush(userInfo) {
+            case .newData: completionHandler(.newData)
+            case .noData:  completionHandler(.noData)
+            case .failed:  completionHandler(.failed)
+            }
+        }
     }
 }
 
@@ -67,6 +100,10 @@ struct PerfectTapApp: App {
                     }
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     await ConsentManager.shared.gatherConsentIfNeeded()
+                }
+                .task {
+                    // 1.2.1 push: no-op while PT_PUSH_ENABLED is NO.
+                    if FeatureFlags.pushEnabled { await PushRegistrar.shared.start() }
                 }
                 .task(id: authVM.currentUID) {
                     // The catalog can load before sign-in. Transaction handling
@@ -232,6 +269,17 @@ final class DuelAutoLaunchCoordinator: ObservableObject {
             isStarted = true
             inbox.start()
         }
+        if FeatureFlags.pushEnabled { connectPush() }
+    }
+
+    /// 1.2.1 push: notification opens go through this inbox (same cards and
+    /// dedupe keys as Realtime); resolved items leave the notification list.
+    private func connectPush() {
+        NotificationRouter.shared.handler = { [weak self] in self?.inbox }
+        inbox.onPushItemsResolved = { ids in
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        }
+        Task { await NotificationRouter.shared.handlerDidBecomeAvailable() }
     }
 
     func stop() {

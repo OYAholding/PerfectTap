@@ -394,6 +394,9 @@ final class AuthViewModel: ObservableObject {
     func signOut() {
         // Sign back in anonymously so cloud writes still work (after sign-out completes).
         Task {
+            // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): unregister this
+            // device's binding while the old session still exists, or defer it.
+            await PushRegistrar.shared.prepareForSignOut()
             await Backend.shared.signOut()
             let anonUID = await Backend.shared.signInAnonymously()
             let uid = anonUID ?? getOrCreateDeviceUID()
@@ -437,7 +440,11 @@ final class AuthViewModel: ObservableObject {
         // 1. Delete Firestore player document + Firebase Auth account.
         //    Must happen BEFORE clearing local state, while we still have
         //    the Auth token needed for Firestore writes.
+        let deletedUID = Backend.shared.currentUID
         let result = await Backend.shared.deleteCurrentAccount()
+        // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): the server bindings
+        // cascade with the account; stop local delivery and forget the binding.
+        PushRegistrar.shared.accountDeleted(accountID: AccountSession.normalize(deletedUID))
 
         if result == .requiresReauth {
             // Firestore doc is already deleted, but Auth user needs re-auth.

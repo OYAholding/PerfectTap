@@ -74,6 +74,11 @@ final class SocialInbox {
     private var outgoingInviteStatus: [String: DuelInvitation.Status]?   // nil = no baseline yet
     private var outgoingRequests: [String: FriendRequest]?               // nil = no baseline yet
 
+    /// 1.2.1 push (flag on only): told which delivered notifications
+    /// (`<kind>:<source_id>`) no longer matter, so they are removed from the
+    /// device's notification list. Best-effort, local only.
+    var onPushItemsResolved: (@MainActor ([String]) -> Void)?
+
     /// Tests / diagnostics: number of listener (re)creations.
     private(set) var restartCount = 0
     var isListening: Bool { !listeners.isEmpty }
@@ -165,8 +170,13 @@ final class SocialInbox {
         guard accepts(stamp) else { return }
         let live = invites.filter { $0.status == .pending && !$0.isExpired }
         let liveIDs = Set(live.map(\.id))
-        for gone in incomingInviteIDs.subtracting(liveIDs) {
+        let goneInvites = incomingInviteIDs.subtracting(liveIDs)
+        for gone in goneInvites {
             center.withdraw(key: Keys.duelInvite(gone))
+        }
+        if !goneInvites.isEmpty {
+            onPushItemsResolved?(goneInvites.flatMap { [PushKind.invite.collapseID(sourceID: $0),
+                                                        PushKind.rematch.collapseID(sourceID: $0)] })
         }
         incomingInviteIDs = liveIDs
         for invite in live { center.enqueue(incomingInviteRequest(invite, stamp: stamp)) }
@@ -243,6 +253,9 @@ final class SocialInbox {
                 // in progress (launched elsewhere), cancelled, history: no card.
                 center.withdraw(key: Keys.duelAccepted(invite.id))
             }
+            if invite.status != .accepted || invite.isExpired {
+                onPushItemsResolved?([PushKind.inviteAccepted.collapseID(sourceID: invite.id)])
+            }
         }
         outgoingInviteStatus = statuses
     }
@@ -301,8 +314,12 @@ final class SocialInbox {
         guard accepts(stamp) else { return }
         let live = requests.filter { $0.status == .pending }
         let liveIDs = Set(live.map(\.id))
-        for gone in incomingRequestIDs.subtracting(liveIDs) {
+        let goneRequests = incomingRequestIDs.subtracting(liveIDs)
+        for gone in goneRequests {
             center.withdraw(key: Keys.friendRequest(gone))
+        }
+        if !goneRequests.isEmpty {
+            onPushItemsResolved?(goneRequests.map { PushKind.friendRequest.collapseID(sourceID: $0) })
         }
         incomingRequestIDs = liveIDs
         for request in live { center.enqueue(friendRequestCard(request, stamp: stamp)) }
@@ -417,5 +434,63 @@ enum SocialConfirm {
         center.enqueue(PresentationRequest(
             key: key, content: .modal(model), stamp: center.currentStamp,
             whileProtected: .drop, allowWhileBusy: true, feedback: .warning))
+    }
+}
+
+// MARK: - 1.2.1 push opens (docs/push/PUSH_1.2.1.md, V3 §11.5)
+//
+// The notification only names a row. It is re-fetched through RLS, checked
+// for the current account, status and expiry, then shown with the SAME request
+// builders and dedupe keys as the Realtime path (so a push and a Realtime
+// delivery of one event become one card). Nothing is built from push text.
+
+extension SocialInbox: PushOpenHandling {
+
+    func presentFromPush(kind: PushKind, sourceID: String, stamp: AccountStamp) async -> PushOpenOutcome {
+        guard session.isCurrent(stamp), let account = stamp.accountID,
+              AccountSession.normalize(backend.currentUID) == account else { return .dropped(.staleAccount) }
+        let id = sourceID.lowercased()
+        switch kind {
+        case .invite, .rematch:
+            let row = await backend.loadDuelInvitation(id: id)
+            guard session.isCurrent(stamp) else { return .dropped(.staleAccount) }
+            guard let row, AccountSession.normalize(row.toUID) == account,
+                  row.status == .pending, !row.isExpired else {
+                return pushUnavailable("This duel invitation is no longer available.", id: id, stamp: stamp)
+            }
+            return Self.pushOutcome(center.enqueue(incomingInviteRequest(row, stamp: stamp)))
+        case .inviteAccepted:
+            let row = await backend.loadDuelInvitation(id: id)
+            guard session.isCurrent(stamp) else { return .dropped(.staleAccount) }
+            guard let row, AccountSession.normalize(row.fromUID) == account,
+                  row.status == .accepted, !row.isExpired,
+                  !DuelInviteLaunchReceiptStore.isHandled(inviteId: row.id, duelId: row.duelId) else {
+                return pushUnavailable("This duel is no longer playable.", id: id, stamp: stamp)
+            }
+            return Self.pushOutcome(center.enqueue(playNowRequest(row, stamp: stamp)))
+        case .friendRequest:
+            let rows = await backend.loadIncomingFriendRequests()
+            guard session.isCurrent(stamp) else { return .dropped(.staleAccount) }
+            guard let row = rows.first(where: { $0.id.lowercased() == id && $0.status == .pending }),
+                  AccountSession.normalize(row.toUID) == account else {
+                return pushUnavailable("This friend request is no longer available.", id: id, stamp: stamp)
+            }
+            return Self.pushOutcome(center.enqueue(friendRequestCard(row, stamp: stamp)))
+        }
+    }
+
+    private func pushUnavailable(_ message: String, id: String, stamp: AccountStamp) -> PushOpenOutcome {
+        center.enqueue(PresentationRequest(
+            key: "push-unavailable:\(id)", content: .toast(ToastModel(message: message, tone: .info)),
+            stamp: stamp, priority: .low, whileProtected: .drop, feedback: .cancel))
+        return .unavailable
+    }
+
+    static func pushOutcome(_ result: PresentationEnqueueResult) -> PushOpenOutcome {
+        switch result {
+        case .presented, .queued, .duplicate, .dropped(.alreadyPresented): return .presented
+        case .dropped(.staleAccount): return .dropped(.staleAccount)
+        case .dropped: return .unavailable
+        }
     }
 }
