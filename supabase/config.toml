@@ -459,3 +459,12 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/admob-ssv/deno.json"
 entrypoint = "./functions/admob-ssv/index.ts"
+
+# 1.2.1 push (D2) — LOCAL ONLY, NOT deployed. Woken by the database (pg_net, O7) or
+# a scheduler, never by the app; also requires the x-push-dispatch-secret header.
+# Secrets (O7): APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, PUSH_DISPATCH_SECRET.
+[functions.push-dispatch]
+enabled = true
+verify_jwt = true
+import_map = "./functions/push-dispatch/deno.json"
+entrypoint = "./functions/push-dispatch/index.ts"
