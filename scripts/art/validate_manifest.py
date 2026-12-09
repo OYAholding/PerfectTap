@@ -10,13 +10,23 @@ Checks (default mode, every PR):
      (ArtID cases, and group / subgroup / kind / status / label per entry).
   3. Every art id referenced from Swift through ArtCatalog / ArtID exists.
   4. Release gate:
-       - a group A or C asset that is wired for display must be `approved`/`active`;
-         "wired" = an <id>.imageset holding an image file in Assets.xcassets, or a
-         typed reference (`ArtID.x`, `.x`, `ArtID(rawValue: "id")`) in app code
-         outside Models/Art and Components/Art;
+       - UI code shows art ONLY through the gated renderers (ArtImage / ArtText /
+         AvatarView, Components/Art), which draw an asset only when it is
+         `approved`/`active` and bundled and otherwise keep today's rendering.
+         A typed id (`ArtID.x`, `.x`) in app code is therefore a *gated reference*
+         and is allowed while unapproved (B3, Wave 2). Bypassing the gate is an
+         error: `ArtCatalog.imageName(` outside Models/Art + Components/Art,
+         `Image("<art id>")` / `UIImage(named: "<art id>")` literals, or
+         `.rawValue` taken from an art id in UI code;
+       - an <id>.imageset holding an image file for a group A or C asset that is
+         not `approved`/`active` is an error (unapproved art never ships);
+       - a group C typed reference in app code must be approved (C is not wired
+         in 1.2.1);
        - no group B id (string literal or typed case) anywhere in app code outside
          Models/Art (inactive avatars never reach UI, ShopItem or economy code);
-       - `approved`/`active` requires provenance (approved_by, approved_on).
+       - `approved`/`active` requires provenance (approved_by, approved_on);
+       - --release: every group A asset referenced as display art (gated or
+         imageset) must be approved, and every group A asset must be approved.
   5. docs/art/ASSET_MANIFEST.md is up to date with the JSON.
 
 Options:
@@ -274,6 +284,10 @@ def check_references_and_gate(root: str, assets: list[dict], cases: dict, r: Rep
     wired: dict[str, list[str]] = {}
 
     raw_ref = re.compile(r'(?:ArtID\s*\(\s*rawValue\s*:|ArtCatalog\.\w+\(\s*(?:rawID\s*:)?)\s*"([^"]*)"')
+    id_alt = "|".join(map(re.escape, sorted(by_id, key=len, reverse=True)))
+    literal_image = re.compile(r'(?:\bImage\s*\(|UIImage\s*\(\s*named\s*:)\s*"(' + id_alt + r')"') if by_id else None
+    bypass_call = re.compile(r"\bArtCatalog\.imageName\s*\(")
+    gated: dict[str, list[str]] = {}
     typed_ref = re.compile(r"(?:ArtID)?\.(" + "|".join(map(re.escape, sorted(case_to_id, key=len, reverse=True))) + r")\b") \
         if case_to_id else None
     b_literal = re.compile(r'"(' + "|".join(map(re.escape, sorted(group_b))) + r')"') if group_b else None
@@ -287,12 +301,20 @@ def check_references_and_gate(root: str, assets: list[dict], cases: dict, r: Rep
             if m.group(1) not in by_id:
                 r.err(f"{rel}: art id \"{m.group(1)}\" is not in the manifest")
             elif not in_art_code:
-                wired.setdefault(m.group(1), []).append(rel)
+                gated.setdefault(m.group(1), []).append(rel)
+        if not in_art_code:
+            if bypass_call.search(src):
+                r.err(f"{rel}: ArtCatalog.imageName( bypasses the art gate; use ArtImage / ArtText / AvatarView")
+            if literal_image:
+                for m in literal_image.finditer(src):
+                    r.err(f"{rel}: Image/UIImage literal \"{m.group(1)}\" bypasses the art gate")
         if typed_ref:
             for m in typed_ref.finditer(src):
                 aid = case_to_id[m.group(1)]
                 if not in_art_code:
-                    wired.setdefault(aid, []).append(rel)
+                    gated.setdefault(aid, []).append(rel)
+                    if re.match(r"\s*\.rawValue\b", src[m.end():]):
+                        r.err(f"{rel}: .{m.group(1)}.rawValue bypasses the art gate")
                 if aid in group_b:
                     r.err(f"{rel}: group B (inactive) art .{m.group(1)} referenced in app code")
         if b_literal and not rel.startswith("ios/PerfectTap/Models/Art/"):
@@ -308,6 +330,17 @@ def check_references_and_gate(root: str, assets: list[dict], cases: dict, r: Rep
         if a and a["group"] in ("A", "C") and a["status"] not in APPROVED:
             r.err(f"release gate: {aid} (group {a['group']}, status {a['status']}) is wired for display in "
                   f"{sorted(set(where))} but is not approved")
+
+    for aid, where in sorted(gated.items()):
+        a = by_id.get(aid)
+        if not a or a["status"] in APPROVED:
+            continue
+        if a["group"] == "C":
+            r.err(f"release gate: group C {aid} is referenced in {sorted(set(where))} but C is not wired in 1.2.1 "
+                  f"(status {a['status']})")
+        elif a["group"] == "A" and release:
+            r.err(f"--release: {aid} (status {a['status']}) is referenced as display art in {sorted(set(where))} "
+                  f"but is not approved; Release would show the fallback")
 
     if release:
         pending = [a["id"] for a in assets if a["group"] == "A" and a["status"] not in APPROVED]
@@ -390,6 +423,16 @@ def self_test(root: str) -> int:
          lambda t: open(view_file(t), "w").write('let a = ArtID(rawValue: "trophy_platinum")\n')),
         ("unapproved group A typed reference", False,
          lambda t: open(view_file(t), "w").write("let v = Image(ArtCatalog.imageName(.trophyGold))\n")),
+        ("gated ArtImage reference to unapproved group A passes", True,
+         lambda t: open(view_file(t), "w").write("let v = ArtImage(.trophyGold, size: 1) { EmptyView() }\n")),
+        ("Image(\"<art id>\") literal bypass", False,
+         lambda t: open(view_file(t), "w").write('let v = Image("trophy_gold")\n')),
+        ("UIImage(named: \"<art id>\") literal bypass", False,
+         lambda t: open(view_file(t), "w").write('let v = UIImage(named: "coin_single")\n')),
+        ("art id .rawValue bypass", False,
+         lambda t: open(view_file(t), "w").write("let v = Image(ArtID.coinSingle.rawValue)\n")),
+        ("unapproved group C typed reference", False,
+         lambda t: open(view_file(t), "w").write("let v = ArtImage(.cosPawButton, size: 1) { EmptyView() }\n")),
         ("unapproved group A imageset", False, lambda t: put_imageset(t, "trophy_gold", "A")),
         ("unapproved group C imageset", False, lambda t: put_imageset(t, "cos_paw_button", "C")),
         ("approved without provenance", False, lambda t: set_status(t, "trophy_gold", "approved", {})),
@@ -404,9 +447,9 @@ def self_test(root: str) -> int:
                         lambda s: s.replace('case coinPile = "coin_pile"', 'case coinPile = "coin_heap"'))),
         ("stale ASSET_MANIFEST.md", False,
          lambda t: edit(os.path.join(t, MANIFEST_MD), lambda s: s + "\nhand edit\n")),
-        ("approved + provenance + imageset + typed reference passes", True,
+        ("approved + provenance + imageset + gated reference passes", True,
          lambda t: (set_status(t, "trophy_gold", "approved", prov), put_imageset(t, "trophy_gold", "A"),
-                    open(view_file(t), "w").write("let v = Image(ArtCatalog.imageName(.trophyGold))\n"),
+                    open(view_file(t), "w").write("let v = ArtImage(.trophyGold, size: 1) { EmptyView() }\n"),
                     validate(t, write_md=True))),
     ]
     failures = 0
@@ -425,6 +468,16 @@ def self_test(root: str) -> int:
     ok = any(e.startswith("--release") for e in rel_errors)
     failures += not ok
     print(f"  {'ok  ' if ok else 'FAIL'} --release blocks while group A is unapproved")
+    # --release names a gated reference to an unapproved group A asset.
+    tmp = copy_tree()
+    try:
+        open(view_file(tmp), "w").write("let v = ArtImage(.trophySilver, size: 1) { EmptyView() }\n")
+        rel_errors, _ = validate(tmp, release=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    ok = any("trophy_silver" in e and "referenced as display art" in e for e in rel_errors)
+    failures += not ok
+    print(f"  {'ok  ' if ok else 'FAIL'} --release fails on a gated reference to unapproved group A")
     print("self-test: " + ("PASS" if not failures else f"{failures} FAILED"))
     return 0 if not failures else 1
 
