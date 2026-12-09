@@ -15,7 +15,21 @@ struct RewardIntent: Hashable {
     let eventKey: String
     let accountID: String?
     let sessionEpoch: UInt64
+    /// When the player started the action (before the ad). Used only for the
+    /// 5 min `recorded_at` tolerance.
     let createdAt: Date
+    /// Start of the 90 s verification window. Equals `createdAt` until
+    /// `startVerificationWindow` moves it to the moment the reward was earned
+    /// (ad dismissed), so the ad's own duration never eats the window (F-W2-2).
+    var windowStartedAt: Date
+
+    init(eventKey: String, accountID: String?, sessionEpoch: UInt64, createdAt: Date, windowStartedAt: Date? = nil) {
+        self.eventKey = eventKey
+        self.accountID = accountID
+        self.sessionEpoch = sessionEpoch
+        self.createdAt = createdAt
+        self.windowStartedAt = windowStartedAt ?? createdAt
+    }
 }
 
 @MainActor
@@ -23,7 +37,8 @@ final class RewardIntentStore {
 
     static let shared = RewardIntentStore()
 
-    /// Intents older than this are dead (the "unavailable" state, plan §9.3).
+    /// Intents whose verification window is older than this are dead (the
+    /// "unavailable" state, plan §9.3).
     static let lifetime: TimeInterval = 90
     /// `recorded_at` may precede the intent by this much (clock skew, plan §1.4).
     static let recordedAtTolerance: TimeInterval = 5 * 60
@@ -42,6 +57,17 @@ final class RewardIntentStore {
                                   accountID: AccountSession.normalize(stamp.accountID),
                                   sessionEpoch: stamp.epoch,
                                   createdAt: now())
+        intents[eventKey] = intent
+        return intent
+    }
+
+    /// Restarts the 90 s window now (reward earned, ad dismissed). Only for an
+    /// intent of the same account and epoch as `stamp`; works even if the ad
+    /// outlasted the original window. `createdAt` is kept for the tolerance.
+    @discardableResult
+    func startVerificationWindow(eventKey: String, stamp: AccountStamp) -> RewardIntent? {
+        guard var intent = intents[eventKey], belongs(intent, to: stamp) else { return nil }
+        intent.windowStartedAt = max(intent.windowStartedAt, now())
         intents[eventKey] = intent
         return intent
     }
@@ -77,7 +103,7 @@ final class RewardIntentStore {
     @discardableResult
     func purgeExpired() -> [RewardIntent] {
         let cutoff = now().addingTimeInterval(-Self.lifetime)
-        let expired = intents.values.filter { $0.createdAt < cutoff }
+        let expired = intents.values.filter { $0.windowStartedAt < cutoff }
         for intent in expired { intents.removeValue(forKey: intent.eventKey) }
         return expired
     }
@@ -87,10 +113,13 @@ final class RewardIntentStore {
 
     var count: Int { intents.count }
 
-    private func isLive(_ intent: RewardIntent, stamp: AccountStamp) -> Bool {
+    private func belongs(_ intent: RewardIntent, to stamp: AccountStamp) -> Bool {
         intent.sessionEpoch == stamp.epoch
             && intent.accountID != nil
             && intent.accountID == AccountSession.normalize(stamp.accountID)
-            && now().timeIntervalSince(intent.createdAt) <= Self.lifetime
+    }
+
+    private func isLive(_ intent: RewardIntent, stamp: AccountStamp) -> Bool {
+        belongs(intent, to: stamp) && now().timeIntervalSince(intent.windowStartedAt) <= Self.lifetime
     }
 }

@@ -9,23 +9,34 @@ import Supabase
 extension SupabaseService: EconomyEventStatusFetching {
 
     /// `public.get_economy_event_status` (LOCAL migration 20261211100000, not
-    /// deployed: gate O8). Any failure, including PGRST202 "function not
-    /// found" on a backend without it, is `.unavailable`; `rate_limited` is
-    /// reported as such. Never retried here.
+    /// deployed: gate O8). On a backend without it (PGRST202 / 42883 / 404)
+    /// the answer is `.functionMissing` and is remembered for the app session,
+    /// so later calls do not hit the network (F-W2-3). `rate_limited` is
+    /// reported as such; other failures are `.unavailable`. Never retried here.
     func fetchEconomyEventStatus(eventKey: UUID) async -> Result<EconomyEventStatus, EconomyStatusFetchFailure> {
         struct Params: Encodable { let p_event_key: String }
+        let memo = ServerFunctionMemo.shared
+        if memo.isMissing(ServerFunctionMemo.economyEventStatus) { return .failure(.functionMissing) }
         do {
             let data = try await client.rpc(
-                "get_economy_event_status",
+                ServerFunctionMemo.economyEventStatus,
                 params: Params(p_event_key: eventKey.uuidString.lowercased())).execute().data
             guard let status = EconomyEventStatus.decode(data) else { return .failure(.unavailable("invalid_response")) }
             return .success(status)
         } catch {
-            if let postgrest = error as? PostgrestError {
-                let code = postgrest.message.trimmingCharacters(in: .whitespacesAndNewlines)
-                return .failure(code == "rate_limited" ? .rateLimited : .unavailable(code))
-            }
-            return .failure(.network)
+            let failure = Self.economyStatusFailure(for: error)
+            if failure == .functionMissing { memo.markMissing(ServerFunctionMemo.economyEventStatus) }
+            return .failure(failure)
         }
+    }
+
+    /// Pure error mapping (unit-tested).
+    static func economyStatusFailure(for error: Error) -> EconomyStatusFetchFailure {
+        if ServerFunctionMemo.isFunctionMissing(error) { return .functionMissing }
+        if let postgrest = error as? PostgrestError {
+            let code = postgrest.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            return code == "rate_limited" ? .rateLimited : .unavailable(code)
+        }
+        return .network
     }
 }

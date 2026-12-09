@@ -44,29 +44,30 @@ enum LeaderboardRPC {
 
     /// True only when the error says the RPC function does not exist.
     static func isFunctionMissing(_ error: Error) -> Bool {
-        if let postgrest = error as? PostgrestError {
-            return isFunctionMissing(code: postgrest.code, httpStatus: nil)
-        }
-        if let http = error as? HTTPError {
-            return isFunctionMissing(code: nil, httpStatus: http.response.statusCode)
-        }
-        return false
+        ServerFunctionMemo.isFunctionMissing(error)
     }
 
     static func isFunctionMissing(code: String?, httpStatus: Int?) -> Bool {
-        if let code, code == "PGRST202" || code == "42883" { return true }
-        return httpStatus == 404
+        ServerFunctionMemo.isFunctionMissing(code: code, httpStatus: httpStatus)
     }
 
-    /// v2, falling back to v1 (no avatars) only when v2 is absent.
+    /// v2, falling back to v1 (no avatars) only when v2 is absent. The first
+    /// "v2 missing" answer is remembered for the app session (F-W2-3): later
+    /// loads call v1 directly instead of failing a v2 request every time.
     static func load(v2: () async throws -> [V2Row],
                      v1: () async throws -> [V1Row],
-                     isMissing: (Error) -> Bool = isFunctionMissing) async throws -> [LeaderboardEntry] {
+                     isMissing: (Error) -> Bool = isFunctionMissing,
+                     memo: ServerFunctionMemo = .shared) async throws -> [LeaderboardEntry] {
+        func loadV1() async throws -> [LeaderboardEntry] {
+            try await v1().map { LeaderboardEntry(username: $0.username, score: $0.score, avatar: nil) }
+        }
+        if memo.isMissing(v2Function) { return try await loadV1() }
         do {
             return try await v2().map { LeaderboardEntry(username: $0.username, score: $0.score, avatar: $0.avatar) }
         } catch {
             guard isMissing(error) else { throw error }
-            return try await v1().map { LeaderboardEntry(username: $0.username, score: $0.score, avatar: nil) }
+            memo.markMissing(v2Function)
+            return try await loadV1()
         }
     }
 

@@ -21,6 +21,12 @@ import Foundation
 //     account, this epoch). After a reinstall, a cache wipe, a relaunch or an
 //     account switch there is none: no polling, no celebration, the balance
 //     just updates.
+//   - The 90 s window starts when the reward is earned (ad dismissed, `track`),
+//     not before the ad: a long ad never eats the window (F-W2-2).
+//   - Status RPC missing on the backend (before O8): no "couldn't confirm"
+//     toast; the pending state ends silently, the balance refreshes, and the
+//     miss is remembered for the session (F-W2-3).
+//   - `applied` with 0 coins granted is a silent confirmation (no celebration).
 //   - The status RPC can only see stored rows: it never says `duplicate` or
 //     `rejected` (C-23), and a rolled-back claim reads as `not_found` (C-8), so
 //     the timeout copy never promises the balance.
@@ -75,8 +81,10 @@ struct EconomyEventStatus: Equatable {
 enum EconomyStatusFetchFailure: Error, Equatable {
     case network
     case rateLimited
-    /// Server refused / function absent (PGRST202 on a backend without the
-    /// local-only RPC) / undecodable reply.
+    /// The status RPC does not exist on this backend (PGRST202 / 42883 / 404:
+    /// served before the O8 deployment). Ends verification silently (F-W2-3).
+    case functionMissing
+    /// Server refused / undecodable reply.
     case unavailable(String)
 }
 
@@ -322,6 +330,9 @@ enum RewardVerificationOutcome: Equatable {
     case unavailable
     /// Account / epoch changed or the intent disappeared: nothing shown.
     case abandoned
+    /// The status RPC is absent on this backend: pending ends, nothing shown,
+    /// the balance is refreshed (F-W2-3).
+    case unverifiable
 }
 
 @MainActor
@@ -341,6 +352,8 @@ final class RewardVerificationTracker: ObservableObject {
     private let center: PresentationCenter
     private let sleep: (TimeInterval) async -> Void
     private let now: () -> Date
+    private let memo: ServerFunctionMemo
+    private let refreshBalance: @MainActor () async -> Void
     private var tasks: [String: Task<RewardVerificationOutcome, Never>] = [:]
     private var subscriptions: Set<AnyCancellable> = []
 
@@ -349,8 +362,12 @@ final class RewardVerificationTracker: ObservableObject {
          session: AccountSession? = nil,
          center: PresentationCenter? = nil,
          sleep: ((TimeInterval) async -> Void)? = nil,
-         now: @escaping () -> Date = Date.init) {
+         now: @escaping () -> Date = Date.init,
+         memo: ServerFunctionMemo = .shared,
+         refreshBalance: (@MainActor () async -> Void)? = nil) {
         self.fetcherProvider = fetcher ?? { Backend.shared as? EconomyEventStatusFetching }
+        self.memo = memo
+        self.refreshBalance = refreshBalance ?? { await EconomyManager.shared.service.refreshConfirmedBalance() }
         self.intents = intents ?? .shared
         self.session = session ?? .shared
         self.center = center ?? .shared
@@ -374,13 +391,25 @@ final class RewardVerificationTracker: ObservableObject {
         intents.consume(eventKey: EconomyPresentationPolicy.intentKey(eventKey))
     }
 
-    /// Starts the pending state + polling for `eventKey`. Requires a live
-    /// intent for `stamp`; without one nothing happens (no historical polling).
+    /// Starts the pending state + polling for `eventKey`. Call it when the
+    /// reward was EARNED (ad dismissed with reward, claim sent): the 90 s
+    /// window starts here, not at `beginIntent` (F-W2-2). Requires an intent
+    /// begun for the same account and epoch; without one nothing happens (no
+    /// historical polling).
     @discardableResult
     func track(eventKey: UUID, stamp: AccountStamp) -> Task<RewardVerificationOutcome, Never>? {
         let key = EconomyPresentationPolicy.intentKey(eventKey)
-        guard session.isCurrent(stamp), intents.liveIntent(for: key, stamp: stamp) != nil else { return nil }
+        guard session.isCurrent(stamp) else { return nil }
         if let running = tasks[key] { return running }
+        guard intents.startVerificationWindow(eventKey: key, stamp: stamp) != nil,
+              intents.liveIntent(for: key, stamp: stamp) != nil else { return nil }
+        if memo.isMissing(ServerFunctionMemo.economyEventStatus) {
+            // Known absent this session: no pending UI, no toast (F-W2-3).
+            intents.consume(eventKey: key)
+            let refresh = refreshBalance
+            Task { await refresh() }
+            return nil
+        }
         pendingKeys.insert(key)
         let task = Task { [weak self] () -> RewardVerificationOutcome in
             guard let self else { return .abandoned }
@@ -395,7 +424,7 @@ final class RewardVerificationTracker: ObservableObject {
 
     private func poll(eventKey: UUID, key: String, stamp: AccountStamp) async -> RewardVerificationOutcome {
         guard let intent = intents.liveIntent(for: key, stamp: stamp) else { return .abandoned }
-        let deadline = intent.createdAt.addingTimeInterval(RewardIntentStore.lifetime)
+        let deadline = intent.windowStartedAt.addingTimeInterval(RewardIntentStore.lifetime)
         var attempt = 0
         while true {
             let delay = Self.pollDelays[min(attempt, Self.pollDelays.count - 1)]
@@ -409,11 +438,23 @@ final class RewardVerificationTracker: ObservableObject {
             let result = await fetcher.fetchEconomyEventStatus(eventKey: eventKey)
             guard !Task.isCancelled, session.isCurrent(stamp) else { return .abandoned }
             switch result {
+            case .failure(.functionMissing):
+                // Backend without the status RPC (before O8): the coins are
+                // credited by the existing path; say nothing, refresh balance.
+                memo.markMissing(ServerFunctionMemo.economyEventStatus)
+                intents.consume(eventKey: key)
+                let refresh = refreshBalance
+                Task { await refresh() }   // pending ends now, not after the refresh
+                return .unverifiable
             case .failure:
-                // Network / RPC absent / rate limited: one toast, no retry storm.
+                // Network / rate limited / refused: one toast, no retry storm.
                 return finishUnavailable(eventKey: eventKey, key: key, stamp: stamp)
             case .success(let status):
                 switch status.kind {
+                case .applied where status.granted <= 0:
+                    // Nothing was added: no "Reward confirmed", no feedback.
+                    intents.consume(eventKey: key)
+                    return .confirmedSilently
                 case .applied:
                     let celebrate = intents.mayCelebrate(eventKey: key, isApplied: true,
                                                          recordedAt: status.recordedAt, stamp: stamp)

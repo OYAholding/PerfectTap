@@ -56,6 +56,8 @@ final class EconomyPresentationTests: XCTestCase {
     private var intents: RewardIntentStore!
     private var center: PresentationCenter!
     private var fetcher: FakeStatusFetcher!
+    private var memo: ServerFunctionMemo!
+    private var balanceRefreshes = 0
     private var presented: [PresentationRequest] = []
     private var clock = Date(timeIntervalSince1970: 1_800_000_000)
     private var suite: String!
@@ -72,6 +74,8 @@ final class EconomyPresentationTests: XCTestCase {
         presented = []
         center.onPresent = { [unowned self] in self.presented.append($0) }
         fetcher = FakeStatusFetcher()
+        memo = ServerFunctionMemo()
+        balanceRefreshes = 0
     }
 
     override func tearDown() async throws {
@@ -82,7 +86,9 @@ final class EconomyPresentationTests: XCTestCase {
         let f: EconomyEventStatusFetching = fetcher ?? self.fetcher
         return RewardVerificationTracker(fetcher: { f }, intents: intents, session: session, center: center,
                                          sleep: { [unowned self] seconds in self.clock += seconds },
-                                         now: { [unowned self] in self.clock })
+                                         now: { [unowned self] in self.clock },
+                                         memo: memo,
+                                         refreshBalance: { [unowned self] in self.balanceRefreshes += 1 })
     }
 
     /// Every request the center accepted (shown or waiting).
@@ -275,7 +281,7 @@ final class EconomyPresentationTests: XCTestCase {
     }
 
     func testNetworkOrMissingRPCIsUnavailableWithOneToastAndNoRetry() async {
-        for failure in [EconomyStatusFetchFailure.network, .rateLimited, .unavailable("PGRST202")] {
+        for failure in [EconomyStatusFetchFailure.network, .rateLimited, .unavailable("invalid_response")] {
             presented = []
             let tracker = makeTracker()
             let key = UUID()
@@ -309,6 +315,126 @@ final class EconomyPresentationTests: XCTestCase {
             XCTAssertEqual(toast.message, EconomyCopy.unavailable)
             XCTAssertFalse(toast.message.lowercased().contains("balance"), "C-8: never promises the balance")
         } else { XCTFail("toast expected") }
+    }
+
+    // MARK: F-W2-2: the window starts when the reward is earned
+
+    func testLongAdStillGetsTheFull90SecondWindow() async {
+        for adSeconds in [60.0, 100.0] {
+            presented = []
+            let tracker = makeTracker()
+            let key = UUID()
+            var callTimes: [TimeInterval] = []
+            tracker.beginIntent(eventKey: key, stamp: session.stamp)   // before the ad
+            clock += adSeconds                                         // the ad plays
+            let dismissedAt = clock
+            fetcher.calls = 0
+            fetcher.replies = []
+            fetcher.onCall = { [unowned self] in callTimes.append(self.clock.timeIntervalSince(dismissedAt)) }
+            guard let task = tracker.track(eventKey: key, stamp: session.stamp) else {
+                return XCTFail("a \(adSeconds) s ad must still get the pending state")
+            }
+            XCTAssertTrue(tracker.isPending(key))
+            let outcome = await task.value
+            XCTAssertEqual(outcome, .unavailable)
+            XCTAssertEqual(callTimes, [2, 7, 17, 37, 57, 77], "full budget after a \(adSeconds) s ad")
+            XCTAssertEqual(presented.count, 1)
+            center.dismissCurrent()
+        }
+    }
+
+    func testLongAdThenConfirmedCelebratesWithRecordedAtDuringTheAd() async {
+        let tracker = makeTracker()
+        let key = UUID()
+        tracker.beginIntent(eventKey: key, stamp: session.stamp)
+        let adStart = clock
+        clock += 100
+        // SSV recorded the row while the ad was still on screen.
+        fetcher.replies = [status(.notFound), status(.applied, granted: 30, recordedAt: adStart.addingTimeInterval(40))]
+        let outcome = await tracker.track(eventKey: key, stamp: session.stamp)?.value
+        XCTAssertEqual(outcome, .confirmed(celebrated: true))
+        XCTAssertEqual(allKeys, ["reward:\(key.uuidString.lowercased())"])
+    }
+
+    func testWindowRestartKeepsTheAccountAndEpochBinding() async {
+        let tracker = makeTracker()
+        let key = UUID()
+        let stampA = session.stamp
+        tracker.beginIntent(eventKey: key, stamp: stampA)
+        clock += 100
+        session.accountDidChange(to: userB)
+        XCTAssertNil(tracker.track(eventKey: key, stamp: stampA))
+        XCTAssertNil(tracker.track(eventKey: key, stamp: session.stamp))
+        XCTAssertNil(intents.startVerificationWindow(eventKey: key.uuidString.lowercased(), stamp: session.stamp))
+        XCTAssertEqual(fetcher.calls, 0)
+    }
+
+    func testIntentStoreWindowAndTolerance() {
+        let stamp = session.stamp
+        let begun = intents.begin(eventKey: "evt", stamp: stamp)
+        clock += 120
+        XCTAssertNil(intents.liveIntent(for: "evt", stamp: stamp), "dead without a restart")
+        let restarted = intents.startVerificationWindow(eventKey: "evt", stamp: stamp)
+        XCTAssertEqual(restarted?.createdAt, begun.createdAt, "createdAt kept for the 5 min tolerance")
+        XCTAssertEqual(restarted?.windowStartedAt, clock)
+        XCTAssertNotNil(intents.liveIntent(for: "evt", stamp: stamp))
+        XCTAssertFalse(intents.mayCelebrate(eventKey: "evt", isApplied: true,
+                                            recordedAt: begun.createdAt.addingTimeInterval(-301), stamp: stamp))
+        XCTAssertTrue(intents.mayCelebrate(eventKey: "evt", isApplied: true,
+                                           recordedAt: begun.createdAt.addingTimeInterval(60), stamp: stamp))
+        clock += 91
+        XCTAssertEqual(intents.purgeExpired().map(\.eventKey), ["evt"])
+    }
+
+    // MARK: F-W2-3: status RPC missing on the backend (before O8)
+
+    func testMissingStatusFunctionEndsPendingSilentlyAndIsRemembered() async {
+        let tracker = makeTracker()
+        let first = UUID()
+        fetcher.replies = [.failure(.functionMissing)]
+        tracker.beginIntent(eventKey: first, stamp: session.stamp)
+        let outcome = await tracker.track(eventKey: first, stamp: session.stamp)?.value
+        XCTAssertEqual(outcome, .unverifiable)
+        XCTAssertEqual(allKeys, [], "no 'couldn't confirm' toast")
+        XCTAssertFalse(tracker.isPending(first))
+        XCTAssertEqual(intents.count, 0)
+        for _ in 0..<10 { await Task.yield() }
+        XCTAssertEqual(balanceRefreshes, 1, "balance refresh only")
+        XCTAssertTrue(memo.isMissing(ServerFunctionMemo.economyEventStatus))
+
+        // Same session: no pending UI, no request at all.
+        let second = UUID()
+        tracker.beginIntent(eventKey: second, stamp: session.stamp)
+        XCTAssertNil(tracker.track(eventKey: second, stamp: session.stamp))
+        XCTAssertFalse(tracker.isPending(second))
+        for _ in 0..<10 { await Task.yield() }
+        XCTAssertEqual(fetcher.calls, 1)
+        XCTAssertEqual(balanceRefreshes, 2)
+        XCTAssertEqual(allKeys, [])
+        XCTAssertEqual(intents.count, 0)
+    }
+
+    func testStatusErrorMappingRecognisesAMissingFunction() {
+        XCTAssertEqual(SupabaseService.economyStatusFailure(for: LeaderboardRPC.testPostgrestError(code: "PGRST202")),
+                       .functionMissing)
+        XCTAssertEqual(SupabaseService.economyStatusFailure(for: LeaderboardRPC.testPostgrestError(code: "42883")),
+                       .functionMissing)
+        XCTAssertEqual(SupabaseService.economyStatusFailure(for: LeaderboardRPC.testHTTPError(status: 404)),
+                       .functionMissing)
+        XCTAssertEqual(SupabaseService.economyStatusFailure(for: LeaderboardRPC.testPostgrestError(code: "P0001")),
+                       .unavailable("test"))
+        XCTAssertEqual(SupabaseService.economyStatusFailure(for: URLError(.notConnectedToInternet)), .network)
+    }
+
+    func testZeroCoinAppliedIsASilentConfirmation() async {
+        let tracker = makeTracker()
+        let key = UUID()
+        fetcher.replies = [status(.applied, granted: 0, recordedAt: clock)]
+        tracker.beginIntent(eventKey: key, stamp: session.stamp)
+        let outcome = await tracker.track(eventKey: key, stamp: session.stamp)?.value
+        XCTAssertEqual(outcome, .confirmedSilently)
+        XCTAssertEqual(allKeys, [], "no 'Reward confirmed' for 0 coins")
+        XCTAssertEqual(intents.count, 0)
     }
 
     // MARK: Live intent / no historical celebration (E1-C04, E1-C06)

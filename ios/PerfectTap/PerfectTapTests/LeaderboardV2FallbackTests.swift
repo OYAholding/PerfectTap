@@ -31,7 +31,8 @@ final class LeaderboardV2FallbackTests: XCTestCase {
     func testV2DecodesOptionalAvatar() async throws {
         var v1Calls = 0
         let rows = try await LeaderboardRPC.load(v2: { try self.decodeV2() },
-                                                 v1: { v1Calls += 1; return try self.decodeV1() })
+                                                 v1: { v1Calls += 1; return try self.decodeV1() },
+                                                 memo: ServerFunctionMemo())
         XCTAssertEqual(rows, [
             LeaderboardEntry(username: "ana", score: 900, avatar: "avatar_ninja"),
             LeaderboardEntry(username: "bo", score: 800, avatar: nil),
@@ -47,7 +48,8 @@ final class LeaderboardV2FallbackTests: XCTestCase {
             LeaderboardRPC.testHTTPError(status: 404),
         ]
         for error in missing {
-            let rows = try await LeaderboardRPC.load(v2: { throw error }, v1: { try self.decodeV1() })
+            let rows = try await LeaderboardRPC.load(v2: { throw error }, v1: { try self.decodeV1() },
+                                                     memo: ServerFunctionMemo())
             XCTAssertEqual(rows, [
                 LeaderboardEntry(username: "ana", score: 900, avatar: nil),
                 LeaderboardEntry(username: "bo", score: 800, avatar: nil),
@@ -70,7 +72,8 @@ final class LeaderboardV2FallbackTests: XCTestCase {
             var v1Calls = 0
             do {
                 _ = try await LeaderboardRPC.load(v2: { throw error },
-                                                  v1: { v1Calls += 1; return try self.decodeV1() })
+                                                  v1: { v1Calls += 1; return try self.decodeV1() },
+                                                  memo: ServerFunctionMemo())
                 XCTFail("expected \(error) to propagate")
             } catch {
                 // propagated
@@ -82,7 +85,8 @@ final class LeaderboardV2FallbackTests: XCTestCase {
     func testV1FailureAfterFallbackPropagates() async {
         do {
             _ = try await LeaderboardRPC.load(v2: { throw LeaderboardRPC.testPostgrestError(code: "PGRST202") },
-                                              v1: { throw URLError(.timedOut) })
+                                              v1: { throw URLError(.timedOut) },
+                                              memo: ServerFunctionMemo())
             XCTFail("expected the v1 error")
         } catch {
             XCTAssertEqual((error as? URLError)?.code, .timedOut)
@@ -93,11 +97,33 @@ final class LeaderboardV2FallbackTests: XCTestCase {
         do {
             _ = try await LeaderboardRPC.load(
                 v2: { try JSONDecoder().decode([LeaderboardRPC.V2Row].self, from: Data("{\"nope\":1}".utf8)) },
-                v1: { XCTFail("no fallback on decode error"); return [] })
+                v1: { XCTFail("no fallback on decode error"); return [] },
+                memo: ServerFunctionMemo())
             XCTFail("expected a decoding error")
         } catch {
             XCTAssertTrue(error is DecodingError)
         }
+    }
+
+    // F-W2-3: after the first "v2 missing" answer v1 is called directly for
+    // the rest of the session; other errors are never remembered.
+    func testMissingV2IsRememberedForTheSession() async throws {
+        let memo = ServerFunctionMemo()
+        var v2Calls = 0, v1Calls = 0
+        for _ in 0..<3 {
+            let rows = try await LeaderboardRPC.load(
+                v2: { v2Calls += 1; throw LeaderboardRPC.testPostgrestError(code: "PGRST202") },
+                v1: { v1Calls += 1; return try self.decodeV1() }, memo: memo)
+            XCTAssertEqual(rows.map(\.username), ["ana", "bo"])
+        }
+        XCTAssertEqual(v2Calls, 1, "one failed v2 request per session, not one per open")
+        XCTAssertEqual(v1Calls, 3)
+        XCTAssertTrue(memo.isMissing(LeaderboardRPC.v2Function))
+
+        let other = ServerFunctionMemo()
+        _ = try? await LeaderboardRPC.load(v2: { throw LeaderboardRPC.testHTTPError(status: 500) },
+                                           v1: { try self.decodeV1() }, memo: other)
+        XCTAssertFalse(other.isMissing(LeaderboardRPC.v2Function), "a 500 is not 'function missing'")
     }
 
     func testFunctionMissingClassifier() {
