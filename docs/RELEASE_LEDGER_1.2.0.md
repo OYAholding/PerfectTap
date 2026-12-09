@@ -214,3 +214,10 @@ Not run in this pass: simulator perf gate, device QA, Release-IAP-Staging upload
 - Open: credit for the owner's 18:05 incident purchase, pending confirmation of the product (`private.support_adjust_balance`, audited). ASSN/refund still has no live evidence (shows on the first real refund; `pt-support.sh refund-watch`).
 - Follow-up for 1.2.1 (client): treat `invalid_signature` / server-config errors as retryable (do not `finish()`), so a server fault can't consume a paid transaction again.
 - Owner declined a credit for the 18:05 incident purchase ("no need to credit"). Incident closed.
+
+### 2026-12-08/09 — Close-out
+- PR #18 (integration → main) merged; main 5288d1f, CI green including StoreKit tests. The earlier edge-functions failure was `deno fmt` only (53bd66a, no behavior change versus the live v4).
+- `develop/1.2.1` created from main 5288d1f.
+- 1.2.1 client follow-up done in PR #19 (fix/1.2.1-no-finish-on-server-dispute → develop/1.2.1). Server verification errors (`invalid_signature`, `wrong_bundle`, `invalid_transaction`, `missing_account_token`) are now retried with backoff and never `finish()` a paid transaction; only a server-reported revocation finishes without a grant. Local PerfectTapTests: 396 passed, 0 failures. It reaches customers only with a 1.2.1 build.
+- Worktrees whose branches were merged and clean were removed without force (fastlane, release, research, social). Branches were kept. The `perfect-tap-121-*` worktrees belong to an active 1.2.1 session and were left untouched.
+- Still open by nature: refund/ASSN live evidence (on the first real refund). The phased release continues automatically (7 days); "Release to All Users" is the owner's choice.
