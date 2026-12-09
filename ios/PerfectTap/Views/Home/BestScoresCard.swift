@@ -149,11 +149,21 @@ struct ProfileSyncBanner: View {
 
 /// App-wide alert for a purchase whose StoreKit environment does not match the
 /// signed-in account (kept for support, never credited here).
+/// 1.2.1 (plan §10): waits while gameplay is protected and appears afterwards;
+/// if a round starts while it is up, it is hidden and comes back after the round.
 struct PurchaseEnvironmentAlert: ViewModifier {
     @ObservedObject private var notice = PurchaseEnvironmentNotice.shared
+    @ObservedObject private var safety = GameplaySafety.shared
+
+    @MainActor private var isPresented: Binding<Bool> {
+        Binding(
+            get: { notice.isPresented && !safety.isProtected },
+            // Only a user dismissal (not protection hiding it) clears the notice.
+            set: { if !$0 && !safety.isProtected { notice.isPresented = false } })
+    }
 
     func body(content: Content) -> some View {
-        content.alert("Purchase not added", isPresented: $notice.isPresented) {
+        content.alert("Purchase not added", isPresented: isPresented) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(PurchaseEnvironmentNotice.message)

@@ -128,6 +128,9 @@ struct HomeView: View {
             set: { if !$0 { updateNoticeDismissed = true } })) {
             AppUpdateNoticeView(requirement: economyRuntime.updateRequirement) { updateNoticeDismissed = true }
         }
+        // 1.2.1: queued presentations wait while the tutorial or a Home sheet is up.
+        .gameplayBusy(.tutorial, isActive: showTutorial)
+        .gameplayBusy(.homeSheet, isActive: showBests)
         .navigationBarHidden(true)
         .onAppear {
             if Perf.probeEnabled { FrameMonitor.shared.context = "home" }

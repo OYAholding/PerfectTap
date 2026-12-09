@@ -28,17 +28,26 @@ struct PerfectTapApp: App {
     @StateObject private var themeManager = ThemeManager()
     @StateObject private var authVM = AuthViewModel.shared
     @StateObject private var duelAutoLaunchCoordinator = DuelAutoLaunchCoordinator()
+    // 1.2.1 presentation layer (docs/architecture/PRESENTATION_1.2.1.md).
+    @StateObject private var gameplaySafety = GameplaySafety.shared
+    @StateObject private var accountSession = AccountSession.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .modifier(PurchaseEnvironmentAlert())
+                // Single in-app presentation overlay; draws nothing (and takes no
+                // touches) when idle, and never shows while a round is protected.
+                .overlay { PresentationHost() }
                 .environmentObject(router)
                 .environmentObject(themeManager)
                 .environmentObject(authVM)
                 .environmentObject(duelAutoLaunchCoordinator)
+                .environmentObject(gameplaySafety)
+                .environmentObject(accountSession)
                 .providesEffectsLevel()
+                .onAppear { PresentationBootstrap.start(router: router) }
                 .preferredColorScheme(.dark)
                 .task {
                     FrameMonitor.shared.startIfEnabled()

@@ -158,7 +158,11 @@ final class ConsentManager: ObservableObject {
         if isPresentationBlocked() { return }
         if updated {
             // Presenting a form waits for the user, so it is not time-boxed.
-            do { try await env.presentConsentFormIfRequired() } catch {
+            do {
+                try await GameplaySafety.shared.whileSystemSheet(.consentForm) {  // 1.2.1: publish only
+                    try await env.presentConsentFormIfRequired()
+                }
+            } catch {
                 #if DEBUG
                 print("[Consent] UMP form error: \(error.localizedDescription)")
                 #endif
@@ -170,7 +174,9 @@ final class ConsentManager: ObservableObject {
         var tracking = environment.trackingStatus
         if tracking == .notDetermined, isPresentationBlocked() { return }
         if tracking == .notDetermined {
-            tracking = await environment.requestTrackingAuthorization()
+            tracking = await GameplaySafety.shared.whileSystemSheet(.trackingAuthorization) {  // 1.2.1: publish only
+                await env.requestTrackingAuthorization()
+            }
         }
         trackingStatus = tracking
 
@@ -190,7 +196,10 @@ final class ConsentManager: ObservableObject {
 
     /// Settings → Privacy Choices. Re-applies the decision afterwards so a withdrawal takes effect.
     func presentPrivacyOptions() async {
-        await environment.presentPrivacyOptionsForm()
+        let env = environment
+        await GameplaySafety.shared.whileSystemSheet(.consentForm) {  // 1.2.1: publish only
+            await env.presentPrivacyOptionsForm()
+        }
         let result = AdPrivacyDecision.make(
             canRequestAds: environment.canRequestAds,
             consentRequiredRegion: environment.consentRequiredRegion,
