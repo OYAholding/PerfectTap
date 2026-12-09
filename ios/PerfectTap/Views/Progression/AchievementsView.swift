@@ -20,7 +20,7 @@ struct AchievementsView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white.opacity(0.5))
                     Spacer()
-                    Text("🏅 \(totalRewardEarned) coins earned")
+                    Text("\(ArtText.glyph(.glyphMedal, fallback: "🏅", size: 14)) \(totalRewardEarned) coins earned")
                         .font(.system(size: 12))
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26).opacity(0.8))
                 }
@@ -52,8 +52,10 @@ private struct AchievementRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(ach.icon)
-                .font(.system(size: 28))
+            ArtImage(ach.artID, size: 32) {
+                Text(ach.icon)
+                    .font(.system(size: 28))
+            }
                 .opacity(isUnlocked ? 1 : 0.3)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -68,7 +70,7 @@ private struct AchievementRow: View {
             Spacer()
 
             if isUnlocked {
-                Text("+\(ach.reward) 🪙")
+                Text("+\(ach.reward) \(ArtText.glyph(.coinSingle, fallback: "🪙", size: 13))")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
             } else {

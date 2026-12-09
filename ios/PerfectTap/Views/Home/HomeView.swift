@@ -192,7 +192,7 @@ struct HomeView: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 )
                 .frame(width: 80, height: 80)
-                .overlay(Text("🎯").font(.system(size: 36)))
+                .overlay(ArtImage(.brandLogoMark, size: 56) { Text("🎯").font(.system(size: 36)) })
                 .shadow(color: Color(red: 0.59, green: 0.28, blue: 0.98).opacity(0.3), radius: 20)
                 .padding(.bottom, 8)
 
@@ -207,8 +207,8 @@ struct HomeView: View {
                 )
 
             if !profile.username.isEmpty {
-                let avatarEmoji = ShopItem.avatarEmoji(for: profile.equippedAvatar)
-                Text("\(avatarEmoji) \(profile.username) • Lv.\(profile.level)")
+                let avatarGlyph = AvatarView.inlineText(id: profile.equippedAvatar, size: 18)
+                Text("\(avatarGlyph) \(profile.username) • Lv.\(profile.level)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white.opacity(0.4))
                     .padding(.top, 6)
@@ -230,7 +230,9 @@ struct HomeView: View {
             }
 
             HStack(spacing: 6) {
-                Image(systemName: "dollarsign.circle.fill").font(.system(size: 12)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                ArtImage(.coinSingle, size: 16) {
+                    Image(systemName: "dollarsign.circle.fill").font(.system(size: 12)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                }
                 Text("\(profile.coins)")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))

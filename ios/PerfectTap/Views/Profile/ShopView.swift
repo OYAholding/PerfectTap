@@ -438,8 +438,10 @@ struct ShopView: View {
                     }
                 } label: {
                     HStack {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 16))
-                            .foregroundColor(.green)
+                        ArtImage(.iapRemoveAds, size: 28) {
+                            Image(systemName: "xmark.circle.fill").font(.system(size: 16))
+                                .foregroundColor(.green)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Remove Forced Ads")
                                 .font(.system(size: 13, weight: .bold))
@@ -491,9 +493,11 @@ struct ShopView: View {
             }
         } label: {
             HStack {
-                Image(systemName: "dollarsign.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                ArtImage(pack.artID, size: 32) {
+                    Image(systemName: "dollarsign.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                }
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
@@ -592,7 +596,7 @@ private struct ShopPreview: View {
     var body: some View {
         VStack(spacing: 10) {
             if let item, item.category == .avatars {
-                Text(item.icon).font(.system(size: 56))
+                AvatarView.orLegacy(id: item.id, size: .l) { Text(item.icon).font(.system(size: 56)) }
                     .frame(height: 84)
             } else {
                 TapBarView(indicatorRelay: Self.relay, theme: theme, glowStrength: glowStrength)
@@ -656,7 +660,13 @@ private struct ShopItemCard: View {
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: 6) {
-                Text(item.icon).font(.system(size: 28))
+                if item.category == .avatars {
+                    AvatarView.orLegacy(id: item.id, size: .m, state: isEquipped ? .equipped : (isOwned ? .unselected : .locked)) {
+                        Text(item.icon).font(.system(size: 28))
+                    }
+                } else {
+                    Text(item.icon).font(.system(size: 28))
+                }
                 Text(item.name)
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(.white)

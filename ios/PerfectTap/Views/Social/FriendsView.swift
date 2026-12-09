@@ -211,6 +211,7 @@ struct FriendsView: View {
             searchResultsSection
 
             if friendProfiles.isEmpty {
+                ArtImage(.emptyFriends, size: 96, decorative: true) { EmptyView() }
                 Text("No friends yet. Send a request using their code!")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.3)).multilineTextAlignment(.center)
                     .padding(.horizontal, 40).padding(.top, 24)
@@ -280,6 +281,7 @@ struct FriendsView: View {
             } else if searchedQuery != nil {
                 socialSectionHeader("SEARCH RESULTS")
                 if searchResults.isEmpty && !isSearching {
+                    ArtImage(.emptySearch, size: 64, decorative: true) { EmptyView() }
                     Text("No players found")
                         .font(.system(size: 12)).foregroundColor(.white.opacity(0.3))
                         .padding(.vertical, 8)
@@ -410,6 +412,7 @@ struct FriendsView: View {
     private var historySection: some View {
         VStack(spacing: 8) {
             if history.isEmpty {
+                if historyLoaded { ArtImage(.emptyHistory, size: 96, decorative: true) { EmptyView() } }
                 Text(historyLoaded ? "No completed duels yet" : "Loading…")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.3))
                     .padding(.top, 24)
@@ -799,7 +802,7 @@ private struct MatchHistoryRow: View {
         let hidden = !row.canOpenProfile
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text(hidden ? "👤" : ShopItem.avatarEmoji(for: entry.opponent.avatar)).font(.system(size: 24))
+                AvatarView.orLegacy(id: hidden ? nil : entry.opponent.avatar, size: .s) { Text(hidden ? "👤" : ShopItem.avatarEmoji(for: entry.opponent.avatar)).font(.system(size: 24)) }
                     .opacity(hidden ? 0.5 : 1)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -881,7 +884,7 @@ private struct FriendRow: View {
     }
     var body: some View {
         HStack(spacing: 12) {
-            Text(avatarEmoji).font(.system(size: 28))
+            AvatarView.orLegacy(id: profile.equippedAvatar, size: .m) { Text(avatarEmoji).font(.system(size: 28)) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(profile.username).font(.system(size: 14, weight: .bold)).foregroundColor(.white)
                 Text("Lv.\(profile.level)  •  Best: \(profile.bestClassic)")
@@ -908,7 +911,7 @@ private struct IncomingRequestRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: request.fromAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.fromUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 Text("wants to be friends").font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
@@ -947,7 +950,7 @@ private struct OutgoingRequestRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: request.toAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.toUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 Text("pending...").font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
@@ -982,7 +985,7 @@ private struct IncomingDuelRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: invitation.fromAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(invitation.fromUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 if invitation.isExpired {
@@ -1031,7 +1034,7 @@ private struct OutgoingDuelRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: invitation.toAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(invitation.toUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 if presentationState == .readyToPlay {

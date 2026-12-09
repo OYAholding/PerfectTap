@@ -194,6 +194,8 @@ enum ArtCatalog {
 
     /// Bundle image lookup. Injectable in tests; the default asks the asset catalog.
     typealias ImageLookup = (String) -> Bool
+    /// Entry lookup. Injectable in tests (to simulate an approved status); the default is the table below.
+    typealias EntryLookup = (ArtID) -> ArtEntry?
 
     static let bundleHasImage: ImageLookup = { UIImage(named: $0) != nil }
 
@@ -208,14 +210,16 @@ enum ArtCatalog {
 
     /// True only when the asset is approved AND its image exists in the bundle.
     /// Group B is never displayable, whatever its status.
-    static func isDisplayable(_ id: ArtID, imageExists: ImageLookup = bundleHasImage) -> Bool {
-        guard let entry = byID[id], entry.group != .b, entry.status.isApproved else { return false }
+    static func isDisplayable(_ id: ArtID, imageExists: ImageLookup = bundleHasImage,
+                              entryFor: EntryLookup = { ArtCatalog.entry($0) }) -> Bool {
+        guard let entry = entryFor(id), entry.id == id, entry.group != .b, entry.status.isApproved else { return false }
         return imageExists(imageName(id))
     }
 
     /// Image name to render, or nil when the caller must keep its current fallback.
-    static func displayableImageName(_ id: ArtID, imageExists: ImageLookup = bundleHasImage) -> String? {
-        isDisplayable(id, imageExists: imageExists) ? imageName(id) : nil
+    static func displayableImageName(_ id: ArtID, imageExists: ImageLookup = bundleHasImage,
+                                     entryFor: EntryLookup = { ArtCatalog.entry($0) }) -> String? {
+        isDisplayable(id, imageExists: imageExists, entryFor: entryFor) ? imageName(id) : nil
     }
 
     // MARK: Avatars

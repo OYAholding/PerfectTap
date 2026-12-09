@@ -83,7 +83,7 @@ struct LuckyWheelView: View {
                 Spacer(minLength: 32)
 
                 if let res = result {
-                    Text("🎉 You won: \(res)")
+                    Text("\(ArtText.glyph(.rewardDailyGift, fallback: "🎉", size: 20)) You won: \(ArtText.withCoinGlyph(res, size: 18))")
                         .font(.system(size: 18, weight: .black))
                         .foregroundColor(.white)
                         .transition(reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
@@ -385,7 +385,7 @@ private struct WheelSegment: View {
             .fill(color.opacity(0.75))
 
             // Label
-            Text(label)
+            ArtText.withCoinGlyph(label, size: 12)
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(.white)
                 .rotationEffect(.degrees(startAngle + angle / 2 + 90))

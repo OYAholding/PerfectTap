@@ -38,6 +38,13 @@ jobs:
         run: |
           python3 scripts/art/validate_manifest.py --self-test
           python3 scripts/art/validate_manifest.py
+      - name: Art release gate (release branches only; every group A asset approved, no gated reference unapproved)
+        # Fails by design until the owner approves the art masters (O3): 1.2.1 cannot ship
+        # with fallback emoji. Ordinary PRs run the default mode above.
+        if: startsWith(github.ref, 'refs/heads/release/')
+        run: python3 scripts/art/validate_manifest.py --release
+      - name: Decorative emoji scan (REPORT-ONLY until O3/O4; --strict is the D10 release mode)
+        run: python3 scripts/art/emoji_scan.py
 
   secret-scan:
     runs-on: ubuntu-latest
