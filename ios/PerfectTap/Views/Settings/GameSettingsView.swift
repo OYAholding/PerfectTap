@@ -152,10 +152,12 @@ struct GameSettingsView: View {
 
                             // Restore purchases
                             Button {
+                                // Stamp BEFORE the await (F-W2-6).
+                                let stamp = AccountSession.shared.stamp
                                 Task {
                                     let result = await PurchaseManager.shared.restorePurchases()
                                     // 1.2.1 (E1): one summary modal through the Host.
-                                    PresentationCenter.shared.show(EconomyNotices.restoreSummary(result))
+                                    PresentationCenter.shared.show(EconomyNotices.restoreSummary(result), stamp: stamp)
                                 }
                             } label: {
                                 HStack {
@@ -287,6 +289,8 @@ struct GameSettingsView: View {
         .sheet(isPresented: $showTermsOfUse) {
             LegalTextView(title: "TERMS OF USE", content: LegalContent.termsOfUse)
         }
+        // 1.2.1 (F-W2-7): Host items wait while a sheet covers it.
+        .gameplayBusy(.other, isActive: showLinkAccount || showPrivacyPolicy || showTermsOfUse)
         .alert("Delete Account?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) {}
             Button("Delete My Account", role: .destructive) {

@@ -82,9 +82,18 @@ final class AccountSession: ObservableObject {
     }
 
     /// Follows a uid publisher (PerfectTapApp: `AuthViewModel.shared.$currentUID`).
+    /// On the main thread (where AuthViewModel publishes) the epoch bump is
+    /// synchronous with the emission, so no old stamp counts as current for a
+    /// runloop turn after a uid change (F-W2-5). Observers run during the
+    /// publisher's willSet; none of them reads the publishing property.
+    /// Emissions from another thread still hop to the main actor.
     func bind(to uidPublisher: AnyPublisher<String?, Never>) {
         binding = uidPublisher.sink { [weak self] uid in
-            Task { @MainActor in self?.accountDidChange(to: uid) }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.accountDidChange(to: uid) }
+            } else {
+                Task { @MainActor in self?.accountDidChange(to: uid) }
+            }
         }
     }
 

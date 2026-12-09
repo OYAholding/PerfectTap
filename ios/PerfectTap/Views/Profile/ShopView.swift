@@ -241,10 +241,12 @@ struct ShopView: View {
                 .foregroundColor(.white.opacity(0.4))
                 .multilineTextAlignment(.center)
             Button {
+                // Stamp BEFORE the await: the summary never reaches the next account (F-W2-6).
+                let stamp = AccountSession.shared.stamp
                 Task {
                     let result = await purchaseManager.restorePurchases()
                     profile = EconomyManager.shared.currentProfile()
-                    PresentationCenter.shared.show(EconomyNotices.restoreSummary(result))
+                    PresentationCenter.shared.show(EconomyNotices.restoreSummary(result), stamp: stamp)
                 }
             } label: {
                 Text("Restore Purchases")

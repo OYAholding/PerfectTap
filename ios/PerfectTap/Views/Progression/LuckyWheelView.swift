@@ -13,6 +13,9 @@ struct LuckyWheelView: View {
     @State private var spinRequestReserved = false
     /// 1.2.1 (C-12): false for a `duplicate` / `capped` reply (no celebration).
     @State private var celebrateSpin = true
+    /// Stamp taken when the spin started; the neutral toast shown after the
+    /// animation is bound to it (F-W2-6).
+    @State private var spinNeutralStamp: AccountStamp?
     @State private var spinNeutralMessage: String? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var rewardTracker = RewardVerificationTracker.shared
@@ -210,7 +213,8 @@ struct LuckyWheelView: View {
                 switch EconomyPresentationPolicy.synchronous(serverStatus: report.serverStatus, eventKey: report.eventKey,
                                                              startStamp: stamp, session: .shared, intents: .shared) {
                 case .celebrate: celebrateSpin = true
-                case .neutral(let message): celebrateSpin = false; spinNeutralMessage = message
+                case .neutral(let message):
+                    celebrateSpin = false; spinNeutralMessage = message; spinNeutralStamp = stamp
                 case .silentConfirmed, .suppressed: celebrateSpin = false
                 }
             case .alreadyClaimed:
@@ -279,7 +283,9 @@ struct LuckyWheelView: View {
             result = won.label
         } else if let message = spinNeutralMessage {
             // Neutral (capped): no "You won", no sting.
-            PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)))
+            if let stamp = spinNeutralStamp {
+                PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)), stamp: stamp)
+            }
         }
         // else: silent confirmation (duplicate reply): nothing is celebrated.
         clearPendingSpin()
@@ -290,6 +296,7 @@ struct LuckyWheelView: View {
         }
         celebrateSpin = true
         spinNeutralMessage = nil
+        spinNeutralStamp = nil
         Task { await refreshSpinAvailability(forceRefresh: true) }
     }
 

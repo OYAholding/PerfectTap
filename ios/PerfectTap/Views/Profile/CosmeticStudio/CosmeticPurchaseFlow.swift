@@ -67,6 +67,9 @@ final class CosmeticPurchaseFlow: ObservableObject {
     /// Ids granted by the last successful multi-item purchase (offer "Equip now").
     @Published private(set) var lastGranted: [String] = []
     @Published private(set) var isPurchasing = false
+    /// Account stamp taken when the purchase was confirmed, BEFORE the await.
+    /// The Host result ("Equip now") is bound to it (F-W2-6).
+    private(set) var resultStamp: AccountStamp?
 
     private let economy: EconomyManager
     /// Called after any state change the host should re-read (profile, loadout).
@@ -124,6 +127,7 @@ final class CosmeticPurchaseFlow: ObservableObject {
     func confirm(_ request: Request) async {
         pending = nil
         guard !isPurchasing else { return }
+        resultStamp = AccountSession.shared.stamp
         isPurchasing = true
         defer { isPurchasing = false; onChange() }
         lastGranted = []
@@ -164,6 +168,12 @@ final class CosmeticPurchaseFlow: ObservableObject {
     }
 
     func clearGranted() { lastGranted = [] }
+
+    /// Returns and clears the stamp of the last confirmed purchase.
+    func consumeResultStamp() -> AccountStamp? {
+        defer { resultStamp = nil }
+        return resultStamp
+    }
 
     // MARK: Helpers
 
@@ -237,14 +247,17 @@ private struct CosmeticPurchaseFlowHostModifier: ViewModifier {
             .onChange(of: flow.message) { message in
                 guard let message else { return }
                 flow.message = nil
+                // Purchase results carry the stamp taken before the await;
+                // request-time messages (not affordable, closed) use the current one.
+                let stamp = flow.consumeResultStamp() ?? AccountSession.shared.stamp
                 if flow.lastGranted.isEmpty {
-                    PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)))
+                    PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)), stamp: stamp)
                 } else {
                     PresentationCenter.shared.show(.modal(ModalModel(
                         title: message,
                         confirm: PresentationButton(title: "Equip now") { flow.equipLastGranted() },
                         cancel: PresentationButton(title: "Later", role: .cancel) { flow.clearGranted() })),
-                        feedback: .reward)
+                        stamp: stamp, feedback: .reward)
                 }
             }
     }

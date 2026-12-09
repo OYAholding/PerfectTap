@@ -7,6 +7,9 @@ struct SeasonPassView: View {
     @State private var isWatchingAd = false
     @State private var showRewardUnavailableAlert = false
     @State private var rewardUnavailableMessage = ""
+    /// Stamp taken when the player started the action, BEFORE any await; the
+    /// banner is bound to it so it never reaches the next account (F-W2-6).
+    @State private var rewardUnavailableStamp: AccountStamp?
 
     private static let adsRequired = EconomyConfig.current.seasonAdsRequired
     /// Current season cycle, computed from the date. The profile's season
@@ -77,8 +80,11 @@ struct SeasonPassView: View {
         .onChange(of: showRewardUnavailableAlert) { show in
             guard show else { return }
             showRewardUnavailableAlert = false
+            let stamp = rewardUnavailableStamp ?? AccountSession.shared.stamp
+            rewardUnavailableStamp = nil
             PresentationCenter.shared.show(.banner(BannerModel(
-                title: "Reward temporarily unavailable", message: rewardUnavailableMessage, tone: .info)))
+                title: "Reward temporarily unavailable", message: rewardUnavailableMessage, tone: .info)),
+                stamp: stamp)
         }
     }
 
@@ -186,6 +192,7 @@ struct SeasonPassView: View {
             Button {
                 guard !isWatchingAd else { return }
                 isWatchingAd = true
+                rewardUnavailableStamp = AccountSession.shared.stamp
                 Task {
                     let verification = await Backend.shared.authoritativeDayVerification(forceRefresh: true)
                     guard let day = verification.dayKey else {
@@ -243,6 +250,7 @@ struct SeasonPassView: View {
     /// N2: claims decide on a known coin path. Undetermined (offline, no
     /// fresh policy) ⇒ nothing is claimed or marked; the player retries online.
     private func claimTierRewards(_ tier: SeasonTier) {
+        rewardUnavailableStamp = AccountSession.shared.stamp
         Task { @MainActor in
             let path = await EconomyManager.shared.resolvedCoinPath()
             guard path != .undetermined else {

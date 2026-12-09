@@ -431,7 +431,8 @@ final class PurchaseManager: ObservableObject {
         }
         var syncError: Error?
         do {
-            try await AppStore.sync()
+            // 1.2.1 (F-W2-7): publish only. The Apple ID prompt is a system sheet.
+            try await GameplaySafety.shared.whileSystemSheet(.storeKit) { try await AppStore.sync() }
         } catch {
             // Still honour the signed history already on this device.
             syncError = error

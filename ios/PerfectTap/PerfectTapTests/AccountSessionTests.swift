@@ -75,6 +75,18 @@ final class AccountSessionTests: XCTestCase {
         XCTAssertEqual(session.currentAccountID, "user-z")
     }
 
+    // F-W2-5: a main-thread emission bumps the epoch before `send` returns.
+    func testBindOnMainThreadBumpsEpochSynchronously() {
+        let session = AccountSession(accountID: "user-a")
+        let before = session.stamp
+        let uid = CurrentValueSubject<String?, Never>("user-a")
+        session.bind(to: uid.eraseToAnyPublisher())
+        XCTAssertTrue(session.isCurrent(before), "same uid: no bump")
+        uid.send("user-b")
+        XCTAssertFalse(session.isCurrent(before), "old stamp is stale immediately")
+        XCTAssertEqual(session.currentAccountID, "user-b")
+    }
+
     func testRewardIntentStoreHonoursOwnerEpochAndLifetime() {
         var clock = Date(timeIntervalSince1970: 1_000_000)
         let store = RewardIntentStore(now: { clock })

@@ -191,6 +191,8 @@ struct CosmeticStudioShopSection: View {
             CosmeticPreviewStudioView(request: request)
                 .environmentObject(themeManager)
         }
+        // 1.2.1 (F-W2-7): Host items wait while the preview sheet covers it.
+        .gameplayBusy(.other, isActive: previewRequest != nil)
         .onAppear {
             flow.onChange = { reload() }
         }
