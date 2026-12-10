@@ -5,8 +5,8 @@ import UserNotifications
 
 // MARK: - 1.2.1 push: registration, proof-of-possession, sign-out
 //
-// docs/push/PUSH_1.2.1.md. Behind FeatureFlags.pushEnabled (NO in every
-// configuration until O7). With the flag off nothing here runs: no permission
+// docs/push/PUSH_1.2.1.md. Behind FeatureFlags.pushEnabled (YES in Release /
+// Release-IAP, NO in Debug unless -PTPushEnabled). With the flag off nothing here runs: no permission
 // prompt, no APNs registration, no server call.
 //
 // Server model (D0 report §10): a new (installation, token) pair is PENDING

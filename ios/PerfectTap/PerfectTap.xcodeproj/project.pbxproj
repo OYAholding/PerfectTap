@@ -269,6 +269,7 @@
 		15438D58AB3BA7798AD8F377 /* Quest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Quest.swift; sourceTree = "<group>"; };
 		1770FB3387AE5C3975884131 /* EntitlementLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementLedger.swift; sourceTree = "<group>"; };
 		17CACB3D1A1FEDE367E8CED0 /* PendingDuelStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingDuelStore.swift; sourceTree = "<group>"; };
+		1817CCA51E89844116DFB174 /* PerfectTap.Release.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PerfectTap.Release.entitlements; sourceTree = "<group>"; };
 		185404CE21873AC6091C5C20 /* boom_mode_lifeLost.caf */ = {isa = PBXFileReference; path = boom_mode_lifeLost.caf; sourceTree = "<group>"; };
 		19581BED35BE4B63D0B38ACB /* boom_mode_tap.caf */ = {isa = PBXFileReference; path = boom_mode_tap.caf; sourceTree = "<group>"; };
 		1A8FC689866162402B344D47 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
@@ -953,6 +954,7 @@
 				946E4BF59404191A9E2C2DF9 /* GoogleService-Info.plist */,
 				8CFF05E8BA3D2C59F97A17AD /* Info.plist */,
 				0B388A4E430E9640681AF448 /* PerfectTap.entitlements */,
+				1817CCA51E89844116DFB174 /* PerfectTap.Release.entitlements */,
 				CBA39D902F0065CF4B2C51CB /* PerfectTapApp.swift */,
 				E61F57EFA0BD4D28AB27A58B /* PrivacyInfo.xcprivacy */,
 				15E1B6149D749E35ABF884C6 /* Components */,
@@ -1549,7 +1551,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = PerfectTap.entitlements;
+				CODE_SIGN_ENTITLEMENTS = PerfectTap.Release.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;
@@ -1574,7 +1576,7 @@
 				PT_BACKEND = supabase;
 				PT_COSMETIC_STUDIO_ENABLED = YES;
 				PT_EMAIL_OTP_ENABLED = NO;
-				PT_PUSH_ENABLED = NO;
+				PT_PUSH_ENABLED = YES;
 				SDKROOT = auto;
 				SUPABASE_PUBLISHABLE_KEY = sb_publishable_F6bkQwmaoL_yAi1N3iElGQ_2HVEH8xV;
 				SUPABASE_URL = "https://pgvtaotdyspwnpqtxpju.supabase.co";
@@ -2006,7 +2008,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = PerfectTap.entitlements;
+				CODE_SIGN_ENTITLEMENTS = PerfectTap.Release.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;
@@ -2031,7 +2033,7 @@
 				PT_BACKEND = supabase;
 				PT_COSMETIC_STUDIO_ENABLED = YES;
 				PT_EMAIL_OTP_ENABLED = NO;
-				PT_PUSH_ENABLED = NO;
+				PT_PUSH_ENABLED = YES;
 				SDKROOT = auto;
 				SUPABASE_PUBLISHABLE_KEY = sb_publishable_F6bkQwmaoL_yAi1N3iElGQ_2HVEH8xV;
 				SUPABASE_URL = "https://pgvtaotdyspwnpqtxpju.supabase.co";
