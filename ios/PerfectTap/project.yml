@@ -101,11 +101,12 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_EMIT_LOC_STRINGS: YES
         CODE_SIGN_STYLE: Automatic
-        # Push (1.2.1): PerfectTap.entitlements carries aps-environment = development
-        # (Debug, Debug-StoreKit, Release-IAP-Staging: development-signed, Xcode installs);
-        # Release / Release-IAP override it below with PerfectTap.Release.entitlements
-        # (aps-environment = production). Both need the Push Notifications capability
-        # on App ID com.perfecttap.app (owner, docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md).
+        # Push (1.2.1): ONE entitlements file for every configuration, with
+        # aps-environment = development (standard automatic-signing pattern): builds and
+        # archives are development-signed; the App Store export re-signs with the
+        # distribution profile, which rewrites it to production (fastlane build asserts
+        # production in the exported IPA). Needs the Push Notifications capability on
+        # App ID com.perfecttap.app (owner, docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md).
         CODE_SIGN_ENTITLEMENTS: PerfectTap.entitlements
         # Public client config only (publishable key is safe to ship).
         # NEVER put a secret / service_role key in the app.
@@ -125,9 +126,9 @@ targets:
         # purchases inside the Studio are server-authoritative and fail closed at runtime
         # (get_client_policy); compiling the Studio in does not open any purchase.
         # PT_PUSH_ENABLED: 1.2.1 APNs push (docs/push/PUSH_1.2.1.md). Owner decision: push
-        # ships ON in 1.2.1, so Release and Release-IAP are YES (with the production
-        # aps-environment entitlement and the remote-notification background mode; the
-        # release guards assert all three agree). Debug / Debug-StoreKit stay NO: unit and
+        # ships ON in 1.2.1, so Release and Release-IAP are YES (with the aps-environment
+        # entitlement and the remote-notification background mode; the release guards
+        # assert they agree, and production in the exported IPA). Debug / Debug-StoreKit stay NO: unit and
         # UI tests stay prompt-free and offline, and a development build never registers
         # sandbox tokens with the production backend by accident. Local / Stage 2 device QA
         # turns it on with the DEBUG-only launch argument -PTPushEnabled (FeatureFlags).
@@ -149,13 +150,11 @@ targets:
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
           PT_PUSH_ENABLED: "YES"
-          CODE_SIGN_ENTITLEMENTS: PerfectTap.Release.entitlements
         Release-IAP:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
           PT_PUSH_ENABLED: "YES"
-          CODE_SIGN_ENTITLEMENTS: PerfectTap.Release.entitlements
         Release-IAP-Staging:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"

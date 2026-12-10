@@ -22,10 +22,15 @@
 #     from (ios/ project.yml, Info.plist, *.entitlements, project.pbxproj) declares
 #     neither.
 #   * YES (push on): the built Info.plist UIBackgroundModes contains
-#     remote-notification; signed builds embed aps-environment = production;
-#     for every build, the entitlements file that project.pbxproj assigns to the
-#     configuration under test (Release, or Release-IAP with --release-iap)
-#     declares aps-environment = production (Debug keeps development).
+#     remote-notification, and the entitlements file that project.pbxproj assigns
+#     to the configuration under test (Release, or Release-IAP with --release-iap)
+#     declares aps-environment = development (standard automatic signing: builds
+#     and archives are development-signed; the App Store export rewrites it to
+#     production from the distribution profile). A SIGNED app with embedded
+#     entitlements must carry aps-environment = production, i.e. this guard on a
+#     signed app is meant for the exported App Store build (fastlane build checks
+#     the same in the IPA); an unsigned or development-signed archive app is
+#     checked through the source entitlements.
 #   Any other PT_PUSH_ENABLED value fails. Source root overridable with
 #   PT_FLAGS_SOURCE_ROOT; self-test: scripts/qa/test-assert-built-flags.sh.
 set -euo pipefail
@@ -114,7 +119,7 @@ elif [[ -z "$push_v" ]] || is_no "$push_v"; then
     bad "source config not found at $SRC (set PT_FLAGS_SOURCE_ROOT)"
   fi
 else
-  echo "  ok   PT_PUSH_ENABLED = $push_v (push on: checking background mode + production aps-environment)"
+  echo "  ok   PT_PUSH_ENABLED = $push_v (push on: checking background mode + aps-environment entitlement)"
   if /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" 2>/dev/null | grep -qw "remote-notification"; then
     echo "  ok   built Info.plist: UIBackgroundModes contains remote-notification"
   else
@@ -123,8 +128,8 @@ else
   ent="$(mktemp -t pt-flags-ent)"
   if codesign -d --entitlements :- "$APP" > "$ent" 2>/dev/null && [[ -s "$ent" ]]; then
     aps="$(/usr/libexec/PlistBuddy -c "Print :aps-environment" "$ent" 2>/dev/null || true)"
-    if [[ "$aps" == "production" ]]; then echo "  ok   embedded entitlements: aps-environment = production"
-    else bad "embedded entitlements aps-environment = '${aps:-<missing>}' (want production)"; fi
+    if [[ "$aps" == "production" ]]; then echo "  ok   embedded entitlements (signed, exported): aps-environment = production"
+    else bad "embedded entitlements aps-environment = '${aps:-<missing>}' (want production in the signed App Store build)"; fi
   else
     echo "  ok   no embedded entitlements (unsigned build): source entitlements checked below"
   fi
@@ -145,8 +150,8 @@ else
       while IFS= read -r e; do
         f="$SRC/$e"
         aps=""; [[ -f "$f" ]] && aps="$(/usr/libexec/PlistBuddy -c "Print :aps-environment" "$f" 2>/dev/null || true)"
-        if [[ "$aps" == "production" ]]; then echo "  ok   source $e ($CFG): aps-environment = production"
-        else bad "source $e ($CFG): aps-environment = '${aps:-<missing>}' (want production)"; fi
+        if [[ "$aps" == "development" ]]; then echo "  ok   source $e ($CFG): aps-environment = development (export rewrites to production)"
+        else bad "source $e ($CFG): aps-environment = '${aps:-<missing>}' (want development; the App Store export sets production)"; fi
       done <<<"$ents"
     fi
   else

@@ -25,8 +25,8 @@ Governing documents:
 | iOS | `ios/PerfectTap/Services/Push/` (`PushModels`, `PushCredentialStore`, `PushBackend`, `PushRegistrar`, `NotificationRouter`), `Views/Settings/PushSettingsSection.swift` |
 | iOS hooks | `PerfectTapApp.swift` (AppDelegate callbacks, delegate install, coordinator wiring), `AuthViewModel` (sign-out / delete), `SocialInbox` (push opens, notification cleanup) |
 | iOS tests | `PushRegistrarTests`, `NotificationRoutingTests` (includes `SocialInboxPushOpenTests`) |
-| Flag | `PT_PUSH_ENABLED: "YES"` in Release and Release-IAP; `"NO"` in Debug, Debug-StoreKit, Release-IAP-Staging (`project.yml`). DEBUG builds only: launch argument `-PTPushEnabled` turns it on for local / Stage 2 device QA. `assert-built-flags.sh` requires the build to agree with the flag (YES: remote-notification + production `aps-environment` for the configuration under test; NO: neither). `fastlane build` checks the signed IPA (flag YES, background mode, `aps-environment = production`) |
-| Entitlements | `PerfectTap.entitlements` (`aps-environment = development`: Debug, Debug-StoreKit, Staging); `PerfectTap.Release.entitlements` (`production`: Release, Release-IAP). `UIBackgroundModes: [remote-notification]` in `project.yml` info |
+| Flag | `PT_PUSH_ENABLED: "YES"` in Release and Release-IAP; `"NO"` in Debug, Debug-StoreKit, Release-IAP-Staging (`project.yml`). DEBUG builds only: launch argument `-PTPushEnabled` turns it on for local / Stage 2 device QA. `assert-built-flags.sh` requires the build to agree with the flag (YES: remote-notification + `aps-environment = development` in the entitlements file of the configuration under test, and `production` if the app is signed; NO: neither). `fastlane build` checks the signed IPA (flag YES, background mode, `aps-environment = production`) |
+| Entitlements | One `PerfectTap.entitlements` for every configuration with `aps-environment = development` (standard automatic signing: builds and archives are development-signed; the App Store export rewrites it to `production` from the distribution profile, asserted by `fastlane build`). `UIBackgroundModes: [remote-notification]` in `project.yml` info |
 
 ### Flow
 
@@ -89,7 +89,7 @@ Governing documents:
   - expired or no longer pending → an info toast;
   - a cold-launch tap is replayed once the inbox exists, and the account checks run at replay time.
 - **Cleanup:** when an invite or request disappears from the live lists, or an outgoing invite leaves `accepted`, the inbox removes the matching delivered notifications by identifier `<kind>:<source_id>`.
-- **Entitlements (g/push-on):** `aps-environment` development (Debug-type) / production (Release, Release-IAP) and `UIBackgroundModes: [remote-notification]`. Signed builds need the Push Notifications capability on `com.perfecttap.app` first (owner, runbook §2.1). Debug keeps the flag NO: unit / UI tests stay prompt-free and a development build never registers with the production backend unless `-PTPushEnabled` is passed.
+- **Entitlements (g/push-on):** one entitlements file, `aps-environment = development` (production after App Store export), and `UIBackgroundModes: [remote-notification]`. Signed builds need the Push Notifications capability on `com.perfecttap.app` first (owner, runbook §2.1). Debug keeps the flag NO: unit / UI tests stay prompt-free and a development build never registers with the production backend unless `-PTPushEnabled` is passed.
 
 ## 4. Residual risks (documented, accepted for local)
 
@@ -131,7 +131,7 @@ Each step is a separate owner decision. Steps marked **[prepared]** are implemen
 
 2. Enable the Push Notifications capability for `com.perfecttap.app`.
 3. Create an APNs auth key (`.p8`). Record the Key ID and Team ID. The key never enters the repository.
-4. **[prepared]** `aps-environment`: `development` in `PerfectTap.entitlements` (Debug, Debug-StoreKit, Release-IAP-Staging), `production` in `PerfectTap.Release.entitlements` (Release, Release-IAP). Unverified until the first signed `fastlane build`: whether automatic signing accepts `production` during the development-signed archive step (runbook §4.1 says what to do if not).
+4. **[prepared]** `aps-environment = development` in the single `PerfectTap.entitlements` (all configurations). The App Store export (`fastlane build`, `export_method: app-store`, automatic signing) re-signs with the distribution profile, which sets `production`; `fastlane build` fails unless the exported IPA embeds `production`. First real confirmation: the first signed `fastlane build` after the capability is enabled.
 5. **[prepared]** `UIBackgroundModes: [remote-notification]` in `project.yml` info properties (needed for the silent challenge).
 
 **Supabase (Production, after review)**
@@ -195,5 +195,16 @@ Each step is a separate owner decision. Steps marked **[prepared]** are implemen
 | Deno integration against that stack | **7 passed / 0 failed** | `db_run2.log` |
 | `deno fmt --check` / `check` / `lint` / `test` (push-dispatch) and `scripts/qa/deno-functions.sh` | **35 passed / 0 failed / 7 ignored**; all functions ALL PASS | (console) |
 | `scripts/qa/test-assert-built-flags.sh` | **27/27** cases (13 earlier, 1 reworded: YES on a push-off build now fails for the missing background mode; 14 new) | (console) |
-| Release and Release-IAP, generic iOS Simulator, unsigned | **BUILD SUCCEEDED** (both); `assert-built-flags.sh` PASS / `--release-iap` PASS: `PT_PUSH_ENABLED = YES`, remote-notification in the built Info.plist, source `PerfectTap.Release.entitlements` = production | `ios_run1.log` |
+| Release and Release-IAP, generic iOS Simulator, unsigned | **BUILD SUCCEEDED** (both); `assert-built-flags.sh` PASS / `--release-iap` PASS: `PT_PUSH_ENABLED = YES`, remote-notification in the built Info.plist, source `PerfectTap.Release.entitlements` = production (superseded by §8.3) | `ios_run1.log` |
 | Not run | PerfectTapTests (only comments changed in Swift; Debug flag unchanged), any signed build / archive (needs the owner's capability), `fastlane build` (Ruby syntax check only), upgrade-from-prod-head script | |
+
+### 8.3 Single entitlements file, automatic-signing pattern (rebased on `origin/develop/1.2.1` ef8d202, 2026-12-10)
+
+`PerfectTap.Release.entitlements` removed; one `PerfectTap.entitlements` with `aps-environment = development` for every configuration. Guard: YES needs remote-notification + development in the configuration's entitlements file (unsigned / archive), `production` when signed (exported App Store build; `fastlane build` checks the IPA).
+
+| Run | Result | Log |
+|---|---|---|
+| `scripts/qa/test-assert-built-flags.sh` | **27/27** (push-on cases reworked: production hard-coded in source now fails, missing / no-push entitlements fail) | (console) |
+| Release and Release-IAP, generic iOS Simulator, unsigned | **BUILD SUCCEEDED** (both); `assert-built-flags.sh` PASS / `--release-iap` PASS: `PT_PUSH_ENABLED = YES`, remote-notification built in, source `PerfectTap.entitlements` = development | `wave3-1.2.1/g-push-stack/logs/ios_run2.log` |
+| `ruby -c fastlane/Fastfile` | Syntax OK | (console) |
+| Not run | pgTAP (no SQL change; develop tree identical to the previously tested base), signed builds | |

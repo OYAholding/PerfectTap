@@ -13,9 +13,9 @@
 | חלק | מה נעשה |
 |---|---|
 | iOS | `PT_PUSH_ENABLED = YES` ב-Release וב-Release-IAP. ב-Debug / Debug-StoreKit / Release-IAP-Staging נשאר `NO` (ראו §4: בדיקת מכשיר נעשית עם ארגומנט ההשקה `-PTPushEnabled`, שעובד רק ב-DEBUG). |
-| Entitlements | `PerfectTap.entitlements`: `aps-environment = development` (Debug, Debug-StoreKit, Staging). `PerfectTap.Release.entitlements`: `aps-environment = production` (Release, Release-IAP). |
+| Entitlements | קובץ אחד, `PerfectTap.entitlements`, לכל הקונפיגורציות: `aps-environment = development` (הדפוס הסטנדרטי של חתימה אוטומטית). הבנייה והארכוב נחתמים בזהות פיתוח; ה-export ל-App Store חותם מחדש עם פרופיל ההפצה, שמחליף את הערך ל-`production`. |
 | Info.plist | `UIBackgroundModes: [remote-notification]` (נדרש ל-silent challenge). |
-| שומרים | `scripts/qa/assert-built-flags.sh`: אם הדגל YES, חייבים remote-notification ו-`aps-environment = production` לקונפיגורציה הנבדקת; אם NO, אסור ששניהם יופיעו. `fastlane build` בודק ב-IPA החתום: דגל YES, background mode, `aps-environment = production`. |
+| שומרים | `scripts/qa/assert-built-flags.sh`: אם הדגל YES, חייבים remote-notification, וקובץ ה-entitlements של הקונפיגורציה הנבדקת חייב להצהיר `aps-environment = development` (ובאפליקציה חתומה: `production`); אם NO, אסור ששניהם יופיעו. `fastlane build` בודק ב-IPA החתום: דגל YES, background mode, `aps-environment = production`. |
 | שרת | מיגרציה חדשה `20261213100000_push_wake_pg_net.sql`: מפעילה `pg_net`, מחברת את `private.push_wake()` ל-`net.http_post` אל `push-dispatch` עם הכותרת `x-push-dispatch-secret`, קוראת URL וסוד **רק** מ-Supabase Vault לפי שם, ורושמת שני cron jobs (dispatch כל דקה כשיש עבודה, sweep יומי). **בלי רשומות Vault היא לא עושה כלום** (חוזרת ל-`pg_notify`). |
 
 ## 1. Stage 1 — בדיקת ה-runtime המאוחסן (לפני מפתח Apple)
@@ -183,9 +183,9 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';   -- מי
 7. בסיום: Sign out באפליקציה (מבטל את ה-binding), להסיר את `-PTPushEnabled` מהסכמה.
 
 ### 4.1 TestFlight (סביבת Production של APNs)
-בנייה עם `fastlane build` (בודקת ב-IPA: `PT_PUSH_ENABLED = YES`, remote-notification, `aps-environment = production`) → TestFlight → להתקין, להדליק התראות, ולוודא `apns_env = production` ו-`state = active` + התראה אמיתית מבקשת חברות.
+בנייה עם `fastlane build` (בודקת ב-IPA המיוצא: `PT_PUSH_ENABLED = YES`, remote-notification, `aps-environment = production` — הערך שה-export כתב לפי פרופיל ההפצה, למרות שבקובץ המקור כתוב `development`) → TestFlight → להתקין, להדליק התראות, ולוודא `apns_env = production` ו-`state = active` + התראה אמיתית מבקשת חברות.
 
-> סיכון שלא אומת מקומית (אין חתימה בסביבת הסוכן): ארכוב Release בחתימה אוטומטית נחתם תחילה בזהות פיתוח. אם `fastlane build` נכשל עם הודעה ש-"Provisioning profile ... doesn't match the entitlements file's value for the aps-environment entitlement", לעצור ולדווח. התיקון המוכר (ערך `development` בקובץ ה-Release, וה-export מחליף ל-production לפי פרופיל ההפצה) דורש גם עדכון של שומר הסימולטור, ולכן הוא שינוי נפרד לסקירה — לא לבצע ידנית.
+> איך זה עובד: הארכוב נחתם בזהות פיתוח ולכן הקובץ אומר `development`. ה-export (`export_method: app-store`, חתימה אוטומטית) חותם מחדש עם פרופיל ההפצה, שבו `aps-environment = production`. לא אומת מקומית (אין חתימה בסביבת הסוכן): הבנייה החתומה הראשונה היא האימות. אם `fastlane build` נכשל בבדיקה `IPA aps-environment=... expected "production"`, או ב-"Provisioning profile ... doesn't match ... aps-environment", לעצור ולדווח — לא לשנות את קובץ ה-entitlements ידנית.
 
 ## 5. החלטת סף: שיעור ההמרה pending → active
 

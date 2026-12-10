@@ -244,8 +244,8 @@ enum FeatureFlags {
     static var cosmeticStudioEnabled: Bool { enabled("PT_COSMETIC_STUDIO_ENABLED") }
 
     /// 1.2.1 APNs push (docs/push/PUSH_1.2.1.md). project.yml: YES in Release and
-    /// Release-IAP (ships ON in 1.2.1, with aps-environment = production and the
-    /// remote-notification background mode); NO in Debug, Debug-StoreKit and
+    /// Release-IAP (ships ON in 1.2.1, with the aps-environment entitlement, production
+    /// after App Store export, and the remote-notification background mode); NO in Debug, Debug-StoreKit and
     /// Release-IAP-Staging. OFF ⇒ no permission prompt, no registration, no
     /// notification delegate, no Settings section. DEBUG builds may turn it on
     /// for local / Stage 2 device QA with the `-PTPushEnabled` launch argument only.

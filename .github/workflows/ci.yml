@@ -181,7 +181,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Built-flags guard self-test (push off = inert, push on = background mode + production aps-environment)
+      - name: Built-flags guard self-test (push off = inert, push on = background mode + aps-environment entitlement)
         run: scripts/qa/test-assert-built-flags.sh
       - name: Install XcodeGen
         run: brew install xcodegen

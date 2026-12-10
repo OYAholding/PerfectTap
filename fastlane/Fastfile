@@ -417,7 +417,9 @@ platform :ios do
     UI.user_error!("IPA PT_AUTHORITATIVE_ECONOMY_ENABLED=#{built['PT_AUTHORITATIVE_ECONOMY_ENABLED'].inspect}, expected #{want_economy}") unless built["PT_AUTHORITATIVE_ECONOMY_ENABLED"] == want_economy
     UI.user_error!("IPA has Cosmetic Studio disabled") unless built["PT_COSMETIC_STUDIO_ENABLED"] == "YES"
     # 1.2.1 push ships ON (docs/push/PUSH_1.2.1.md): the flag, the silent-challenge background
-    # mode and the PRODUCTION aps-environment in the exported, distribution-signed app (the
+    # mode and the PRODUCTION aps-environment in the exported, distribution-signed app. The
+    # source entitlements say development (automatic signing; archive is development-signed);
+    # the app-store export rewrites it from the distribution profile, verified here (the
     # simulator guard scripts/qa/assert-built-flags.sh can only check the source entitlements).
     UI.user_error!("IPA PT_PUSH_ENABLED=#{built['PT_PUSH_ENABLED'].inspect}, expected YES") unless built["PT_PUSH_ENABLED"] == "YES"
     UI.user_error!("IPA lacks the remote-notification background mode") unless Array(built["UIBackgroundModes"]).include?("remote-notification")
