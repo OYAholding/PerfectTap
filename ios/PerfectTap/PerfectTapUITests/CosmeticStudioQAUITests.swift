@@ -13,6 +13,7 @@ final class CosmeticStudioQAUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = true
+        FQAOrientation.applyIfRequested()   // QA: TEST_RUNNER_PT_QA_ORIENTATION (no-op when unset)
     }
 
     private func launch(_ extra: [String] = []) {
