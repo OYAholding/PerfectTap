@@ -228,6 +228,16 @@ final class EconomyManager {
         return await service.purchaseItem(item)
     }
 
+    /// Same purchase, plus the presentation report (1.2.1, C-12). Cosmetics
+    /// report `applied` only for a real purchase (their own flow handles the rest).
+    func buyItemForCurrentRolloutReporting(_ item: ShopItem) async -> (Bool, EconomyActionReport) {
+        if item.category == .cosmetics {
+            let bought = await buyItemForCurrentRollout(item)
+            return (bought, bought ? EconomyActionReport(serverStatus: "applied") : .none)
+        }
+        return await service.purchaseItemReporting(item)
+    }
+
     // MARK: - Equip
 
     func equipItem(_ item: ShopItem) {

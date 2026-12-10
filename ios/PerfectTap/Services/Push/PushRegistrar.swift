@@ -1,0 +1,351 @@
+import Combine
+import Foundation
+import UIKit
+import UserNotifications
+
+// MARK: - 1.2.1 push: registration, proof-of-possession, sign-out
+//
+// docs/push/PUSH_1.2.1.md. Behind FeatureFlags.pushEnabled (NO in every
+// configuration until O7). With the flag off nothing here runs: no permission
+// prompt, no APNs registration, no server call.
+//
+// Server model (D0 report §10): a new (installation, token) pair is PENDING
+// until the device echoes the nonce of a silent challenge push it received
+// (handleSilentPush → confirm_push_challenge). Only active bindings receive
+// alerts. Sign-out unregisters by binding_id (online) or defers it
+// (pendingUnregister, R19); the device also stops APNs delivery locally and
+// clears delivered notifications. None of the three is guaranteed (addendum §1.1).
+
+/// System notification APIs (faked in tests).
+@MainActor
+protocol PushSystem: AnyObject {
+    func authorizationStatus() async -> UNAuthorizationStatus
+    func requestAuthorization() async -> Bool
+    func registerForRemoteNotifications()
+    func unregisterForRemoteNotifications()
+    func removeDeliveredNotifications(withIdentifiers ids: [String])
+    func removeAllDeliveredPushNotifications()
+}
+
+@MainActor
+final class LivePushSystem: PushSystem {
+    private var center: UNUserNotificationCenter { .current() }
+
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await center.notificationSettings().authorizationStatus
+    }
+
+    func requestAuthorization() async -> Bool {
+        (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+
+    func registerForRemoteNotifications() { UIApplication.shared.registerForRemoteNotifications() }
+    func unregisterForRemoteNotifications() { UIApplication.shared.unregisterForRemoteNotifications() }
+
+    func removeDeliveredNotifications(withIdentifiers ids: [String]) {
+        guard !ids.isEmpty else { return }
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+    }
+
+    /// Only our four categories (identifier = `<kind>:<source_id>`).
+    func removeAllDeliveredPushNotifications() {
+        let center = self.center
+        center.getDeliveredNotifications { delivered in
+            let ids = delivered.map(\.request.identifier).filter { id in
+                PushKind.allCases.contains { id.hasPrefix($0.rawValue + ":") }
+            }
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+        }
+    }
+}
+
+@MainActor
+final class PushRegistrar: ObservableObject {
+
+    static let shared = PushRegistrar()
+
+    enum SilentPushOutcome: Equatable { case newData, noData, failed }
+
+    /// The user turned push on in Settings on this device (and iOS allowed it).
+    @Published private(set) var isOptedIn: Bool
+    /// The device's binding for the current account is active (proof done).
+    @Published private(set) var isBindingActive = false
+
+    private let isEnabled: () -> Bool
+    private let backendProvider: () -> PushBackend?
+    private let store: PushCredentialStore
+    private let system: PushSystem
+    private let session: AccountSession
+    private let defaults: UserDefaults
+    private let environment: APNsEnvironment
+    private let now: () -> Date
+    private var switchSubscription: AnyCancellable?
+    private var lastToken: String?
+
+    static let optInKey = "perfecttap_push_opt_in"
+    static let unregisterTimeout: TimeInterval = 5
+
+    init(isEnabled: @escaping () -> Bool = { FeatureFlags.pushEnabled },
+         backend: @escaping () -> PushBackend? = { Backend.shared as? PushBackend },
+         store: PushCredentialStore = PushCredentialStore(),
+         system: PushSystem? = nil,
+         session: AccountSession? = nil,
+         defaults: UserDefaults = .standard,
+         environment: APNsEnvironment = .current,
+         now: @escaping () -> Date = Date.init) {
+        self.isEnabled = isEnabled
+        self.backendProvider = backend
+        self.store = store
+        self.system = system ?? LivePushSystem()
+        self.session = session ?? .shared
+        self.defaults = defaults
+        self.environment = environment
+        self.now = now
+        self.isOptedIn = defaults.bool(forKey: Self.optInKey)
+        self.isBindingActive = store.binding.map { $0.state == "active" && $0.accountID == self.session.currentAccountID } ?? false
+    }
+
+    private var backend: PushBackend? { isEnabled() ? backendProvider() : nil }
+
+    private var currentAccount: String? {
+        guard let backend, let uid = AccountSession.normalize(backend.currentUID),
+              uid == session.currentAccountID else { return nil }
+        return uid
+    }
+
+    /// binding_id this device holds for `accountID` (NotificationRouter, R16).
+    func bindingID(for accountID: String?) -> String? {
+        guard let accountID, let b = store.binding, b.accountID == accountID else { return nil }
+        return b.bindingID
+    }
+
+    // MARK: Launch / account switch
+
+    /// App launch (flag on): re-register when opted in and still authorized,
+    /// so the binding stays eligible (30-day last_seen, R8). Follows switches.
+    func start() async {
+        guard isEnabled() else { return }
+        if switchSubscription == nil {
+            switchSubscription = session.observeSwitches { [weak self] _ in
+                guard let self else { return }
+                Task { await self.accountChanged() }
+            }
+        }
+        await resume()
+    }
+
+    func resume() async {
+        guard isEnabled() else { return }
+        // Deferred unregisters (R19) run whatever the opt-in state: an offline
+        // sign-out turned push off, so gating them on isOptedIn would leave the
+        // server binding active until the user re-enabled push (F-D2-1). The
+        // flush sends only for the signed-in owner account.
+        await flushPendingUnregisters()
+        guard isOptedIn else { return }
+        guard await system.authorizationStatus() == .authorized else { return }
+        system.registerForRemoteNotifications()   // → didRegister(deviceToken:)
+    }
+
+    private func accountChanged() async {
+        isBindingActive = false
+        if let b = store.binding, b.accountID != session.currentAccountID {
+            // Not this account's binding: never route its alerts (router
+            // compares binding ids per account). The server reassigns it on the
+            // next registration of this installation (R7) or it lapses (R8).
+            system.removeAllDeliveredPushNotifications()
+        }
+        await resume()
+    }
+
+    // MARK: Opt-in / out (Settings)
+
+    /// Asks iOS for permission ONLY here, after the user turned push on.
+    @discardableResult
+    func optIn() async -> Bool {
+        guard isEnabled() else { return false }
+        let status = await system.authorizationStatus()
+        let granted = status == .authorized ? true : (status == .notDetermined ? await system.requestAuthorization() : false)
+        guard granted else { return false }
+        setOptedIn(true)
+        system.registerForRemoteNotifications()
+        return true
+    }
+
+    func optOut() async {
+        await releaseBinding()
+        setOptedIn(false)
+    }
+
+    private func setOptedIn(_ value: Bool) {
+        isOptedIn = value
+        defaults.set(value, forKey: Self.optInKey)
+    }
+
+    // MARK: APNs callbacks
+
+    func didRegister(deviceToken: Data) async {
+        guard isEnabled(), isOptedIn, let backend else { return }
+        let token = PushFormat.hex(deviceToken)
+        lastToken = token
+        await flushPendingUnregisters()   // before any new registration (§11.3)
+        guard let account = currentAccount else { return }
+        let stamp = session.stamp
+        do {
+            let reg = try await backend.registerPushDevice(token: token, environment: environment,
+                                                           installation: store.installation)
+            if let inst = reg.newInstallation { store.installation = inst }
+            guard session.isCurrent(stamp) else {
+                // Account switched mid-call: the reply is not adopted locally,
+                // but an active server binding for the previous account would
+                // otherwise stay untracked (F-D2-8). Defer its unregister; it is
+                // sent when that account is signed in again (flush), or lapses (R8).
+                // A pending binding never receives alerts and expires (R3/R8).
+                if reg.state == .active {
+                    store.addPendingUnregister(PendingPushUnregister(bindingID: reg.bindingID, accountID: account,
+                                                                     createdAt: now()), now: now())
+                }
+                return
+            }
+            store.binding = PushBindingRecord(bindingID: reg.bindingID, accountID: account, token: token,
+                                              state: reg.state.rawValue, updatedAt: now())
+            isBindingActive = reg.state == .active
+        } catch {
+            // Fail closed: no binding change. Retried at the next launch.
+        }
+    }
+
+    func didFailToRegister() {
+        // Nothing to do: no token, no binding. The Settings row shows "Off".
+    }
+
+    // MARK: Silent challenge (R4/R5)
+
+    /// `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)`.
+    /// Echoes the nonce with this installation's credentials; never logs it.
+    func handleSilentPush(_ userInfo: [AnyHashable: Any]) async -> SilentPushOutcome {
+        guard isEnabled(), let challenge = PushChallenge.parse(userInfo) else { return .noData }
+        guard let backend, let installation = store.installation,
+              let token = store.binding?.token ?? lastToken else { return .noData }
+        do {
+            let result = try await backend.confirmPushChallenge(challenge, installation: installation, token: token)
+            switch result {
+            case .active(let bindingID):
+                if var b = store.binding, b.bindingID == bindingID {
+                    b.state = "active"
+                    b.updatedAt = now()
+                    store.binding = b
+                    isBindingActive = b.accountID == session.currentAccountID
+                }
+                return .newData
+            case .proven:
+                return .newData
+            case .expired, .rejected:
+                return .noData
+            }
+        } catch {
+            return .failed
+        }
+    }
+
+    // MARK: Sign-out / deletion
+
+    /// Call BEFORE the backend signs out (needs the old session). Best-effort:
+    /// server unregister (or deferred), local APNs unregister, delivered
+    /// notifications removed. The installation credentials stay (device-level).
+    func prepareForSignOut() async {
+        guard isEnabled() else { return }
+        await releaseBinding()
+        setOptedIn(false)   // a new account starts with push off
+    }
+
+    /// Routes the outcome of a delete-account attempt (F-D2-2). Only a
+    /// confirmed server deletion means the bindings cascaded; otherwise the
+    /// account (and its active binding) still exists, so release it like a
+    /// sign-out (server unregister, or deferred). Call while the session that
+    /// attempted the deletion is still current.
+    func accountDeletionFinished(_ result: BackendDeleteResult, accountID: String?) async {
+        guard isEnabled() else { return }
+        switch result {
+        case .success:
+            accountDeleted(accountID: accountID)
+        case .requiresReauth, .noUser:
+            await prepareForSignOut()
+        }
+    }
+
+    /// The server account is gone (its bindings cascade-deleted). Call ONLY
+    /// after the server confirmed the deletion.
+    func accountDeleted(accountID: String?) {
+        guard isEnabled() else { return }
+        if let accountID { store.removePendingUnregisters(where: { $0.accountID == accountID }, now: now()) }
+        store.binding = nil
+        isBindingActive = false
+        system.unregisterForRemoteNotifications()
+        system.removeAllDeliveredPushNotifications()
+        setOptedIn(false)
+    }
+
+    private func releaseBinding() async {
+        if let b = store.binding {
+            let online = await unregisterWithTimeout(b.bindingID, owner: b.accountID)
+            if !online && b.state == "active" {
+                store.addPendingUnregister(PendingPushUnregister(bindingID: b.bindingID, accountID: b.accountID,
+                                                                 createdAt: now()), now: now())
+            }
+        }
+        store.binding = nil
+        isBindingActive = false
+        system.unregisterForRemoteNotifications()
+        system.removeAllDeliveredPushNotifications()
+    }
+
+    /// true = the server answered (revoked or no-op); false = must be deferred.
+    private func unregisterWithTimeout(_ bindingID: String, owner: String) async -> Bool {
+        guard let backend, currentAccount == owner else { return false }
+        return await withTaskGroup(of: Bool?.self) { group in
+            group.addTask { @MainActor in
+                do { _ = try await backend.unregisterPushDevice(bindingID: bindingID); return true }
+                catch PushBackendError.functionMissing { return true }
+                catch { return false }
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(Self.unregisterTimeout * 1_000_000_000))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first ?? false
+        }
+    }
+
+    /// Deferred unregisters can only succeed for their own account (R19);
+    /// others wait until that account is signed in again, or lapse.
+    func flushPendingUnregisters() async {
+        guard let account = currentAccount else { return }
+        for item in store.pendingUnregisters(now: now()) where item.accountID == account {
+            if await unregisterWithTimeout(item.bindingID, owner: account) {
+                store.removePendingUnregisters(where: { $0.bindingID == item.bindingID }, now: now())
+            }
+        }
+    }
+
+    // MARK: Preferences (Settings)
+
+    func loadPreferences() async throws -> PushPreferences {
+        guard let backend else { throw PushBackendError.notSignedIn }
+        return try await backend.getPushPreferences(bindingID: bindingID(for: currentAccount))
+    }
+
+    func savePreferences(_ preferences: PushPreferences) async throws -> PushPreferences {
+        guard let backend else { throw PushBackendError.notSignedIn }
+        var saved = try await backend.setPushPreferences(preferences)
+        saved.lockScreenNames = preferences.lockScreenNames
+        return saved
+    }
+
+    /// Per-device (binding) setting; needs a binding for the current account.
+    func setLockScreenNames(_ enabled: Bool) async throws -> Bool {
+        guard let backend, let id = bindingID(for: currentAccount) else { throw PushBackendError.notSignedIn }
+        return try await backend.setPushLockScreenNames(bindingID: id, enabled: enabled)
+    }
+}

@@ -46,6 +46,17 @@ enum WheelSpinOutcome: Equatable {
     case failed(String)
 }
 
+/// 1.2.1 presentation exposure (plan §9.2–9.3, C-12): the event key the
+/// action used and the raw server status of the reply (`applied`,
+/// `duplicate`, `capped`, `already_owned`, `recorded`, an error code, or nil
+/// when no server answer exists: queued, legacy, local). Display only: it is
+/// never used to grant, retry or drop anything.
+struct EconomyActionReport: Equatable {
+    var eventKey: UUID? = nil
+    var serverStatus: String? = nil
+    static let none = EconomyActionReport()
+}
+
 /// What a Cosmetic Studio purchase asks the server for. Never a price or a
 /// balance: the server prices and grants.
 enum CosmeticPurchaseTarget: Equatable {
@@ -167,6 +178,10 @@ protocol EconomyService: AnyObject {
     func claimDailyReward(estimatedCoins: Int) async -> DailyClaimOutcome
     /// Flag ON wheel: the server picks the segment.
     func spinWheel() async -> WheelSpinOutcome
+    /// Same calls, plus the presentation report (1.2.1). Same side effects.
+    func claimDailyRewardReporting(estimatedCoins: Int) async -> (DailyClaimOutcome, EconomyActionReport)
+    func spinWheelReporting() async -> (WheelSpinOutcome, EconomyActionReport)
+    func purchaseItemReporting(_ item: ShopItem) async -> (Bool, EconomyActionReport)
     /// Flag ON starter cosmetic (one Common item from `starter_items`, once).
     func claimStarterItem(_ itemID: String) async -> Bool
     func starterItemChoices(profile: PlayerProfile) -> [ShopItem]
@@ -509,10 +524,14 @@ final class LedgerEconomyService: EconomyService {
     // MARK: Shop
 
     func purchaseItem(_ item: ShopItem) async -> Bool {
-        guard !item.isFree, !item.isPremium else { return false }
+        await purchaseItemReporting(item).0
+    }
+
+    func purchaseItemReporting(_ item: ShopItem) async -> (Bool, EconomyActionReport) {
+        guard !item.isFree, !item.isPremium else { return (false, .none) }
         // Cosmetic Studio items are never sold through this path (no legacy
         // Studio purchase); `purchaseCosmetic` is their only entry point.
-        guard item.category != .cosmetics else { return false }
+        guard item.category != .cosmetics else { return (false, .none) }
         // N1: decide the branch on a known server answer (a 10-minute-old
         // legacy policy must not make the purchase take the server path).
         if coinPath == .undetermined { await awaitPolicyRefresh() }
@@ -520,29 +539,35 @@ final class LedgerEconomyService: EconomyService {
             // Capability builds re-check the server policy first; the fetch
             // may also reveal the authoritative economy (sticky marker), in
             // which case the local purchase is refused.
-            guard await commerceGate(.legacyShop).isOpen, !isAuthoritative else { return false }
-            return legacyBuy(item)
+            guard await commerceGate(.legacyShop).isOpen, !isAuthoritative else { return (false, .none) }
+            // Legacy: the local purchase is the authority (applied once, here).
+            let bought = legacyBuy(item)
+            return (bought, bought ? EconomyActionReport(serverStatus: "applied") : .none)
         }
-        guard let uid = currentUserID() else { return false }
-        guard await commerceGate(.authoritativeShop).isOpen, currentUserID() == uid else { return false }
+        guard let uid = currentUserID() else { return (false, .none) }
+        guard await commerceGate(.authoritativeShop).isOpen, currentUserID() == uid else { return (false, .none) }
         let profile = loadProfile()
-        guard !EconomyManager.isOwned(item.id, in: profile) else { return true }
-        guard spendableBalance(profile: profile) >= item.price else { return false }
-        switch await remote.purchaseItem(item.id, eventKey: UUID(), expectedUID: uid) {
+        guard !EconomyManager.isOwned(item.id, in: profile) else { return (true, EconomyActionReport(serverStatus: "already_owned")) }
+        guard spendableBalance(profile: profile) >= item.price else { return (false, .none) }
+        let eventKey = UUID()
+        switch await remote.purchaseItem(item.id, eventKey: eventKey, expectedUID: uid) {
         case .success(let result):
-            guard EconomyErrorPolicy.acceptedStatuses.contains(result.status) else { return false }
+            guard EconomyErrorPolicy.acceptedStatuses.contains(result.status) else {
+                return (false, EconomyActionReport(eventKey: eventKey, serverStatus: result.status))
+            }
             applyServerResult(result, forUser: uid, grantedItems: [item.id])
-            return true
+            return (true, EconomyActionReport(eventKey: eventKey, serverStatus: result.status))
         case .failure(let failure):
             if case .server(let code) = failure, code == "already_owned" {
                 applyServerResult(EconomyRPCResult(status: code), forUser: uid, grantedItems: [item.id])
-                return true
+                return (true, EconomyActionReport(eventKey: eventKey, serverStatus: code))
             }
             if case .server(let code) = failure, CommerceClosedReason(serverCode: code) != nil {
                 commerceClosedByServer(code: code)
             }
             logDrop(source: "shop_purchase", failure: failure)
-            return false
+            if case .server(let code) = failure { return (false, EconomyActionReport(eventKey: eventKey, serverStatus: code)) }
+            return (false, EconomyActionReport(eventKey: eventKey))
         }
     }
 
@@ -637,9 +662,14 @@ final class LedgerEconomyService: EconomyService {
     // MARK: Interactive claims (outbox first, then sent immediately)
 
     func claimDailyReward(estimatedCoins: Int) async -> DailyClaimOutcome {
-        guard coinPath == .authoritative, let outbox = currentOutbox() else { return .failed("economy_unavailable") }
+        await claimDailyRewardReporting(estimatedCoins: estimatedCoins).0
+    }
+
+    func claimDailyRewardReporting(estimatedCoins: Int) async -> (DailyClaimOutcome, EconomyActionReport) {
+        guard coinPath == .authoritative, let outbox = currentOutbox() else { return (.failed("economy_unavailable"), .none) }
         let event = EconomyEvent(eventKey: UUID(), source: .dailyReward, payload: [:],
                                  createdAt: now(), estimatedCoins: estimatedCoins)
+        func report(_ status: String?) -> EconomyActionReport { EconomyActionReport(eventKey: event.eventKey, serverStatus: status) }
         outbox.enqueue(event)
         refreshPending()
         switch await deliverNow(event, outbox: outbox) {
@@ -656,26 +686,31 @@ final class LedgerEconomyService: EconomyService {
                 }
                 saveProfile(profile)
             }
-            return .claimed(coins: result.granted ?? estimatedCoins)
-        case .alreadyHeld: return .alreadyClaimed
-        case .queued: return .queued
-        case .dropped(let code): return .failed(code)
+            return (.claimed(coins: result.granted ?? estimatedCoins), report(result.status))
+        case .alreadyHeld: return (.alreadyClaimed, report("duplicate"))
+        case .queued: return (.queued, report(nil))
+        case .dropped(let code): return (.failed(code), report(code))
         }
     }
 
     func spinWheel() async -> WheelSpinOutcome {
-        guard coinPath == .authoritative, let outbox = currentOutbox() else { return .failed("economy_unavailable") }
+        await spinWheelReporting().0
+    }
+
+    func spinWheelReporting() async -> (WheelSpinOutcome, EconomyActionReport) {
+        guard coinPath == .authoritative, let outbox = currentOutbox() else { return (.failed("economy_unavailable"), .none) }
         let event = EconomyEvent(eventKey: UUID(), source: .wheel, payload: [:], createdAt: now())
+        func report(_ status: String?) -> EconomyActionReport { EconomyActionReport(eventKey: event.eventKey, serverStatus: status) }
         outbox.enqueue(event)
         switch await deliverNow(event, outbox: outbox) {
         case .accepted(let result):
             guard let index = result.segmentIndex else {
-                return result.status == "duplicate" ? .alreadyClaimed : .failed("invalid_response")
+                return (result.status == "duplicate" ? .alreadyClaimed : .failed("invalid_response"), report(result.status))
             }
-            return .landed(segmentIndex: index, coins: result.granted ?? 0)
-        case .alreadyHeld: return .alreadyClaimed
-        case .queued: return .queued
-        case .dropped(let code): return .failed(code)
+            return (.landed(segmentIndex: index, coins: result.granted ?? 0), report(result.status))
+        case .alreadyHeld: return (.alreadyClaimed, report("duplicate"))
+        case .queued: return (.queued, report(nil))
+        case .dropped(let code): return (.failed(code), report(code))
         }
     }
 

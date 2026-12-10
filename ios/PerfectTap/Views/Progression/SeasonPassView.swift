@@ -7,6 +7,9 @@ struct SeasonPassView: View {
     @State private var isWatchingAd = false
     @State private var showRewardUnavailableAlert = false
     @State private var rewardUnavailableMessage = ""
+    /// Stamp taken when the player started the action, BEFORE any await; the
+    /// banner is bound to it so it never reaches the next account (F-W2-6).
+    @State private var rewardUnavailableStamp: AccountStamp?
 
     private static let adsRequired = EconomyConfig.current.seasonAdsRequired
     /// Current season cycle, computed from the date. The profile's season
@@ -73,10 +76,15 @@ struct SeasonPassView: View {
             // Reload profile to get latest state
             profile = PlayerProfile.load() ?? profile
         }
-        .alert("Reward Temporarily Unavailable", isPresented: $showRewardUnavailableAlert) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(rewardUnavailableMessage)
+        // 1.2.1 (E1, §9.3): neutral notice through the Host instead of an alert.
+        .onChange(of: showRewardUnavailableAlert) { show in
+            guard show else { return }
+            showRewardUnavailableAlert = false
+            let stamp = rewardUnavailableStamp ?? AccountSession.shared.stamp
+            rewardUnavailableStamp = nil
+            PresentationCenter.shared.show(.banner(BannerModel(
+                title: "Reward temporarily unavailable", message: rewardUnavailableMessage, tone: .info)),
+                stamp: stamp)
         }
     }
 
@@ -85,7 +93,7 @@ struct SeasonPassView: View {
     private var seasonHeader: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("⚡")
+                ArtImage(.glyphBolt, size: 20) { Text("⚡") }
                 Text(season.title)
                     .font(.system(size: 16, weight: .black))
                     .foregroundColor(.white)
@@ -155,7 +163,7 @@ struct SeasonPassView: View {
         let fraction = Double(progress) / Double(Self.adsRequired)
 
         return VStack(spacing: 12) {
-            Text("👑 Unlock Premium Track")
+            Text("\(ArtText.glyph(.seasonCrown, fallback: "👑", size: 18)) Unlock Premium Track")
                 .font(.system(size: 15, weight: .black))
                 .foregroundColor(.white)
             Text("Watch rewarded ads to unlock exclusive avatars, themes, and badges")
@@ -184,6 +192,7 @@ struct SeasonPassView: View {
             Button {
                 guard !isWatchingAd else { return }
                 isWatchingAd = true
+                rewardUnavailableStamp = AccountSession.shared.stamp
                 Task {
                     let verification = await Backend.shared.authoritativeDayVerification(forceRefresh: true)
                     guard let day = verification.dayKey else {
@@ -241,6 +250,7 @@ struct SeasonPassView: View {
     /// N2: claims decide on a known coin path. Undetermined (offline, no
     /// fresh policy) ⇒ nothing is claimed or marked; the player retries online.
     private func claimTierRewards(_ tier: SeasonTier) {
+        rewardUnavailableStamp = AccountSession.shared.stamp
         Task { @MainActor in
             let path = await EconomyManager.shared.resolvedCoinPath()
             guard path != .undetermined else {
@@ -409,7 +419,7 @@ private struct TierCard: View {
                     .foregroundColor(Color(red: 0.22, green: 0.82, blue: 0.49))
             } else if canClaim {
                 Button(action: onClaim) {
-                    Text(hasPendingPremium ? "CLAIM ★" : "CLAIM")
+                    Text(hasPendingPremium ? "CLAIM \(ArtText.glyph(.glyphStar, fallback: "★", size: 10))" : "CLAIM")
                         .font(.system(size: 9, weight: .black)).tracking(1)
                         .foregroundColor(.white)
                         .padding(.horizontal, 12).padding(.vertical, 5)
@@ -436,7 +446,13 @@ private struct TierCard: View {
 
             if let reward = reward {
                 VStack(spacing: 3) {
-                    Text(reward.icon).font(.system(size: unlocked ? 24 : 18)).opacity(unlocked ? 1 : 0.3)
+                    Group {
+                        if let avatarID = reward.avatarID {
+                            AvatarView.orLegacy(id: avatarID, size: unlocked ? .s : .xs) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
+                        } else {
+                            ArtImage(reward.artID, size: unlocked ? 28 : 22) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
+                        }
+                    }.opacity(unlocked ? 1 : 0.3)
                     Text(reward.label.prefix(8)).font(.system(size: 7, weight: .bold)).foregroundColor(.white.opacity(unlocked ? 0.6 : 0.2)).lineLimit(1)
                 }
             }

@@ -17,11 +17,7 @@ struct ShopView: View {
     @State private var profile: PlayerProfile = PlayerProfile.load() ?? PlayerProfile()
     @State private var selectedCategory: ShopTab = .themes
     @State private var selectedItem: ShopItem?
-    @State private var showPurchaseAlert = false
-    @State private var alertMessage = ""
     @State private var showCoinPacks = false
-    @State private var confirmItem: ShopItem?
-    @State private var offerAppleSignIn = false
     @State private var claimingStarter = false
     @ObservedObject private var economyStatus = EconomyManager.shared.service.status
 
@@ -149,32 +145,14 @@ struct ShopView: View {
             }
         }
         .navigationBarHidden(true)
-        .alert(alertMessage, isPresented: $showPurchaseAlert) {
-            if offerAppleSignIn {
-                Button("Sign in with Apple") {
-                    Task { _ = await authVM.linkWithApple() }
-                }
-            }
-            Button("OK", role: .cancel) {}
-        }
-        .confirmationDialog(
-            confirmItem.map { "Buy \($0.name) for \($0.price) coins?" } ?? "",
-            isPresented: Binding(get: { confirmItem != nil }, set: { if !$0 { confirmItem = nil } }),
-            titleVisibility: .visible
-        ) {
-            if let item = confirmItem {
-                Button("Buy for \(item.price) coins") { Task { await buyWithCoins(item) } }
-            }
-            Button("Cancel", role: .cancel) { confirmItem = nil }
-        }
+        // 1.2.1 (E1): results go through PresentationCenter, one presentation
+        // per outcome. Background credits are presented app-wide
+        // (EconomyPresentationBootstrap); here the balance is only re-read.
         .onReceive(purchaseManager.$lastCoinPackCreditEvent) { event in
             guard let event else { return }
             defer { purchaseManager.consumeLastCoinPackCreditEvent() }
             guard event.origin == .transactionListener else { return }
             profile = PlayerProfile.load() ?? PlayerProfile()
-            alertMessage = "Purchase completed: +\(event.coins) coins added."
-            offerAppleSignIn = false
-            showPurchaseAlert = true
         }
         .onAppear {
             profile = EconomyManager.shared.currentProfile()
@@ -263,16 +241,12 @@ struct ShopView: View {
                 .foregroundColor(.white.opacity(0.4))
                 .multilineTextAlignment(.center)
             Button {
+                // Stamp BEFORE the await: the summary never reaches the next account (F-W2-6).
+                let stamp = AccountSession.shared.stamp
                 Task {
                     let result = await purchaseManager.restorePurchases()
                     profile = EconomyManager.shared.currentProfile()
-                    switch result {
-                    case .restored(let count): alertMessage = "Restored \(count) purchase\(count == 1 ? "" : "s")."
-                    case .nothingToRestore: alertMessage = "No restorable purchases were found."
-                    case .failed(let message): alertMessage = message
-                    }
-                    offerAppleSignIn = false
-                    showPurchaseAlert = true
+                    PresentationCenter.shared.show(EconomyNotices.restoreSummary(result), stamp: stamp)
                 }
             } label: {
                 Text("Restore Purchases")
@@ -324,10 +298,12 @@ struct ShopView: View {
                 actionButton("BUY \(item.price) \u{1FA99}",
                              color: spendable >= item.price ? Color(red: 0.98, green: 0.73, blue: 0.26) : .gray) {
                     if spendable >= item.price {
-                        confirmItem = item
+                        presentBuyConfirmation(item)
                     } else {
-                        alertMessage = "Not enough coins. You need \(item.price - spendable) more."
-                        showPurchaseAlert = true
+                        PresentationCenter.shared.show(.banner(BannerModel(
+                            title: "Not enough coins",
+                            message: "You need \(item.price - spendable) more.", tone: .warning)),
+                            feedback: .warning)
                     }
                 }
             }
@@ -359,17 +335,41 @@ struct ShopView: View {
         if item.category == .themes { themeManager.apply(profile: profile) }
     }
 
+    /// Host confirm (was a confirmationDialog). Nothing is charged until "Buy".
+    private func presentBuyConfirmation(_ item: ShopItem) {
+        PresentationCenter.shared.show(.modal(ModalModel(
+            title: "Buy \(item.name) for \(item.price) coins?",
+            confirm: PresentationButton(title: "Buy for \(item.price) coins") {
+                Task { await buyWithCoins(item) }
+            })), feedback: .confirm)
+    }
+
     private func buyWithCoins(_ item: ShopItem) async {
-        confirmItem = nil
-        guard await EconomyManager.shared.buyItemForCurrentRollout(item) else {
-            alertMessage = "Purchase could not be confirmed. Your coins were not changed."
-            showPurchaseAlert = true
+        let stamp = AccountSession.shared.stamp
+        let (bought, report) = await EconomyManager.shared.buyItemForCurrentRolloutReporting(item)
+        guard bought else {
+            PresentationCenter.shared.show(.banner(BannerModel(
+                title: "Purchase not confirmed", message: "Your coins were not changed.", tone: .error)),
+                stamp: stamp, feedback: .error)
             return
         }
         AnalyticsService.logShopItemBought(itemId: item.id, price: item.price)
         profile = EconomyManager.shared.currentProfile()
-        alertMessage = "\(item.name) is yours. Tap EQUIP to use it."
-        showPurchaseAlert = true
+        // C-12: a first purchase (`applied`) is confirmed with feedback; an
+        // `already_owned` / `duplicate` reply is a quiet confirmation.
+        switch EconomyPresentationPolicy.synchronous(serverStatus: report.serverStatus, eventKey: report.eventKey,
+                                                     startStamp: stamp, session: .shared, intents: .shared) {
+        case .celebrate:
+            PresentationCenter.shared.show(.toast(ToastModel(message: "\(item.name) is yours. Tap EQUIP to use it.",
+                                                             tone: .success)), stamp: stamp, feedback: .reward)
+        case .silentConfirmed:
+            PresentationCenter.shared.show(.toast(ToastModel(message: "You already own \(item.name).", tone: .info)),
+                                           stamp: stamp)
+        case .neutral(let message):
+            PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)), stamp: stamp)
+        case .suppressed:
+            break
+        }
     }
 
     private var starterBanner: some View {
@@ -392,35 +392,27 @@ struct ShopView: View {
         guard !claimingStarter else { return }
         claimingStarter = true
         defer { claimingStarter = false }
+        let stamp = AccountSession.shared.stamp
         if await EconomyManager.shared.service.claimStarterItem(item.id) {
             profile = EconomyManager.shared.currentProfile()
-            alertMessage = "\(item.name) is yours. Tap EQUIP to use it."
+            PresentationCenter.shared.show(.toast(ToastModel(message: "\(item.name) is yours. Tap EQUIP to use it.",
+                                                             tone: .success)), stamp: stamp, feedback: .reward)
         } else {
             profile = EconomyManager.shared.currentProfile()
-            alertMessage = "The starter gift could not be confirmed. Please try again later."
+            PresentationCenter.shared.show(.banner(BannerModel(
+                title: "Starter gift not confirmed", message: "Please try again later.", tone: .warning)),
+                stamp: stamp)
         }
-        showPurchaseAlert = true
     }
 
     private func buyPremium(_ item: ShopItem) {
         Task {
-            offerAppleSignIn = false
+            let stamp = AccountSession.shared.stamp
             let result = await purchaseManager.purchasePremium(item)
             profile = EconomyManager.shared.currentProfile()
-            switch result {
-            case .success:
-                alertMessage = "\(item.name) is yours. Tap EQUIP to use it."
-            case .pending:
-                alertMessage = "Purchase is waiting for approval. The skin will appear when it is approved."
-            case .deferred:
-                alertMessage = "Payment received. The skin will be added as soon as you are back online."
-            case .cancelled:
-                return
-            case .failed(let message):
-                presentPurchaseFailure(message)
-                return
-            }
-            showPurchaseAlert = true
+            if case .failed(let message) = result { return presentPurchaseFailure(message, stamp: stamp) }
+            guard let content = EconomyNotices.premiumResult(result, itemName: item.name) else { return }
+            PresentationCenter.shared.show(content, stamp: stamp, feedback: result == .success ? .reward : nil)
         }
     }
 
@@ -437,28 +429,21 @@ struct ShopView: View {
             if FeatureFlags.removeAdsVisible && (FeatureFlags.iapPreview || !EconomyManager.shared.hasNoAds) {
                 Button {
                     Task {
+                        let stamp = AccountSession.shared.stamp
                         let result = await purchaseManager.purchaseRemoveAds()
-                        switch result {
-                        case .success:
-                            alertMessage = "Automatic interstitial ads removed. Optional rewarded ads remain available when you choose them."
+                        if result == .success || result == .provisional {
                             profile = PlayerProfile.load() ?? PlayerProfile()
-                        case .pending:
-                            alertMessage = "Purchase is waiting for approval. Remove Ads will activate automatically."
-                        case .deferred:
-                            alertMessage = "Payment received. Remove Ads will activate as soon as verification completes."
-                        case .cancelled:
-                            return
-                        case .failed(let message):
-                            presentPurchaseFailure(message)
-                            return
                         }
-                        offerAppleSignIn = false
-                        showPurchaseAlert = true
+                        if case .failed(let message) = result { return presentPurchaseFailure(message, stamp: stamp) }
+                        guard let content = EconomyNotices.removeAdsResult(result) else { return }
+                        PresentationCenter.shared.show(content, stamp: stamp, feedback: result == .success ? .reward : nil)
                     }
                 } label: {
                     HStack {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 16))
-                            .foregroundColor(.green)
+                        ArtImage(.iapRemoveAds, size: 28) {
+                            Image(systemName: "xmark.circle.fill").font(.system(size: 16))
+                                .foregroundColor(.green)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Remove Forced Ads")
                                 .font(.system(size: 13, weight: .bold))
@@ -497,32 +482,24 @@ struct ShopView: View {
     private func coinPackRow(_ pack: CoinPackID) -> some View {
         Button {
             Task {
-                offerAppleSignIn = false
+                let stamp = AccountSession.shared.stamp
                 let result = await purchaseManager.purchaseCoinPack(pack)
-                switch result {
-                case .success(let creditedCoins, let delivery):
-                    profile = PlayerProfile.load() ?? PlayerProfile()
-                    switch delivery {
-                    case .creditedNow:
-                        alertMessage = "+\(creditedCoins) coins added!"
-                    case .alreadyCredited:
-                        alertMessage = "Purchase confirmed. +\(creditedCoins) coins were already applied."
-                    }
-                    showPurchaseAlert = true
-                case .pending:
-                    alertMessage = "Purchase is pending approval. Coins will be added automatically when it completes."
-                    showPurchaseAlert = true
-                case .cancelled:
-                    break
-                case .failed(let message):
-                    presentPurchaseFailure(message)
-                }
+                if case .success = result { profile = PlayerProfile.load() ?? PlayerProfile() }
+                if case .failed(let message) = result { return presentPurchaseFailure(message, stamp: stamp) }
+                guard let content = EconomyNotices.coinPackResult(result) else { return }
+                // Celebrate only a server first credit (C-11: creditedNow is
+                // derived from `granted` vs `already_granted`).
+                var firstCredit = false
+                if case .success(_, .creditedNow) = result { firstCredit = true }
+                PresentationCenter.shared.show(content, stamp: stamp, feedback: firstCredit ? .reward : nil)
             }
         } label: {
             HStack {
-                Image(systemName: "dollarsign.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                ArtImage(pack.artID, size: 32) {
+                    Image(systemName: "dollarsign.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                }
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
@@ -578,11 +555,21 @@ struct ShopView: View {
         return percent >= 5 ? "\(percent)% BETTER VALUE" : nil
     }
 
-    private func presentPurchaseFailure(_ message: String) {
-        alertMessage = message
-        offerAppleSignIn = !Backend.shared.isPermanentAccount
+    private func presentPurchaseFailure(_ message: String, stamp: AccountStamp) {
+        let offerAppleSignIn = !Backend.shared.isPermanentAccount
             && message == MonetizationBlocker.permanentAccountRequired.message
-        showPurchaseAlert = true
+        if offerAppleSignIn {
+            // The Sign in with Apple sheet itself stays native (linkWithApple).
+            PresentationCenter.shared.show(.modal(ModalModel(
+                title: "Sign in to buy", message: message,
+                confirm: PresentationButton(title: "Sign in with Apple") {
+                    Task { _ = await AuthViewModel.shared.linkWithApple() }
+                },
+                cancel: PresentationButton(title: "Not now", role: .cancel))), stamp: stamp)
+        } else {
+            PresentationCenter.shared.show(.banner(BannerModel(
+                title: "Purchase not completed", message: message, tone: .error)), stamp: stamp, feedback: .error)
+        }
     }
 
 }
@@ -611,7 +598,7 @@ private struct ShopPreview: View {
     var body: some View {
         VStack(spacing: 10) {
             if let item, item.category == .avatars {
-                Text(item.icon).font(.system(size: 56))
+                AvatarView.orLegacy(id: item.id, size: .l) { Text(item.icon).font(.system(size: 56)) }
                     .frame(height: 84)
             } else {
                 TapBarView(indicatorRelay: Self.relay, theme: theme, glowStrength: glowStrength)
@@ -675,7 +662,13 @@ private struct ShopItemCard: View {
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: 6) {
-                Text(item.icon).font(.system(size: 28))
+                if item.category == .avatars {
+                    AvatarView.orLegacy(id: item.id, size: .m, state: isEquipped ? .equipped : (isOwned ? .unselected : .locked)) {
+                        Text(item.icon).font(.system(size: 28))
+                    }
+                } else {
+                    Text(item.icon).font(.system(size: 28))
+                }
                 Text(item.name)
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(.white)

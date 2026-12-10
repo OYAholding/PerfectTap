@@ -1,0 +1,142 @@
+-- Post-migration assertions for the upgrade test (TAP). Everything after the
+-- hash checks runs inside one transaction that is rolled back.
+begin;
+create extension if not exists pgtap with schema extensions;
+do $$
+declare s text;
+begin
+  select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
+  perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
+end $$;
+select plan(52);
+
+create function pg_temp.as_user(uid uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('role', 'authenticated', true);
+$$;
+create function pg_temp.as_admin() returns void language sql as $$
+  select set_config('role', 'postgres', true);
+  select set_config('request.jwt.claims', '', true);
+$$;
+
+-- (a) no destructive repair: every pre-existing row is byte-identical
+select is(upgrade_check.table_hash(p.rel::regclass), p.hash, 'unchanged after migration: ' || p.rel)
+from upgrade_check.pre_hash p order by p.rel;
+
+-- (b) baseline = exactly the legacy_priced ids found in stored owned_items
+select is(array(select b.user_id::text || ':' || b.item_id || ':' || b.source from private.avatar_ownership_baseline b order by 1),
+  array['b4b40000-0000-0000-0000-000000000001:avatar_unicorn:migration_snapshot',
+        'b4b40000-0000-0000-0000-000000000002:avatar_cool:migration_snapshot',
+        'b4b40000-0000-0000-0000-000000000005:avatar_ninja:migration_snapshot',
+        'b4b40000-0000-0000-0000-000000000006:avatar_dragon:migration_snapshot',
+        'b4b40000-0000-0000-0000-000000000009:avatar_alien:migration_snapshot'],
+  '(b) baseline holds exactly the legacy_priced ids of stored owned_items (legacy and authoritative accounts, both environments)');
+select is(array(select b.firebase_uid || ':' || b.item_id from private.avatar_ownership_legacy_baseline b order by 1),
+  array['fb_up_1:avatar_king'], '(b) Firebase snapshot baseline: legacy_priced ids only');
+select ok(not exists (select 1 from private.avatar_ownership_baseline
+                      where item_id in ('avatar_knight', 'avatar_ghost', 'avatar_pirate', 'avatar_viking'))
+          and not exists (select 1 from private.avatar_ownership_legacy_baseline where item_id <> 'avatar_king'),
+  '(b) no group-B, arbitrary or Studio id became ownership');
+select ok(exists (select 1 from private.avatar_ownership where user_id = 'b4b40000-0000-0000-0000-000000000005'
+                    and item_id = 'avatar_ninja' and basis = 'ledger'), 'pre-existing shop_purchase → basis ledger');
+select ok(exists (select 1 from private.avatar_ownership where user_id = 'b4b40000-0000-0000-0000-000000000006'
+                    and item_id = 'avatar_dragon' and basis = 'grant'), 'pre-existing season_tier grant → basis grant');
+
+-- (e) completed duel snapshots unchanged
+select is((select guest_avatar from public.duels where id = 'b4b4d000-0000-0000-0000-000000000001'), 'avatar_dragon',
+  '(e) completed duel snapshot (un-owned avatar) unchanged');
+select is((select guest_avatar from public.duels where id = 'b4b4d000-0000-0000-0000-000000000002'), 'avatar_unicorn',
+  '(e) completed duel snapshot (owned avatar) unchanged');
+
+-- (f) v1 boards, SQL level, byte-identical (REST bytes are compared by the script)
+select (select body from upgrade_check.pre_board where name = 'v1_board') as pre_v1_board,
+       (select body from upgrade_check.pre_board where name = 'v1_period') as pre_v1_period \gset
+select pg_temp.as_user(:'viewer');
+select is((select json_agg(t)::text from public.get_leaderboard('classic', 20) t), :'pre_v1_board',
+  '(f) v1 get_leaderboard JSON identical');
+select is((select json_agg(t)::text from public.get_period_leaderboard('week', 'classic', 20) t), :'pre_v1_period',
+  '(f) v1 get_period_leaderboard JSON identical');
+
+-- (c) legitimate owners shown / (d) un-owned read as avatar_default, every read RPC
+select is(array(select (p->>'username') || ':' || (p->>'avatar') from get_player_profiles(array[
+            'b4b40000-0000-0000-0000-000000000001', 'b4b40000-0000-0000-0000-000000000002', 'b4b40000-0000-0000-0000-000000000003',
+            'b4b40000-0000-0000-0000-000000000004', 'b4b40000-0000-0000-0000-000000000005', 'b4b40000-0000-0000-0000-000000000006']::uuid[]) p
+          order by p->>'uid'),
+  array['legacy_owner:avatar_unicorn', 'legacy_forger:avatar_default', 'groupb_user:avatar_default',
+        'junk_user:avatar_default', 'ledger_buyer:avatar_ninja', 'season_owner:avatar_dragon'],
+  '(c)(d) get_player_profiles.avatar');
+select is(array(select (p->>'username') || ':' || (p->>'equipped_avatar') from get_player_profiles(array[
+            'b4b40000-0000-0000-0000-000000000001', 'b4b40000-0000-0000-0000-000000000002', 'b4b40000-0000-0000-0000-000000000003',
+            'b4b40000-0000-0000-0000-000000000004', 'b4b40000-0000-0000-0000-000000000005', 'b4b40000-0000-0000-0000-000000000006']::uuid[]) p
+          order by p->>'uid'),
+  array['legacy_owner:avatar_unicorn', 'legacy_forger:avatar_default', 'groupb_user:avatar_default',
+        'junk_user:avatar_default', 'ledger_buyer:avatar_ninja', 'season_owner:avatar_dragon'],
+  '(c)(d) get_player_profiles.equipped_avatar');
+select is(array(select (s->>'username') || ':' || (s->>'avatar')
+                from unnest(array['legacy_ow', 'legacy_fo', 'groupb_us', 'junk_use', 'ledger_bu', 'season_ow']) q,
+                     lateral search_players(q) s order by s->>'username'),
+  array['groupb_user:avatar_default', 'junk_user:avatar_default', 'ledger_buyer:avatar_ninja',
+        'legacy_forger:avatar_default', 'legacy_owner:avatar_unicorn', 'season_owner:avatar_dragon'],
+  '(c)(d) search_players');
+select is(array(select (r->>'username') || ':' || (r->>'avatar') from get_recent_players(10) r),
+  array['legacy_forger:avatar_default', 'legacy_owner:avatar_unicorn'], '(c)(d) get_recent_players');
+select is(array(select (h->'opponent'->>'username') || ':' || (h->'opponent'->>'avatar') from get_match_history(50, null) h),
+  array['legacy_forger:avatar_dragon', 'legacy_owner:avatar_unicorn'],
+  '(e) get_match_history returns the completed-duel snapshots unchanged');
+select is((select jsonb_agg(to_jsonb(t)) from get_leaderboard_v2('classic', 20) t),
+  '[{"username":"legacy_owner","score":5000,"verified":true,"avatar":"avatar_unicorn"},
+    {"username":"legacy_forger","score":3000,"verified":true,"avatar":"avatar_default"}]'::jsonb,
+  '(c)(d) get_leaderboard_v2');
+select is((select jsonb_agg(to_jsonb(t)) from get_period_leaderboard_v2('week', 'classic', 20) t),
+  '[{"username":"legacy_owner","score":4000,"verified":true,"avatar":"avatar_unicorn"},
+    {"username":"legacy_forger","score":2000,"verified":true,"avatar":"avatar_default"}]'::jsonb,
+  '(c)(d) get_period_leaderboard_v2');
+select is((select from_avatar from public.friend_requests where from_uid = 'b4b40000-0000-0000-0000-000000000003'),
+  'avatar_ghost', 'pre-existing pending friend request snapshot is not rewritten (documented residual)');
+select is((select from_avatar from public.duel_invitations where from_uid = 'b4b40000-0000-0000-0000-000000000002'),
+  'avatar_dragon', 'pre-existing pending invitation snapshot is not rewritten (expires in 10 min)');
+
+select pg_temp.as_admin();
+select is((select avatar from public.profiles where id = 'b4b40000-0000-0000-0000-000000000002'), 'avatar_dragon',
+  'stored un-owned avatar untouched by the migration (filtered on read only)');
+
+-- owners' own profile
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000001');
+select is((get_my_profile()->>'avatar') || ':' || (get_my_profile()->>'equipped_avatar'), 'avatar_unicorn:avatar_unicorn',
+  '(c) legacy owner reads own avatar');
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000002');
+select is((get_my_profile()->>'avatar') || ':' || (get_my_profile()->>'equipped_avatar'), 'avatar_default:avatar_default',
+  '(d) forger reads avatar_default');
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000009');
+select is((get_my_profile()->>'avatar') || ':' || (get_my_profile()->>'equipped_avatar'), 'avatar_alien:avatar_alien',
+  '(c) Sandbox legacy owner keeps the avatar');
+
+-- Firebase snapshot account claimed after the deploy
+select pg_temp.as_admin();
+select is(public.claim_legacy_profile_fresh('b4b40000-0000-0000-0000-000000000007', 'fb_up_1')->>'status', 'claimed',
+  'Firebase snapshot account claims after the deploy');
+-- F-B4-1: no re-save after the claim.
+select is((select avatar || ':' || (public_data->>'equipped_avatar') from public.profiles
+           where id = 'b4b40000-0000-0000-0000-000000000007'), 'avatar_king:avatar_king',
+  '(c) Firebase claim keeps the owned avatar on the claim save itself (no re-save)');
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000007');
+select is((get_my_profile()->>'avatar') || ':' || (get_my_profile()->>'equipped_avatar'), 'avatar_king:avatar_king',
+  '(c) claimer reads the owned avatar back (a 1.2.0 client re-saves what it reads)');
+select pg_temp.as_user(:'viewer');
+select is((select (p->>'avatar') || ':' || (p->>'equipped_avatar')
+           from get_player_profiles(array['b4b40000-0000-0000-0000-000000000007'::uuid]) p),
+  'avatar_king:avatar_king', '(c) claimed Firebase avatar shown to others');
+
+select block_player('b4b40000-0000-0000-0000-000000000001');
+select block_player('b4b40000-0000-0000-0000-000000000002');
+select is(array(select (b->>'username') || ':' || (b->>'avatar') from get_blocked_players() b order by b->>'username'),
+  array['legacy_forger:avatar_default', 'legacy_owner:avatar_unicorn'], '(c)(d) get_blocked_players');
+
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000002');
+select save_profile('{"username":"legacy_forger","avatar":"avatar_dragon","equipped_avatar":"avatar_dragon"}'::jsonb);
+select pg_temp.as_admin();
+select is((select avatar from public.profiles where id = 'b4b40000-0000-0000-0000-000000000002'), 'avatar_default',
+  '(d) the next save stores avatar_default');
+
+select * from finish();
+rollback;

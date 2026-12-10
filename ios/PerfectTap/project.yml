@@ -119,28 +119,36 @@ targets:
         # require YES (a binary with the Studio accidentally off must not ship). Coin
         # purchases inside the Studio are server-authoritative and fail closed at runtime
         # (get_client_policy); compiling the Studio in does not open any purchase.
+        # PT_PUSH_ENABLED: 1.2.1 APNs push (docs/push/PUSH_1.2.1.md). NO everywhere until
+        # owner gate O7; no aps-environment entitlement / remote-notification background
+        # mode is added to any configuration while it is NO.
         # PT_IAP_* / PT_AUTHORITATIVE_ECONOMY_ENABLED come ONLY from Config/Monetization.*.xcconfig
         # (configFiles below). Never set them here: target settings override xcconfig values.
         Debug:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
         Debug-StoreKit:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
         Release:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
         Release-IAP:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
         Release-IAP-Staging:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
           # Local Supabase (values from Config/Monetization.AppStoreIAPStaging.xcconfig and
           # the git-ignored Config/Staging.local.xcconfig written by
           # scripts/qa/write-staging-xcconfig.sh). Never the production project.
@@ -178,6 +186,7 @@ targets:
         PT_BACKEND: $(PT_BACKEND)
         PT_EMAIL_OTP_ENABLED: $(PT_EMAIL_OTP_ENABLED)
         PT_COSMETIC_STUDIO_ENABLED: $(PT_COSMETIC_STUDIO_ENABLED)
+        PT_PUSH_ENABLED: $(PT_PUSH_ENABLED)
         PT_IAP_CATALOG_ENABLED: $(PT_IAP_CATALOG_ENABLED)
         PT_IAP_SERVER_VERIFICATION_ENABLED: $(PT_IAP_SERVER_VERIFICATION_ENABLED)
         PT_IAP_COIN_PACKS_ENABLED: $(PT_IAP_COIN_PACKS_ENABLED)

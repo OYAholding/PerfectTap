@@ -1,0 +1,2433 @@
+{
+  "schema_version": 2,
+  "release": "1.2.1",
+  "source": "Plan V3 §3.2, §4, §6 (exact ids). Planning closed: no new ids without a plan change.",
+  "statuses": [
+    "not-started",
+    "concept-only",
+    "master-received",
+    "approved",
+    "active"
+  ],
+  "kinds": [
+    "raster",
+    "vector",
+    "procedural-excluded"
+  ],
+  "groups": {
+    "A": {
+      "description": "Active in 1.2.1, release-blocking",
+      "expected_count": 89,
+      "required_from_version": "1.2.1",
+      "subgroups": {
+        "A1": "Avatars",
+        "A2": "Coins",
+        "A3": "IAP shop",
+        "A4": "Trophies",
+        "A5": "Duel",
+        "A6": "Rewards and celebrations",
+        "A7": "Empty states",
+        "A8": "Tutorial",
+        "A9": "Brand",
+        "A10": "Game modes",
+        "A11": "Glyphs (achievements, quests, challenges, season)",
+        "A12": "Frames and badges"
+      }
+    },
+    "B": {
+      "description": "Extended avatars, inactive, not blocking; never displayed in UI",
+      "expected_count": 10,
+      "required_from_version": null,
+      "subgroups": {
+        "B1": "Inactive avatars"
+      }
+    },
+    "C": {
+      "description": "Optional / future, not blocking",
+      "expected_count": 12,
+      "required_from_version": null,
+      "subgroups": {
+        "C1": "Studio collection cards",
+        "C2": "Studio bundle cards",
+        "C3": "Studio TAP buttons"
+      }
+    }
+  },
+  "export": {
+    "masters": "design/art/masters/<asset_id>.png (1024x1024, no text)",
+    "vectors": "design/art/vector/<asset_id>.svg",
+    "catalog": "ios/PerfectTap/Assets.xcassets/Art/<group>/<asset_id>.imageset",
+    "avatar_raster_px": {
+      "@2x": 256,
+      "@3x": 384
+    },
+    "other_raster": "display_size x2 / x3",
+    "vector": "single-scale SVG in the imageset (Xcode 12+, iOS 13+), or PDF when rsvg-convert is installed (--pdf); Preserve Vector Data on"
+  },
+  "assets": [
+    {
+      "id": "avatar_default",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "😊",
+          "👤"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift",
+          "ios/PerfectTap/Views/Social/FriendDetailView.swift",
+          "ios/PerfectTap/Views/Social/FriendsView.swift",
+          "ios/PerfectTap/Views/Social/SocialComponents.swift"
+        ]
+      },
+      "accessibility_label": "PerfectTap Rookie avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 😊 👤 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_cool",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "😎"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Cool avatar with sunglasses",
+      "provenance": {},
+      "notes": "Replaces emoji 😎 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_ninja",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "🥷"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Ninja avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 🥷 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_alien",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "👽"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Alien avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 👽 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_robot",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "🤖"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Robot avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 🤖 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_wizard",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "🧙"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Wizard avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 🧙 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_dragon",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "🐉"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Dragon avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 🐉 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_unicorn",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "🦄"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Unicorn avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 🦄 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_king",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "🤴"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "King avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 🤴 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "avatar_devil",
+      "group": "A",
+      "subgroup": "A1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [
+          "😈"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/ShopItem.swift"
+        ]
+      },
+      "accessibility_label": "Devil avatar",
+      "provenance": {},
+      "notes": "Replaces emoji 😈 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
+    },
+    {
+      "id": "coin_single",
+      "group": "A",
+      "subgroup": "A2",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 24,
+      "export_sizes": {
+        "@2x": 48,
+        "@3x": 72
+      },
+      "replaces": {
+        "emoji": [
+          "🪙"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Models/SeasonPass.swift",
+          "ios/PerfectTap/Views/GameOver/GameOverView.swift",
+          "ios/PerfectTap/Views/Profile/ProfileView.swift",
+          "ios/PerfectTap/Views/Progression/AchievementsView.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift",
+          "ios/PerfectTap/Views/Progression/DailyQuestsView.swift",
+          "ios/PerfectTap/Views/Progression/DailyRewardsView.swift",
+          "ios/PerfectTap/Views/Progression/LuckyWheelView.swift",
+          "ios/PerfectTap/Views/Tutorial/TutorialView.swift"
+        ]
+      },
+      "accessibility_label": "Coin",
+      "provenance": {},
+      "notes": "Also replaces SF Symbol dollarsign.circle.fill used as a coin icon; maps achievement/challenge 🪙."
+    },
+    {
+      "id": "coin_stack",
+      "group": "A",
+      "subgroup": "A2",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 64,
+      "export_sizes": {
+        "@2x": 128,
+        "@3x": 192
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Profile/ShopView.swift"
+        ]
+      },
+      "accessibility_label": "Stack of coins",
+      "provenance": {}
+    },
+    {
+      "id": "coin_pile",
+      "group": "A",
+      "subgroup": "A2",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 96,
+      "export_sizes": {
+        "@2x": 192,
+        "@3x": 288
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Profile/ShopView.swift"
+        ]
+      },
+      "accessibility_label": "Pile of coins",
+      "provenance": {}
+    },
+    {
+      "id": "iap_coins_500",
+      "group": "A",
+      "subgroup": "A3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 96,
+      "export_sizes": {
+        "@2x": 192,
+        "@3x": 288
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Profile/ShopView.swift"
+        ]
+      },
+      "accessibility_label": "500 coins pack",
+      "provenance": {}
+    },
+    {
+      "id": "iap_coins_1200",
+      "group": "A",
+      "subgroup": "A3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 96,
+      "export_sizes": {
+        "@2x": 192,
+        "@3x": 288
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Profile/ShopView.swift"
+        ]
+      },
+      "accessibility_label": "1,200 coins pack",
+      "provenance": {}
+    },
+    {
+      "id": "iap_coins_3000",
+      "group": "A",
+      "subgroup": "A3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 96,
+      "export_sizes": {
+        "@2x": 192,
+        "@3x": 288
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Profile/ShopView.swift"
+        ]
+      },
+      "accessibility_label": "3,000 coins pack",
+      "provenance": {}
+    },
+    {
+      "id": "iap_coins_8000",
+      "group": "A",
+      "subgroup": "A3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 96,
+      "export_sizes": {
+        "@2x": 192,
+        "@3x": 288
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Profile/ShopView.swift"
+        ]
+      },
+      "accessibility_label": "8,000 coins pack",
+      "provenance": {}
+    },
+    {
+      "id": "iap_remove_ads",
+      "group": "A",
+      "subgroup": "A3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 96,
+      "export_sizes": {
+        "@2x": 192,
+        "@3x": 288
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Profile/ShopView.swift"
+        ]
+      },
+      "accessibility_label": "Remove ads",
+      "provenance": {}
+    },
+    {
+      "id": "trophy_gold",
+      "group": "A",
+      "subgroup": "A4",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 64,
+      "export_sizes": {
+        "@2x": 128,
+        "@3x": 192
+      },
+      "replaces": {
+        "emoji": [
+          "🥇",
+          "🏆"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Views/Social/DuelResultsView.swift",
+          "ios/PerfectTap/Views/Social/LeaderboardView.swift"
+        ]
+      },
+      "accessibility_label": "Gold trophy",
+      "provenance": {},
+      "notes": "Also maps achievement/challenge 🏆 (no separate glyph)."
+    },
+    {
+      "id": "trophy_silver",
+      "group": "A",
+      "subgroup": "A4",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 64,
+      "export_sizes": {
+        "@2x": 128,
+        "@3x": 192
+      },
+      "replaces": {
+        "emoji": [
+          "🥈"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Social/LeaderboardView.swift"
+        ]
+      },
+      "accessibility_label": "Silver trophy",
+      "provenance": {}
+    },
+    {
+      "id": "trophy_bronze",
+      "group": "A",
+      "subgroup": "A4",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 64,
+      "export_sizes": {
+        "@2x": 128,
+        "@3x": 192
+      },
+      "replaces": {
+        "emoji": [
+          "🥉"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Social/LeaderboardView.swift"
+        ]
+      },
+      "accessibility_label": "Bronze trophy",
+      "provenance": {}
+    },
+    {
+      "id": "crown_best",
+      "group": "A",
+      "subgroup": "A4",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 32,
+      "export_sizes": {
+        "@2x": 64,
+        "@3x": 96
+      },
+      "replaces": {
+        "emoji": [
+          "👑"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/ShopItem.swift",
+          "ios/PerfectTap/Views/Progression/SeasonPassView.swift"
+        ]
+      },
+      "accessibility_label": "Best score crown",
+      "provenance": {},
+      "notes": "Also maps achievement/challenge 👑 (no separate glyph)."
+    },
+    {
+      "id": "result_victory",
+      "group": "A",
+      "subgroup": "A5",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [
+          "🏆"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Views/Social/DuelResultsView.swift"
+        ]
+      },
+      "accessibility_label": "Victory",
+      "provenance": {}
+    },
+    {
+      "id": "result_defeat",
+      "group": "A",
+      "subgroup": "A5",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [
+          "😔"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Social/DuelResultsView.swift"
+        ]
+      },
+      "accessibility_label": "Defeat",
+      "provenance": {}
+    },
+    {
+      "id": "result_draw",
+      "group": "A",
+      "subgroup": "A5",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [
+          "🤝"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Social/DuelResultsView.swift"
+        ]
+      },
+      "accessibility_label": "Draw",
+      "provenance": {}
+    },
+    {
+      "id": "duel_invite_swords",
+      "group": "A",
+      "subgroup": "A5",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 64,
+      "export_sizes": {
+        "@2x": 128,
+        "@3x": 192
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Home/HomeView.swift",
+          "ios/PerfectTap/Views/Social/FriendsView.swift"
+        ]
+      },
+      "accessibility_label": "Duel invite",
+      "provenance": {}
+    },
+    {
+      "id": "reward_daily_gift",
+      "group": "A",
+      "subgroup": "A6",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 240,
+        "@3x": 360
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Progression/DailyRewardsView.swift"
+        ]
+      },
+      "accessibility_label": "Daily gift",
+      "provenance": {}
+    },
+    {
+      "id": "season_crown",
+      "group": "A",
+      "subgroup": "A6",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 240,
+        "@3x": 360
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Progression/SeasonPassView.swift"
+        ]
+      },
+      "accessibility_label": "Season crown",
+      "provenance": {}
+    },
+    {
+      "id": "celebrate_level_up",
+      "group": "A",
+      "subgroup": "A6",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [
+          "🎉"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/GameOver/GameOverView.swift",
+          "ios/PerfectTap/Views/Progression/DailyRewardsView.swift",
+          "ios/PerfectTap/Views/Progression/LuckyWheelView.swift"
+        ]
+      },
+      "accessibility_label": "Level up",
+      "provenance": {}
+    },
+    {
+      "id": "celebrate_collection",
+      "group": "A",
+      "subgroup": "A6",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Collection complete",
+      "provenance": {}
+    },
+    {
+      "id": "revive_second_chance",
+      "group": "A",
+      "subgroup": "A6",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 240,
+        "@3x": 360
+      },
+      "replaces": {
+        "emoji": [
+          "💀"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Models/ShopItem.swift",
+          "ios/PerfectTap/Views/Game/ReviveModalView.swift",
+          "ios/PerfectTap/Views/Profile/ProfileView.swift"
+        ]
+      },
+      "accessibility_label": "Second chance",
+      "provenance": {},
+      "notes": "Game-screen visual approval required before wiring (locked decision)."
+    },
+    {
+      "id": "empty_friends",
+      "group": "A",
+      "subgroup": "A7",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Social/FriendsView.swift"
+        ]
+      },
+      "accessibility_label": "No friends yet",
+      "provenance": {}
+    },
+    {
+      "id": "empty_leaderboard",
+      "group": "A",
+      "subgroup": "A7",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Social/LeaderboardView.swift"
+        ]
+      },
+      "accessibility_label": "Leaderboard is empty",
+      "provenance": {}
+    },
+    {
+      "id": "empty_history",
+      "group": "A",
+      "subgroup": "A7",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Social/FriendsView.swift"
+        ]
+      },
+      "accessibility_label": "No history yet",
+      "provenance": {}
+    },
+    {
+      "id": "empty_blocked",
+      "group": "A",
+      "subgroup": "A7",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Social/BlockedPlayersView.swift"
+        ]
+      },
+      "accessibility_label": "No blocked players",
+      "provenance": {}
+    },
+    {
+      "id": "empty_search",
+      "group": "A",
+      "subgroup": "A7",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Social/FriendsView.swift"
+        ]
+      },
+      "accessibility_label": "No search results",
+      "provenance": {}
+    },
+    {
+      "id": "empty_offline",
+      "group": "A",
+      "subgroup": "A7",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "You are offline",
+      "provenance": {}
+    },
+    {
+      "id": "tutorial_target",
+      "group": "A",
+      "subgroup": "A8",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 200,
+      "export_sizes": {
+        "@2x": 400,
+        "@3x": 600
+      },
+      "replaces": {
+        "emoji": [
+          "🎯"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Tutorial/TutorialView.swift"
+        ]
+      },
+      "accessibility_label": "Tap the target",
+      "provenance": {}
+    },
+    {
+      "id": "tutorial_perfect",
+      "group": "A",
+      "subgroup": "A8",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 200,
+      "export_sizes": {
+        "@2x": 400,
+        "@3x": 600
+      },
+      "replaces": {
+        "emoji": [
+          "💜"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Tutorial/TutorialView.swift"
+        ]
+      },
+      "accessibility_label": "Accuracy zones",
+      "provenance": {}
+    },
+    {
+      "id": "tutorial_combo",
+      "group": "A",
+      "subgroup": "A8",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 200,
+      "export_sizes": {
+        "@2x": 400,
+        "@3x": 600
+      },
+      "replaces": {
+        "emoji": [
+          "🔗"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Tutorial/TutorialView.swift"
+        ]
+      },
+      "accessibility_label": "Build combos",
+      "provenance": {}
+    },
+    {
+      "id": "tutorial_coins",
+      "group": "A",
+      "subgroup": "A8",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 200,
+      "export_sizes": {
+        "@2x": 400,
+        "@3x": 600
+      },
+      "replaces": {
+        "emoji": [
+          "🪙"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Tutorial/TutorialView.swift"
+        ]
+      },
+      "accessibility_label": "Earn coins",
+      "provenance": {}
+    },
+    {
+      "id": "tutorial_modes",
+      "group": "A",
+      "subgroup": "A8",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 200,
+      "export_sizes": {
+        "@2x": 400,
+        "@3x": 600
+      },
+      "replaces": {
+        "emoji": [
+          "🎮"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Tutorial/TutorialView.swift"
+        ]
+      },
+      "accessibility_label": "Game modes",
+      "provenance": {}
+    },
+    {
+      "id": "brand_logo_mark",
+      "group": "A",
+      "subgroup": "A9",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 240,
+        "@3x": 360
+      },
+      "replaces": {
+        "emoji": [
+          "🎯"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Home/HomeView.swift"
+        ]
+      },
+      "accessibility_label": "PerfectTap",
+      "provenance": {},
+      "notes": "Transparent version of the Logo imageset; replaces the 🎯 logo emoji on Home. Splash Logo unchanged."
+    },
+    {
+      "id": "mode_classic",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🎯"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Classic mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_endless",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🔄"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Endless mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_timed",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⏱️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Timed mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_sudden_death",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "💀"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Sudden Death mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_combo_frenzy",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🔗"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Combo Frenzy mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_zen",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🍃"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Zen mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_duel",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⚔️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Duel mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_precision",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🔬"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Precision mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_chaos",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🌀"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Chaos mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_mirror",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🪞"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Mirror mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_invisible_zone",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "👁️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Invisible Zone mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_rush",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⚡"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Rush mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_hardcore_combo",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🔥"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Hardcore Combo mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_tiny_window",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🪡"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Tiny Window mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_focus",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🧘"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Focus mode",
+      "provenance": {}
+    },
+    {
+      "id": "mode_practice",
+      "group": "A",
+      "subgroup": "A10",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 44,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "📈"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/GameMode.swift",
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Practice mode",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_timer",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⏱️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Views/Profile/ProfileView.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Timer",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_skull_crossbones",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "☠️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Skull and crossbones",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_infinity",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "♾️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Infinity",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_swords",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⚔️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift"
+        ]
+      },
+      "accessibility_label": "Crossed swords",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_chain",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⛓️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Chain",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_star",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⭐",
+          "★"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift",
+          "ios/PerfectTap/Views/Progression/SeasonPassView.swift"
+        ]
+      },
+      "accessibility_label": "Star",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_star_glow",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🌟"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Glowing star",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_military_medal",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🎖️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Military medal",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_gamepad",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🎮"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift"
+        ]
+      },
+      "accessibility_label": "Gamepad",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_target",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🎯"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Views/Profile/ProfileView.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Target",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_medal",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🏅"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Medal",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_fist",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "👊"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Fist",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_skull",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "💀"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Views/Profile/ProfileView.swift"
+        ]
+      },
+      "accessibility_label": "Skull",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_burst",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "💥"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift"
+        ]
+      },
+      "accessibility_label": "Burst",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_sparkle",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "💫"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift"
+        ]
+      },
+      "accessibility_label": "Sparkle",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_money_bag",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "💰"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Money bag",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_link",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🔗"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift",
+          "ios/PerfectTap/Views/Profile/ProfileView.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Link",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_fire",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🔥"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/SeasonPass.swift",
+          "ios/PerfectTap/Views/Progression/DailyRewardsView.swift"
+        ]
+      },
+      "accessibility_label": "Fire",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_trident",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🔱"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Trident",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_joystick",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🕹️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift",
+          "ios/PerfectTap/Models/Quest.swift"
+        ]
+      },
+      "accessibility_label": "Joystick",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_coin_rain",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🤑"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Coin rain",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_eagle",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🦅"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/Achievement.swift"
+        ]
+      },
+      "accessibility_label": "Eagle",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_speed",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "💨"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Speed",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_hundred",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "💯"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Hundred",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_shield",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "🛡️"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Progression/ChallengesView.swift"
+        ]
+      },
+      "accessibility_label": "Shield",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_bolt",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "⚡"
+        ],
+        "refs": [
+          "ios/PerfectTap/Models/SeasonPass.swift",
+          "ios/PerfectTap/Views/Progression/SeasonPassView.swift"
+        ]
+      },
+      "accessibility_label": "Lightning bolt",
+      "provenance": {}
+    },
+    {
+      "id": "glyph_trend",
+      "group": "A",
+      "subgroup": "A11",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 20,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [
+          "📈"
+        ],
+        "refs": [
+          "ios/PerfectTap/Views/Modes/ModeSelectView.swift"
+        ]
+      },
+      "accessibility_label": "Trend",
+      "provenance": {}
+    },
+    {
+      "id": "ach_frame_unlocked",
+      "group": "A",
+      "subgroup": "A12",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 64,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Progression/AchievementsView.swift"
+        ]
+      },
+      "accessibility_label": "Achievement unlocked",
+      "provenance": {}
+    },
+    {
+      "id": "ach_frame_locked",
+      "group": "A",
+      "subgroup": "A12",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 64,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": [
+          "ios/PerfectTap/Views/Progression/AchievementsView.swift"
+        ]
+      },
+      "accessibility_label": "Achievement locked",
+      "provenance": {}
+    },
+    {
+      "id": "badge_h2h",
+      "group": "A",
+      "subgroup": "A12",
+      "kind": "vector",
+      "status": "not-started",
+      "display_size": 32,
+      "export_sizes": {
+        "universal": "single-scale SVG (or PDF), preserves-vector-representation"
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Head to head badge",
+      "provenance": {}
+    },
+    {
+      "id": "avatar_knight",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Knight avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_pirate",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Pirate avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_samurai",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Samurai avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_viking",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Viking avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_astronaut",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Astronaut avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_racing_pilot",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Racing pilot avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_cyberpunk",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Cyberpunk avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_werewolf",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Werewolf avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_phoenix",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Phoenix avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "avatar_ghost",
+      "group": "B",
+      "subgroup": "B1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 120,
+      "export_sizes": {
+        "@2x": 256,
+        "@3x": 384
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Ghost avatar",
+      "provenance": {},
+      "notes": "Inactive: art and manifest only. Not in ShopItem, economy_shop_items or avatar_catalog.active. Must never appear in UI code."
+    },
+    {
+      "id": "studio_collection_quack_attack",
+      "group": "C",
+      "subgroup": "C1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Quack Attack collection",
+      "provenance": {}
+    },
+    {
+      "id": "studio_collection_purrfect_tap",
+      "group": "C",
+      "subgroup": "C1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Purrfect Tap collection",
+      "provenance": {}
+    },
+    {
+      "id": "studio_collection_boom_mode",
+      "group": "C",
+      "subgroup": "C1",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Boom Mode collection",
+      "provenance": {}
+    },
+    {
+      "id": "studio_bundle_quack_attack",
+      "group": "C",
+      "subgroup": "C2",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Quack Attack bundle",
+      "provenance": {}
+    },
+    {
+      "id": "studio_bundle_purrfect_tap",
+      "group": "C",
+      "subgroup": "C2",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Purrfect Tap bundle",
+      "provenance": {}
+    },
+    {
+      "id": "studio_bundle_boom_mode",
+      "group": "C",
+      "subgroup": "C2",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Boom Mode bundle",
+      "provenance": {}
+    },
+    {
+      "id": "cos_quack_button",
+      "group": "C",
+      "subgroup": "C3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Quack TAP button",
+      "provenance": {},
+      "notes": "Today drawn natively on purpose. Any game-screen change is locked (owner approval)."
+    },
+    {
+      "id": "cos_quack_button_pressed",
+      "group": "C",
+      "subgroup": "C3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Quack TAP button pressed",
+      "provenance": {},
+      "notes": "Today drawn natively on purpose. Any game-screen change is locked (owner approval)."
+    },
+    {
+      "id": "cos_paw_button",
+      "group": "C",
+      "subgroup": "C3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Paw TAP button",
+      "provenance": {},
+      "notes": "Today drawn natively on purpose. Any game-screen change is locked (owner approval)."
+    },
+    {
+      "id": "cos_paw_button_pressed",
+      "group": "C",
+      "subgroup": "C3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Paw TAP button pressed",
+      "provenance": {},
+      "notes": "Today drawn natively on purpose. Any game-screen change is locked (owner approval)."
+    },
+    {
+      "id": "cos_boom_button",
+      "group": "C",
+      "subgroup": "C3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Boom TAP button",
+      "provenance": {},
+      "notes": "Today drawn natively on purpose. Any game-screen change is locked (owner approval)."
+    },
+    {
+      "id": "cos_boom_button_pressed",
+      "group": "C",
+      "subgroup": "C3",
+      "kind": "raster",
+      "status": "not-started",
+      "display_size": 160,
+      "export_sizes": {
+        "@2x": 320,
+        "@3x": 480
+      },
+      "replaces": {
+        "emoji": [],
+        "refs": []
+      },
+      "accessibility_label": "Boom TAP button pressed",
+      "provenance": {},
+      "notes": "Today drawn natively on purpose. Any game-screen change is locked (owner approval)."
+    }
+  ]
+}

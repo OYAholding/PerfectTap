@@ -23,6 +23,10 @@ struct HomeView: View {
     /// `minSupportedBuild` notice (UX only, never blocks play).
     @ObservedObject private var economyRuntime = EconomyRuntime.shared
     @State private var updateNoticeDismissed = false
+    @Environment(\.openURL) private var openURL
+    /// 1.2.1 (E1, §9.3): rewarded-ad verification state (pending inline).
+    @ObservedObject private var rewardTracker = RewardVerificationTracker.shared
+    @State private var homeRewardEventKey: UUID? = nil
     /// Server-side bests per layer (verified / legacy / season / week); nil until loaded.
     @State private var bests: PlayerBests? = nil
     @State private var bestsUID: String? = nil
@@ -102,6 +106,10 @@ struct HomeView: View {
                     // Watch Ad for Coins
                     watchAdForCoinsButton
                         .padding(.bottom, 10)
+                    if rewardTracker.isPending(homeRewardEventKey) {
+                        PTPendingInline()
+                            .padding(.bottom, 10)
+                    }
 
                     // Tagline
                     Text("Test your precision")
@@ -122,17 +130,18 @@ struct HomeView: View {
         .sheet(isPresented: $showBests) {
             BestScoresCard(profile: PlayerProfile.load() ?? profile, bests: bests)
         }
-        .sheet(isPresented: Binding(
-            get: { economyRuntime.updateRequirement != .none && !updateNoticeDismissed
-                   && !showTutorial && !router.isGameOnStack },
-            set: { if !$0 { updateNoticeDismissed = true } })) {
-            AppUpdateNoticeView(requirement: economyRuntime.updateRequirement) { updateNoticeDismissed = true }
-        }
+        // 1.2.1 (E1): the update notice is a Host modal. PresentationCenter
+        // waits while a round is protected or the tutorial / a sheet is up.
+        .onChange(of: economyRuntime.updateRequirement) { _ in presentUpdateNoticeIfNeeded() }
+        // 1.2.1: queued presentations wait while the tutorial or a Home sheet is up.
+        .gameplayBusy(.tutorial, isActive: showTutorial)
+        .gameplayBusy(.homeSheet, isActive: showBests)
         .navigationBarHidden(true)
         .onAppear {
             if Perf.probeEnabled { FrameMonitor.shared.context = "home" }
             profile = PlayerProfile.load() ?? PlayerProfile()
             themeManager.apply(profile: profile)
+            presentUpdateNoticeIfNeeded()
             startBadgeListeners()
             // QA-16: decode the equipped cosmetics' art and effect sprites off the
             // main thread before PLAY, so the round bootstrap only hits memory.
@@ -183,7 +192,7 @@ struct HomeView: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 )
                 .frame(width: 80, height: 80)
-                .overlay(Text("🎯").font(.system(size: 36)))
+                .overlay(ArtImage(.brandLogoMark, size: 56) { Text("🎯").font(.system(size: 36)) })
                 .shadow(color: Color(red: 0.59, green: 0.28, blue: 0.98).opacity(0.3), radius: 20)
                 .padding(.bottom, 8)
 
@@ -198,8 +207,8 @@ struct HomeView: View {
                 )
 
             if !profile.username.isEmpty {
-                let avatarEmoji = ShopItem.avatarEmoji(for: profile.equippedAvatar)
-                Text("\(avatarEmoji) \(profile.username) • Lv.\(profile.level)")
+                let avatarGlyph = AvatarView.inlineText(id: profile.equippedAvatar, size: 18)
+                Text("\(avatarGlyph) \(profile.username) • Lv.\(profile.level)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white.opacity(0.4))
                     .padding(.top, 6)
@@ -221,7 +230,9 @@ struct HomeView: View {
             }
 
             HStack(spacing: 6) {
-                Image(systemName: "dollarsign.circle.fill").font(.system(size: 12)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                ArtImage(.coinSingle, size: 16) {
+                    Image(systemName: "dollarsign.circle.fill").font(.system(size: 12)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                }
                 Text("\(profile.coins)")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
@@ -296,6 +307,22 @@ struct HomeView: View {
         }
     }
 
+    /// Update-required notice as a Host modal (once per dismissal).
+    private func presentUpdateNoticeIfNeeded() {
+        let requirement = economyRuntime.updateRequirement
+        guard requirement != .none, !updateNoticeDismissed else { return }
+        let open = openURL
+        PresentationCenter.shared.show(.modal(ModalModel(
+            title: requirement.title, message: requirement.message,
+            confirm: PresentationButton(title: "Update on the App Store",
+                                        accessibilityLabel: "Update on the App Store. Opens PerfectTap in the App Store") {
+                updateNoticeDismissed = true
+                open(AppUpdateRequirement.appStoreURL)
+            },
+            cancel: PresentationButton(title: "Keep playing", role: .cancel) { updateNoticeDismissed = true })),
+            key: "app-update-notice")
+    }
+
     // MARK: - Watch Ad for Coins
     private var watchAdForCoinsButton: some View {
         Button {
@@ -314,6 +341,9 @@ struct HomeView: View {
                     for: .homeCoins, day: day, userID: Backend.shared.currentUID)
                 let ssv = economy.rewardedVerification(for: .homeCoins, claimIndex: claimIndex,
                                                                  referenceEventKey: nil)
+                // Live intent: the player started this reward in this session.
+                let stamp = AccountSession.shared.stamp
+                if let ssv { rewardTracker.beginIntent(eventKey: ssv.eventKey, stamp: stamp) }
                 let watched = await AdManager.shared.showRewardedAd(placement: .homeCoins, verification: ssv)
                 isWatchingAd = false
                 if watched, RewardClaimLimiter.shared.record(.homeCoins, day: day, userID: Backend.shared.currentUID) {
@@ -322,10 +352,20 @@ struct HomeView: View {
                     economy.rewardedAdCompleted(.homeCoins, legacyCoins: EconomyConfig.current.homeRewardedCoins)
                     profile = PlayerProfile.load() ?? PlayerProfile()
                     homeRewardClaimedToday = true
-                    showAdReward = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                        showAdReward = false
+                    if let ssv {
+                        // Authoritative: no optimistic "+N COINS!"; "Verifying
+                        // reward…" until the server answers (4 states, §9.3).
+                        homeRewardEventKey = ssv.eventKey
+                        rewardTracker.track(eventKey: ssv.eventKey, stamp: stamp)
+                    } else {
+                        // Legacy: credited locally just now.
+                        showAdReward = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                            showAdReward = false
+                        }
                     }
+                } else if let ssv {
+                    rewardTracker.cancelIntent(eventKey: ssv.eventKey)
                 }
             }
         } label: {

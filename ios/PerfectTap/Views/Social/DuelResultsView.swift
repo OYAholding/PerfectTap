@@ -120,15 +120,15 @@ struct DuelResultsView: View {
             Group {
                 switch myResult {
                 case .win:
-                    Text("🏆 YOU WIN!")
+                    Text("\(ArtText.glyph(.resultVictory, fallback: "🏆", size: 36)) YOU WIN!")
                         .font(.system(size: 32, weight: .black)).tracking(4)
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
                 case .loss:
-                    Text("😔 You Lose")
+                    Text("\(ArtText.glyph(.resultDefeat, fallback: "😔", size: 32)) You Lose")
                         .font(.system(size: 28, weight: .black)).tracking(3)
                         .foregroundColor(.white.opacity(0.6))
                 case .tie:
-                    Text("🤝 TIE!")
+                    Text("\(ArtText.glyph(.resultDraw, fallback: "🤝", size: 32)) TIE!")
                         .font(.system(size: 28, weight: .black)).tracking(3)
                         .foregroundColor(Color(red: 0.22, green: 0.82, blue: 0.98))
                 default:
@@ -302,7 +302,7 @@ struct DuelResultsView: View {
     private func scoreColumn(name: String, avatar: String?, score: Int, isMe: Bool, isWinner: Bool) -> some View {
         VStack(spacing: 6) {
             let emoji = ShopItem.avatarEmoji(for: avatar)
-            Text(emoji).font(.system(size: 28))
+            AvatarView.orLegacy(id: avatar, size: .m) { Text(emoji).font(.system(size: 28)) }
             Text(isMe ? "You" : name)
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(isMe ? Color(red: 0.63, green: 0.45, blue: 0.98) : .white.opacity(0.5))
@@ -310,7 +310,7 @@ struct DuelResultsView: View {
                 .font(.system(size: 40, weight: .black, design: .monospaced))
                 .foregroundColor(isWinner ? Color(red: 0.98, green: 0.73, blue: 0.26) : .white)
             if isWinner {
-                Image(systemName: "trophy.fill").font(.system(size: 16)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
+                ArtImage(.trophyGold, size: 20) { Image(systemName: "trophy.fill").font(.system(size: 16)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26)) }
             }
         }
         .frame(maxWidth: .infinity)

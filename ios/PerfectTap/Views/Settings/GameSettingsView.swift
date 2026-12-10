@@ -20,7 +20,6 @@ struct GameSettingsView: View {
     @State private var profile: PlayerProfile = PlayerProfile.load() ?? PlayerProfile()
     @State private var showPrivacyPolicy = false
     @State private var showTermsOfUse = false
-    @State private var restoreMessage: String?
 
     /// Real build version (was hard-coded "1.0.0" while the app ships 1.0.2).
     static var appVersion: String {
@@ -153,13 +152,12 @@ struct GameSettingsView: View {
 
                             // Restore purchases
                             Button {
+                                // Stamp BEFORE the await (F-W2-6).
+                                let stamp = AccountSession.shared.stamp
                                 Task {
                                     let result = await PurchaseManager.shared.restorePurchases()
-                                    switch result {
-                                    case .restored(let count): restoreMessage = "Restored \(count) purchase\(count == 1 ? "" : "s")."
-                                    case .nothingToRestore: restoreMessage = "No restorable purchases were found."
-                                    case .failed(let message): restoreMessage = message
-                                    }
+                                    // 1.2.1 (E1): one summary modal through the Host.
+                                    PresentationCenter.shared.show(EconomyNotices.restoreSummary(result), stamp: stamp)
                                 }
                             } label: {
                                 HStack {
@@ -187,6 +185,10 @@ struct GameSettingsView: View {
                                 .padding(14)
                             }
                             .disabled(isDeleting)
+                        }
+                        // 1.2.1 push notifications: only when PT_PUSH_ENABLED (NO until O7).
+                        if FeatureFlags.pushEnabled {
+                            settingsSection("NOTIFICATIONS") { PushSettingsSection() }
                         }
                         // Privacy (ATT status + Google privacy choices where required)
                         settingsSection("PRIVACY") {
@@ -291,6 +293,8 @@ struct GameSettingsView: View {
         .sheet(isPresented: $showTermsOfUse) {
             LegalTextView(title: "TERMS OF USE", content: LegalContent.termsOfUse)
         }
+        // 1.2.1 (F-W2-7): Host items wait while a sheet covers it.
+        .gameplayBusy(.other, isActive: showLinkAccount || showPrivacyPolicy || showTermsOfUse)
         .alert("Delete Account?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) {}
             Button("Delete My Account", role: .destructive) {
@@ -326,12 +330,6 @@ struct GameSettingsView: View {
             }
         } message: {
             Text("Enter your password to complete account deletion.")
-        }
-        .alert(restoreMessage ?? "", isPresented: Binding(
-            get: { restoreMessage != nil },
-            set: { if !$0 { restoreMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { restoreMessage = nil }
         }
     }
 

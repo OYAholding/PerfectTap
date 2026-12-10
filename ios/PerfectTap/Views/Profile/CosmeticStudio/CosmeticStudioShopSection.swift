@@ -186,11 +186,13 @@ struct CosmeticStudioShopSection: View {
                     .background(Color.black.opacity(0.35))
             }
         }
-        .cosmeticPurchaseFlow(flow)
+        .cosmeticPurchaseFlow(flow, useHost: true)
         .sheet(item: $previewRequest, onDismiss: reload) { request in
             CosmeticPreviewStudioView(request: request)
                 .environmentObject(themeManager)
         }
+        // 1.2.1 (F-W2-7): Host items wait while the preview sheet covers it.
+        .gameplayBusy(.other, isActive: previewRequest != nil)
         .onAppear {
             flow.onChange = { reload() }
         }

@@ -53,7 +53,6 @@ struct FriendsView: View {
     @State private var addCode = ""
     @State private var isLoading = false
     @State private var errorMsg: String? = nil
-    @State private var successMsg: String? = nil
 
     // Action loading states
     @State private var processingRequestId: String? = nil
@@ -123,7 +122,6 @@ struct FriendsView: View {
                 .padding(.bottom, 8)
 
                 if let err = errorMsg { Text(err).font(.system(size: 12)).foregroundColor(.red.opacity(0.8)).padding(.bottom, 6) }
-                if let ok = successMsg { Text(ok).font(.system(size: 12)).foregroundColor(SocialStyle.green).padding(.bottom, 6) }
 
                 // Tab selector
                 tabSelector
@@ -213,6 +211,7 @@ struct FriendsView: View {
             searchResultsSection
 
             if friendProfiles.isEmpty {
+                ArtImage(.emptyFriends, size: 96, decorative: true) { EmptyView() }
                 Text("No friends yet. Send a request using their code!")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.3)).multilineTextAlignment(.center)
                     .padding(.horizontal, 40).padding(.top, 24)
@@ -282,6 +281,7 @@ struct FriendsView: View {
             } else if searchedQuery != nil {
                 socialSectionHeader("SEARCH RESULTS")
                 if searchResults.isEmpty && !isSearching {
+                    ArtImage(.emptySearch, size: 64, decorative: true) { EmptyView() }
                     Text("No players found")
                         .font(.system(size: 12)).foregroundColor(.white.opacity(0.3))
                         .padding(.vertical, 8)
@@ -412,6 +412,7 @@ struct FriendsView: View {
     private var historySection: some View {
         VStack(spacing: 8) {
             if history.isEmpty {
+                if historyLoaded { ArtImage(.emptyHistory, size: 96, decorative: true) { EmptyView() } }
                 Text(historyLoaded ? "No completed duels yet" : "Loading…")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.3))
                     .padding(.top, 24)
@@ -466,10 +467,10 @@ struct FriendsView: View {
     // MARK: - Actions
 
     private func sendRequest() async {
-        isLoading = true; errorMsg = nil; successMsg = nil
+        isLoading = true; errorMsg = nil
         do {
             try await Backend.shared.sendFriendRequest(friendCode: addCode)
-            successMsg = "Friend request sent!"
+            SocialToast.show("Friend request sent!")
             addCode = ""
         } catch {
             errorMsg = error.localizedDescription
@@ -480,11 +481,11 @@ struct FriendsView: View {
     /// Explicit Add Friend for any player (recent / history / search).
     private func addFriend(uid: String) async {
         let id = uid.lowercased()
-        processingPlayerUID = id; errorMsg = nil; successMsg = nil
+        processingPlayerUID = id; errorMsg = nil
         do {
             try await Backend.shared.sendFriendRequest(toUID: id)
             stateOverrides[id] = .pendingOut
-            successMsg = "Friend request sent!"
+            SocialToast.show("Friend request sent!")
         } catch {
             errorMsg = error.localizedDescription
         }
@@ -575,11 +576,11 @@ struct FriendsView: View {
     }
 
     private func rematch(_ entry: MatchHistoryEntry) async {
-        processingPlayerUID = entry.duelId; errorMsg = nil; successMsg = nil
+        processingPlayerUID = entry.duelId; errorMsg = nil
         do {
             _ = try await Backend.shared.sendRematch(duelId: entry.duelId)
             rematchSentDuelIds.insert(entry.duelId)
-            successMsg = "Rematch invite sent!"
+            SocialToast.show("Rematch invite sent!")
         } catch {
             errorMsg = error.localizedDescription
         }
@@ -589,10 +590,9 @@ struct FriendsView: View {
     private func acceptDuelInvite(_ invite: DuelInvitation) async {
         processingInviteId = invite.id
         do {
-            try await Backend.shared.acceptDuelInvitation(invite)
-            // Save DuelContext and route directly to game — skip lobby
-            DuelContext.save(duelId: invite.duelId, role: .guest, mode: invite.mode)
-            router.push(.game(invite.mode))
+            // Shared launch flow (C-14): accept, then DuelContext + game, only
+            // if the account did not change while waiting for the server.
+            _ = try await DuelInviteLauncher.shared.acceptIncoming(invite, router: router)
         } catch {
             errorMsg = error.localizedDescription
         }
@@ -616,23 +616,13 @@ struct FriendsView: View {
         processingInviteId = invite.id
         defer { processingInviteId = nil }
 
-        let duel = await Backend.shared.loadDuel(duelId: invite.duelId)
-        let state = invite.presentationState(
-            currentUID: Backend.shared.currentUID,
-            duel: duel,
-            isHandled: DuelInviteLaunchReceiptStore.isHandled(inviteId: invite.id, duelId: invite.duelId)
-        )
-        guard state == .readyToPlay else {
+        // Shared launch flow (C-14, DuelInviteLauncher): revalidate, receipt,
+        // DuelContext, push, then mark in progress.
+        let outcome = await DuelInviteLauncher.shared.launchOutgoing(invite, router: router)
+        if outcome == .notPlayable {
             errorMsg = "This duel is no longer playable."
-            await refreshDuelLists()
-            return
         }
-
-        DuelInviteLaunchReceiptStore.markHandled(inviteId: invite.id, duelId: invite.duelId)
-        DuelContext.save(duelId: invite.duelId, role: .host, mode: invite.mode)
-        _ = await Backend.shared.markDuelInvitationInProgress(invite.id)
-        await refreshDuelLists()
-        router.push(.game(invite.mode))
+        if outcome != .staleAccount { await refreshDuelLists() }
     }
 
     @MainActor
@@ -812,7 +802,7 @@ private struct MatchHistoryRow: View {
         let hidden = !row.canOpenProfile
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text(hidden ? "👤" : ShopItem.avatarEmoji(for: entry.opponent.avatar)).font(.system(size: 24))
+                AvatarView.orLegacy(id: hidden ? nil : entry.opponent.avatar, size: .s) { Text(hidden ? "👤" : ShopItem.avatarEmoji(for: entry.opponent.avatar)).font(.system(size: 24)) }
                     .opacity(hidden ? 0.5 : 1)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -894,7 +884,7 @@ private struct FriendRow: View {
     }
     var body: some View {
         HStack(spacing: 12) {
-            Text(avatarEmoji).font(.system(size: 28))
+            AvatarView.orLegacy(id: profile.equippedAvatar, size: .m) { Text(avatarEmoji).font(.system(size: 28)) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(profile.username).font(.system(size: 14, weight: .bold)).foregroundColor(.white)
                 Text("Lv.\(profile.level)  •  Best: \(profile.bestClassic)")
@@ -921,7 +911,7 @@ private struct IncomingRequestRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: request.fromAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.fromUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 Text("wants to be friends").font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
@@ -960,7 +950,7 @@ private struct OutgoingRequestRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: request.toAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.toUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 Text("pending...").font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
@@ -995,7 +985,7 @@ private struct IncomingDuelRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: invitation.fromAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(invitation.fromUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 if invitation.isExpired {
@@ -1044,7 +1034,7 @@ private struct OutgoingDuelRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(avatarEmoji).font(.system(size: 24))
+            AvatarView.orLegacy(id: invitation.toAvatar, size: .s) { Text(avatarEmoji).font(.system(size: 24)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(invitation.toUsername).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
                 if presentationState == .readyToPlay {

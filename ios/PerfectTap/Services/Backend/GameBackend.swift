@@ -106,6 +106,8 @@ protocol GameBackend: AnyObject {
     func startGameSession(mode: GameMode, duelId: String?) async -> String?
     func submitScore(mode: GameMode, score: Int, maxCombo: Int, taps: Int, perfects: Int, sessionId: String?) async
     func loadLeaderboard(mode: GameMode, limit: Int) async -> [(username: String, score: Int)]
+    /// 1.2.1: board rows with the server effective avatar (v2, v1 fallback). Throws on failure.
+    func loadLeaderboardEntries(mode: GameMode, limit: Int) async throws -> [LeaderboardEntry]
 
     // Duels
     func createDuel(hostName: String, hostAvatar: String?, mode: GameMode) async throws -> (duelId: String, code: String)
@@ -179,6 +181,10 @@ extension GameBackend {
     func sendRematch(duelId: String) async throws -> DuelInvitation { throw BackendError.network }
     func loadMyBests() async -> PlayerBests? { nil }
     func loadAccountEnvironment() async -> String? { nil }
+    /// Backends without v2 (Firebase, offline): the v1 rows, no avatars.
+    func loadLeaderboardEntries(mode: GameMode, limit: Int) async throws -> [LeaderboardEntry] {
+        await loadLeaderboard(mode: mode, limit: limit).map { LeaderboardEntry(username: $0.username, score: $0.score, avatar: nil) }
+    }
 }
 
 // MARK: - Shared behaviour (identical for both backends)
@@ -208,11 +214,16 @@ extension GameBackend {
     }
 
     func loadFriendsLeaderboard(friendUIDs: [String], mode: GameMode) async -> [(username: String, score: Int)] {
+        await loadFriendsLeaderboardEntries(friendUIDs: friendUIDs, mode: mode).map { ($0.username, $0.score) }
+    }
+
+    /// Friends board with each friend's own effective avatar (`socialAvatarID`, C-9).
+    func loadFriendsLeaderboardEntries(friendUIDs: [String], mode: GameMode) async -> [LeaderboardEntry] {
         guard !friendUIDs.isEmpty, !Task.isCancelled else { return [] }
         let profiles = await loadFriendProfiles(uids: friendUIDs)
         guard !Task.isCancelled else { return [] }
         return profiles
-            .map { (username: $0.username, score: $0.bestScore(for: mode)) }
+            .map { LeaderboardEntry(username: $0.username, score: $0.bestScore(for: mode), avatar: $0.socialAvatarID) }
             .filter { $0.score > 0 }
             .sorted { $0.score > $1.score }
     }

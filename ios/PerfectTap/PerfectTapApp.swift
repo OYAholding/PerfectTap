@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import GoogleMobileAds
 import FirebaseCore
 
@@ -14,7 +15,39 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         FirebaseService.connectToLocalEmulatorsIfRequested()
         // Ads are NOT started here: ConsentManager (Google UMP + Apple ATT) starts them
         // once the app is active and consent has been handled. See ConsentManager.swift.
+        // 1.2.1 push (docs/push/PUSH_1.2.1.md): only with PT_PUSH_ENABLED (NO until O7).
+        if FeatureFlags.pushEnabled {
+            UNUserNotificationCenter.current().delegate = NotificationCenterDelegateAdapter.shared
+        }
         return true
+    }
+
+    // MARK: 1.2.1 push (inert while FeatureFlags.pushEnabled is NO)
+
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        guard FeatureFlags.pushEnabled else { return }
+        Task { @MainActor in await PushRegistrar.shared.didRegister(deviceToken: deviceToken) }
+    }
+
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        guard FeatureFlags.pushEnabled else { return }
+        Task { @MainActor in PushRegistrar.shared.didFailToRegister() }
+    }
+
+    /// Silent proof-of-possession challenge (content-available, no alert).
+    func application(_ application: UIApplication,
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard FeatureFlags.pushEnabled else { completionHandler(.noData); return }
+        Task { @MainActor in
+            switch await PushRegistrar.shared.handleSilentPush(userInfo) {
+            case .newData: completionHandler(.newData)
+            case .noData:  completionHandler(.noData)
+            case .failed:  completionHandler(.failed)
+            }
+        }
     }
 }
 
@@ -28,17 +61,26 @@ struct PerfectTapApp: App {
     @StateObject private var themeManager = ThemeManager()
     @StateObject private var authVM = AuthViewModel.shared
     @StateObject private var duelAutoLaunchCoordinator = DuelAutoLaunchCoordinator()
+    // 1.2.1 presentation layer (docs/architecture/PRESENTATION_1.2.1.md).
+    @StateObject private var gameplaySafety = GameplaySafety.shared
+    @StateObject private var accountSession = AccountSession.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .modifier(PurchaseEnvironmentAlert())
+                // Single in-app presentation overlay; draws nothing (and takes no
+                // touches) when idle, and never shows while a round is protected.
+                .overlay { PresentationHost() }
                 .environmentObject(router)
                 .environmentObject(themeManager)
                 .environmentObject(authVM)
                 .environmentObject(duelAutoLaunchCoordinator)
+                .environmentObject(gameplaySafety)
+                .environmentObject(accountSession)
                 .providesEffectsLevel()
+                .onAppear { PresentationBootstrap.start(router: router) }
                 .preferredColorScheme(.dark)
                 .task {
                     FrameMonitor.shared.startIfEnabled()
@@ -58,6 +100,10 @@ struct PerfectTapApp: App {
                     }
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     await ConsentManager.shared.gatherConsentIfNeeded()
+                }
+                .task {
+                    // 1.2.1 push: no-op while PT_PUSH_ENABLED is NO.
+                    if FeatureFlags.pushEnabled { await PushRegistrar.shared.start() }
                 }
                 .task(id: authVM.currentUID) {
                     // The catalog can load before sign-in. Transaction handling
@@ -174,7 +220,8 @@ private struct DuelAutoLaunchBootstrapView: View {
             .onAppear {
                 duelAutoLaunchCoordinator.start(router: router)
             }
-            // Signed in later (e.g. launched offline): start listening then.
+            // Signed in later (e.g. launched offline): retry the listeners.
+            // Account switches themselves restart them via AccountSession.
             .onReceive(AuthViewModel.shared.$currentUID) { uid in
                 if uid != nil { duelAutoLaunchCoordinator.start(router: router) }
             }
@@ -184,73 +231,60 @@ private struct DuelAutoLaunchBootstrapView: View {
     }
 }
 
+/// Owns the SocialInbox (1.2.1 D1, plan §8.4). It no longer navigates: an
+/// accepted outgoing invite becomes a "{username} accepted, Play Now" action
+/// card (PresentationCenter, high priority) that is shown only when no round
+/// is protected and nothing is busy, after revalidation (loadDuel →
+/// readyToPlay, not expired). Only the user's tap on "Play Now" launches the
+/// duel (DuelInviteLauncher, the same flow as Friends / Player Profile).
+/// Listeners restart on every account switch (AccountSession), including
+/// sign-out without a remount, and duel local state is scoped to the account.
+/// The only automatic navigation left in the app is onGameFinished → .gameOver.
 @MainActor
 final class DuelAutoLaunchCoordinator: ObservableObject {
     private weak var router: AppRouter?
-    private var outgoingInviteListener: Any? = nil
-    private var isListening = false
+    private(set) var inbox: SocialInbox!
+    private var isStarted = false
+
+    init(backend: SocialInboxBackend? = nil,
+         session: AccountSession? = nil,
+         center: PresentationCenter? = nil,
+         launcher: DuelInviteLauncher? = nil) {
+        let usesShared = backend == nil && session == nil
+        let backend = backend ?? LiveSocialBackend.shared
+        let session = session ?? .shared
+        inbox = SocialInbox(
+            backend: backend,
+            session: session,
+            center: center ?? .shared,
+            launcher: launcher ?? (usesShared ? .shared : DuelInviteLauncher(backend: { backend }, session: { session })),
+            router: { [weak self] in self?.router })
+    }
 
     func start(router: AppRouter) {
         self.router = router
-        guard !isListening else { return }
-        outgoingInviteListener = Backend.shared.listenOutgoingDuelInvitations { [weak self] invites in
-            Task { @MainActor in
-                self?.handleOutgoingInvites(invites)
-            }
+        if isStarted {
+            inbox.ensureListening()
+        } else {
+            isStarted = true
+            inbox.start()
         }
-        // nil = no signed-in user yet (e.g. launched offline): stay retryable.
-        isListening = outgoingInviteListener != nil
+        if FeatureFlags.pushEnabled { connectPush() }
+    }
+
+    /// 1.2.1 push: notification opens go through this inbox (same cards and
+    /// dedupe keys as Realtime); resolved items leave the notification list.
+    private func connectPush() {
+        NotificationRouter.shared.handler = { [weak self] in self?.inbox }
+        inbox.onPushItemsResolved = { ids in
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        }
+        Task { await NotificationRouter.shared.handlerDidBecomeAvailable() }
     }
 
     func stop() {
-        Backend.shared.removeListener(outgoingInviteListener)
-        outgoingInviteListener = nil
+        inbox.stop()
         router = nil
-        isListening = false
-    }
-
-    private func isAutoLaunchEligibleRoute(_ route: AppRoute?) -> Bool {
-        switch route {
-        case nil:
-            return true  // Home/root
-        case .friends, .friendDetail(_), .duelLobby:
-            return true  // Duel-intent surfaces
-        default:
-            return false
-        }
-    }
-
-    private func handleOutgoingInvites(_ invites: [DuelInvitation]) {
-        guard let router else { return }
-        guard isAutoLaunchEligibleRoute(router.path.last) else { return }
-        // If a duel context already exists, let that flow finish.
-        guard DuelContext.load() == nil else { return }
-
-        let candidates = invites.filter { invite in
-            invite.status == .accepted
-                && !invite.isExpired
-                && !DuelInviteLaunchReceiptStore.isHandled(inviteId: invite.id, duelId: invite.duelId)
-        }
-        guard !candidates.isEmpty else { return }
-
-        Task {
-            for candidate in candidates {
-                let duel = await Backend.shared.loadDuel(duelId: candidate.duelId)
-                let state = candidate.presentationState(
-                    currentUID: Backend.shared.currentUID,
-                    duel: duel,
-                    isHandled: DuelInviteLaunchReceiptStore.isHandled(inviteId: candidate.id, duelId: candidate.duelId)
-                )
-                guard state == .readyToPlay else { continue }
-                guard self.isAutoLaunchEligibleRoute(router.path.last) else { return }
-                guard DuelContext.load() == nil else { return }
-
-                DuelInviteLaunchReceiptStore.markHandled(inviteId: candidate.id, duelId: candidate.duelId)
-                DuelContext.save(duelId: candidate.duelId, role: .host, mode: candidate.mode)
-                router.push(.game(candidate.mode))
-                _ = await Backend.shared.markDuelInvitationInProgress(candidate.id)
-                return
-            }
-        }
+        isStarted = false
     }
 }

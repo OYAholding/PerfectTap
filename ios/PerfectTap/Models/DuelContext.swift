@@ -114,3 +114,28 @@ struct DuelInviteLaunchReceiptStore {
         UserDefaults.standard.removeObject(forKey: handledDuelIdsKey)
     }
 }
+
+// MARK: - Owner of the local duel state (1.2.1 D1, C-13b)
+// DuelContext and the launch receipts are device-global. They are tied to the
+// account that wrote them: when a different account signs in, both are cleared,
+// so account A's context can't block account B and A's receipts never apply
+// to B. Logout alone keeps them (the next account decides). State written
+// before 1.2.1 has no owner and is adopted by the first account seen.
+enum DuelLocalStateOwner {
+    private static let ownerKey = "perfecttap_duel_state_owner"
+
+    /// Call on every account switch, before anything reads DuelContext/receipts.
+    static func adopt(accountID: String?) {
+        guard let account = AccountSession.normalize(accountID) else { return }
+        let defaults = UserDefaults.standard
+        if let owner = defaults.string(forKey: ownerKey), owner != account {
+            DuelContext.clear()
+            DuelInviteLaunchReceiptStore.clear()
+        }
+        defaults.set(account, forKey: ownerKey)
+    }
+
+    static var owner: String? { UserDefaults.standard.string(forKey: ownerKey) }
+
+    static func reset() { UserDefaults.standard.removeObject(forKey: ownerKey) }
+}

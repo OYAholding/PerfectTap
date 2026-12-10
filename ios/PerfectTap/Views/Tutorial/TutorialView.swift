@@ -42,7 +42,7 @@ struct TutorialView: View {
                 TabView(selection: $currentPage) {
                     ForEach(0..<pages.count, id: \.self) { i in
                         VStack(spacing: 24) {
-                            Text(pages[i].icon).font(.system(size: 64))
+                            ArtImage(ArtCatalog.tutorialArtID(page: i), size: 120) { Text(pages[i].icon).font(.system(size: 64)) }
                             Text(pages[i].title)
                                 .font(.system(size: 24, weight: .black))
                                 .foregroundColor(.white)
@@ -120,7 +120,11 @@ struct TutorialView: View {
                             starterItemID = id
                         } label: {
                             VStack(spacing: 5) {
-                                Text(item.icon).font(.system(size: 24))
+                                if item.category == .avatars {
+                                    AvatarView.orLegacy(id: item.id, size: .s) { Text(item.icon).font(.system(size: 24)) }
+                                } else {
+                                    Text(item.icon).font(.system(size: 24))
+                                }
                                 Text(item.name)
                                     .font(.system(size: 10, weight: .bold))
                             }
