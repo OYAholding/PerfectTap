@@ -1,6 +1,8 @@
 # PerfectTap 1.2.1: APNs push (D2), LOCAL implementation
 
-Status: **implemented locally, not deployed, flag OFF.** Nothing in this branch reaches Production, Apple Developer, or a real APNs key. Release requires owner gate **O7** (see §6).
+Status (2026-12-10, branch `g/push-on`, local only): **owner decision: push ships ON in 1.2.1. Flag ON in Release / Release-IAP, entitlements, background mode, guards and the pg_net wake-up are prepared; nothing is deployed.** Nothing in this branch reaches Production, Apple Developer, or a real APNs key. Enabling = owner steps of gate **O7** (see §6) + a reviewed merge of `g/push-on`; owner runbook: `docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md`.
+
+Previous status (2026-12-09, D2): implemented locally, not deployed, flag OFF.
 
 Governing documents:
 - `wave3-1.2.1/D0_RECHECK.md`, requirements R1–R23 (verdict `D2 LOCAL GO`).
@@ -16,13 +18,15 @@ Governing documents:
 | Part | Path |
 |---|---|
 | Migration (tables, RPCs, triggers, dispatcher SQL) | `supabase/migrations/20261212100000_push_notifications.sql` |
-| pgTAP (156 tests) | `supabase/tests/database/push_notifications.test.sql` |
+| Migration (O7 steps 9–10: pg_net wake-up from Vault, pg_cron schedules) | `supabase/migrations/20261213100000_push_wake_pg_net.sql` |
+| pgTAP | `supabase/tests/database/push_notifications.test.sql` (157), `push_hardening.test.sql` (33), `push_wake.test.sql` (33) |
 | Edge function, **not deployed** | `supabase/functions/push-dispatch/` (`index.ts`, `dispatcher.ts`, `apns.ts`, `apns_jwt.ts`, `store.ts`, `token_cache.ts`) |
 | Deno tests | `apns.test.ts`, `apns_jwt.test.ts`, `dispatcher.test.ts`, `integration.test.ts` (runs only when env-gated) |
 | iOS | `ios/PerfectTap/Services/Push/` (`PushModels`, `PushCredentialStore`, `PushBackend`, `PushRegistrar`, `NotificationRouter`), `Views/Settings/PushSettingsSection.swift` |
 | iOS hooks | `PerfectTapApp.swift` (AppDelegate callbacks, delegate install, coordinator wiring), `AuthViewModel` (sign-out / delete), `SocialInbox` (push opens, notification cleanup) |
 | iOS tests | `PushRegistrarTests`, `NotificationRoutingTests` (includes `SocialInboxPushOpenTests`) |
-| Flag | `PT_PUSH_ENABLED: "NO"` in all 5 configurations (`project.yml`). `assert-built-flags.sh` requires NO when the flag is present. DEBUG builds only: launch argument `-PTPushEnabled` turns it on for local QA |
+| Flag | `PT_PUSH_ENABLED: "YES"` in Release and Release-IAP; `"NO"` in Debug, Debug-StoreKit, Release-IAP-Staging (`project.yml`). DEBUG builds only: launch argument `-PTPushEnabled` turns it on for local / Stage 2 device QA. `assert-built-flags.sh` requires the build to agree with the flag (YES: remote-notification + production `aps-environment` for the configuration under test; NO: neither). `fastlane build` checks the signed IPA (flag YES, background mode, `aps-environment = production`) |
+| Entitlements | `PerfectTap.entitlements` (`aps-environment = development`: Debug, Debug-StoreKit, Staging); `PerfectTap.Release.entitlements` (`production`: Release, Release-IAP). `UIBackgroundModes: [remote-notification]` in `project.yml` info |
 
 ### Flow
 
@@ -30,7 +34,7 @@ Governing documents:
    - The first call creates a server installation and returns the secret **once**. The secret is stored in the Keychain with `AfterFirstUnlockThisDeviceOnly`.
    - A new (installation, token) pair is **pending**, and the server queues a silent challenge.
 2. **Proof.** The challenge push carries only `challenge_id` + `nonce`. The app calls `confirm_push_challenge` with the installation credentials and the token. The reporter's own pending binding becomes **active**.
-3. **Sending.** Triggers on `duel_invitations` and `friend_requests` write `push_outbox` and fan out deliveries **to active, eligible bindings only**. `push-dispatch` (woken by pg_net or cron after O7):
+3. **Sending.** Triggers on `duel_invitations` and `friend_requests` write `push_outbox` and fan out deliveries **to active, eligible bindings only**. `push-dispatch` is woken by `private.push_wake()` (pg_net POST, once per transaction, only when the Vault entries exist; otherwise `pg_notify`) and by the per-minute pg_cron tick when work is due (§6 steps 9–10):
    - claims deliveries;
    - revalidates in SQL at send time;
    - sends with a 10 s timeout;
@@ -85,7 +89,7 @@ Governing documents:
   - expired or no longer pending → an info toast;
   - a cold-launch tap is replayed once the inbox exists, and the account checks run at replay time.
 - **Cleanup:** when an invite or request disappears from the live lists, or an outgoing invite leaves `accepted`, the inbox removes the matching delivered notifications by identifier `<kind>:<source_id>`.
-- **No entitlement change:** `PerfectTap.entitlements` still has only Sign in with Apple. No `UIBackgroundModes`. Until O7 the flag cannot work in a shipped build, by design.
+- **Entitlements (g/push-on):** `aps-environment` development (Debug-type) / production (Release, Release-IAP) and `UIBackgroundModes: [remote-notification]`. Signed builds need the Push Notifications capability on `com.perfecttap.app` first (owner, runbook §2.1). Debug keeps the flag NO: unit / UI tests stay prompt-free and a development build never registers with the production backend unless `-PTPushEnabled` is passed.
 
 ## 4. Residual risks (documented, accepted for local)
 
@@ -116,9 +120,9 @@ Governing documents:
   - an authenticated serialization and throughput measurement (N sequential and N parallel sends with a real provider token);
   - the **pending → active conversion rate** (share of registrations whose silent challenge is confirmed within 10 min / 24 h), with an owner threshold before release.
 
-## 6. O7 checklist (owner-gated, NOT done here)
+## 6. O7 checklist (owner-gated)
 
-Each step is a separate owner decision. None was performed in D2.
+Each step is a separate owner decision. Steps marked **[prepared]** are implemented in branch `g/push-on` (local, reviewed merge); everything else is an owner action, with exact commands in `docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md`. Nothing was deployed and no Apple or Supabase cloud action was taken by an agent.
 
 **Stage 1 (no Apple key)**
 1. Deploy a temporary probe function (D0 `probe.ts`, sandbox host only), record hosted h2 + WebCrypto + `hasCreateHttpClient`, then delete it.
@@ -127,16 +131,16 @@ Each step is a separate owner decision. None was performed in D2.
 
 2. Enable the Push Notifications capability for `com.perfecttap.app`.
 3. Create an APNs auth key (`.p8`). Record the Key ID and Team ID. The key never enters the repository.
-4. Add the `aps-environment` entitlement to `PerfectTap.entitlements`: `development` for Debug, `production` via the distribution profile.
-5. Add `UIBackgroundModes: [remote-notification]` to `project.yml` info properties (needed for the silent challenge).
+4. **[prepared]** `aps-environment`: `development` in `PerfectTap.entitlements` (Debug, Debug-StoreKit, Release-IAP-Staging), `production` in `PerfectTap.Release.entitlements` (Release, Release-IAP). Unverified until the first signed `fastlane build`: whether automatic signing accepts `production` during the development-signed archive step (runbook §4.1 says what to do if not).
+5. **[prepared]** `UIBackgroundModes: [remote-notification]` in `project.yml` info properties (needed for the silent challenge).
 
 **Supabase (Production, after review)**
 
-6. Apply migration `20261212100000_push_notifications.sql`.
+6. Apply migrations `20261212100000_push_notifications.sql` and `20261213100000_push_wake_pg_net.sql` (`supabase db push --linked`, dry run first).
 7. Set function secrets: `APNS_KEY_P8` (the .p8 contents, armor optional), `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC=com.perfecttap.app`, `PUSH_DISPATCH_SECRET` (≥ 32 random characters).
 8. Deploy `push-dispatch`.
-9. Enable `pg_net`. Wire `private.push_wake()` (today it only sends `pg_notify`) to `net.http_post` to the function URL with the `x-push-dispatch-secret` header.
-10. Schedule backups with `pg_cron`: `dispatch` every minute and `sweep` daily.
+9. **[prepared]** `20261213100000_push_wake_pg_net.sql` enables `pg_net` and wires `private.push_wake()` to `net.http_post` (function URL, `x-push-dispatch-secret`, optional gateway bearer), reading everything from Supabase Vault by name (`perfecttap_push_dispatch_url`, `perfecttap_push_dispatch_secret`, `perfecttap_push_dispatch_bearer`). Without the URL + secret it stays on `pg_notify`. **Owner:** create the Vault entries (the actual switch) and verify through `net._http_response` (runbook §3.5–3.6). Kill switch: delete the URL entry.
+10. **[prepared]** pg_cron jobs `perfecttap-push-dispatch` (every minute, calls the function only when a delivery is due, a lease expired or an expired nonce is still held) and `perfecttap-push-sweep` (daily 04:41 UTC, plain SQL `private.sweep_push()`), registered idempotently by `private.push_schedule_cron()`.
 11. Confirm `log_statement` is not `all` (residual 9).
 
 **Stage 2 (real device, sandbox)**
@@ -146,7 +150,7 @@ Each step is a separate owner decision. None was performed in D2.
 
 **App release**
 
-14. Set `PT_PUSH_ENABLED: "YES"` in the release configurations and update `assert-built-flags.sh` (it currently requires NO when present).
+14. **[prepared]** `PT_PUSH_ENABLED: "YES"` in Release and Release-IAP; `assert-built-flags.sh` enforces consistency (self-test `scripts/qa/test-assert-built-flags.sh`, now also run in CI job `ios-release-build`); `fastlane build` checks the signed IPA.
 15. App Store privacy answers: no new data types (the device token is used only for app functionality).
 
 ## 7. How to run locally
@@ -158,7 +162,7 @@ Each step is a separate owner decision. None was performed in D2.
   deno check *.ts && deno lint . && deno test --allow-net=127.0.0.1 --allow-run=openssl,psql --allow-read --allow-write --allow-env
   ```
 
-- pgTAP and the Deno integration test against the isolated stack: `wave3-1.2.1/d2-stack/run.sh` (project `perfecttap-121`, ports 558xx), always through `heavy.sh`. The integration test runs only when `PUSH_IT_API`, `PUSH_IT_SERVICE_KEY` and `PUSH_IT_DB` are set (`d2-stack/it.sh` reads them from `supabase status`; they are never echoed).
+- pgTAP (incl. `push_wake.test.sql`) and the Deno integration test against the isolated stack: `wave3-1.2.1/g-push-stack/run.sh` (earlier: `d2-stack/run.sh`) (project `perfecttap-121`, ports 558xx), always through `heavy.sh`. The integration test runs only when `PUSH_IT_API`, `PUSH_IT_SERVICE_KEY` and `PUSH_IT_DB` are set (`d2-stack/it.sh` reads them from `supabase status`; they are never echoed).
 - iOS: `PushRegistrarTests`, `NotificationRoutingTests` in PerfectTapTests (offline fakes; no prompts, no network).
 
 ## 8. Local verification results (2026-12-09)
@@ -182,3 +186,14 @@ Each step is a separate owner decision. None was performed in D2.
 | PerfectTapTests (Debug, iPhone 17 Pro) | **616 executed / 2 skipped / 0 failed** (607 + 9 new PushRegistrarTests, now 32) | `ios_run2_tests.log` |
 | Release, generic iOS Simulator, unsigned | **BUILD SUCCEEDED**; extended `assert-built-flags.sh` PASS (no remote-notification background mode, no embedded entitlements, source config clean) | `ios_run1_release.log`, `ios_run1_flags.log` |
 | `scripts/qa/test-assert-built-flags.sh` | 13/13 cases | `flags_selftest.log` |
+
+### 8.2 Push ON preparation (branch `g/push-on`, 2026-12-10)
+
+| Run | Result | Log (outside the repo, `wave3-1.2.1/g-push-stack/logs/`) |
+|---|---|---|
+| Full pgTAP, isolated stack `perfecttap-121` (pg_net 0.20.4, pg_cron 1.6.4, supabase_vault 0.3.1) | Files=19, Tests=1185, **PASS** (new `push_wake` 33/33: absent-Vault no-op, partial/invalid config no-op, configured wake queues one `net.http_request_queue` row with the Vault URL + `x-push-dispatch-secret`, one wake per transaction, optional bearer, friend-request trigger path, due-work-only tick, idempotent cron jobs, privileges); queue empty after rollback | `db_run2.log` |
+| Deno integration against that stack | **7 passed / 0 failed** | `db_run2.log` |
+| `deno fmt --check` / `check` / `lint` / `test` (push-dispatch) and `scripts/qa/deno-functions.sh` | **35 passed / 0 failed / 7 ignored**; all functions ALL PASS | (console) |
+| `scripts/qa/test-assert-built-flags.sh` | **27/27** cases (13 earlier, 1 reworded: YES on a push-off build now fails for the missing background mode; 14 new) | (console) |
+| Release and Release-IAP, generic iOS Simulator, unsigned | **BUILD SUCCEEDED** (both); `assert-built-flags.sh` PASS / `--release-iap` PASS: `PT_PUSH_ENABLED = YES`, remote-notification in the built Info.plist, source `PerfectTap.Release.entitlements` = production | `ios_run1.log` |
+| Not run | PerfectTapTests (only comments changed in Swift; Debug flag unchanged), any signed build / archive (needs the owner's capability), `fastlane build` (Ruby syntax check only), upgrade-from-prod-head script | |
