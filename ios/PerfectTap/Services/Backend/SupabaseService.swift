@@ -301,7 +301,17 @@ final class SupabaseService: GameBackend {
     /// the purchase ledger idempotently (unique transaction ID).
     /// `invalid_environment` (Xcode / LocalTesting JWS, contract §5) is NOT
     /// definitive on the client: never credited and never finished, only logged.
-    static let definitiveRejections: Set<String> = [
+    ///
+    /// Server disputes: the app only sends transactions StoreKit already
+    /// verified on device, after checking the bundle, product and (for coins)
+    /// account token itself. A server reply that contradicts those checks is a
+    /// server fault, not a bad purchase (1.2.0 incident 2026-12-07: a broken
+    /// edge verifier answered `invalid_signature` to a genuine payment and the
+    /// app finished it unfulfilled). These are therefore retried like an
+    /// outage: never finished, never credited, sent again with backoff until
+    /// the server settles them. Only Apple-signed revocation finishes without
+    /// a grant.
+    static let serverDisputes: Set<String> = [
         "invalid_signature", "wrong_bundle", "invalid_transaction", "missing_account_token",
     ]
 
@@ -346,7 +356,11 @@ final class SupabaseService: GameBackend {
                 .error("verify-purchase \(code, privacy: .public) (HTTP \(httpStatus, privacy: .public)): kept unfinished, not credited")
             return .invalidEnvironment
         }
-        return definitiveRejections.contains(code) ? .rejected(code) : .unavailable
+        if serverDisputes.contains(code) {
+            os.Logger(subsystem: "com.perfecttap.app", category: "Purchases")
+                .error("verify-purchase disputed a StoreKit-verified transaction: \(code, privacy: .public) (HTTP \(httpStatus, privacy: .public)); kept unfinished, retrying")
+        }
+        return .unavailable
     }
 
     func verifyPurchase(jws: String) async -> PurchaseVerification {

@@ -344,9 +344,11 @@ final class StoreKitLifecycleTests: XCTestCase {
         let id = try await buy("com.perfecttap.skin.glitchmode", token: accountToken)
         _ = await pm.handleForTesting(try await signed(id))
         XCTAssertTrue(profile().ownedItems.contains("theme_glitch"))
-        verifier.answer = .rejected("invalid_signature")
+        // Only a server-reported revocation is a rejection; server errors such
+        // as invalid_signature map to .unavailable (SupabaseService.serverDisputes).
+        verifier.answer = .rejected("revoked")
         let outcome = await pm.handleForTesting(try await signed(id))
-        XCTAssertEqual(outcome, .rejected("invalid_signature"))
+        XCTAssertEqual(outcome, .rejected("revoked"))
         XCTAssertFalse(profile().ownedItems.contains("theme_glitch"))
     }
 

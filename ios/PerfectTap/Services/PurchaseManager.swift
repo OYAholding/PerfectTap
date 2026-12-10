@@ -107,8 +107,10 @@ enum RestorePurchasesResult: Equatable {
 //   → EconomyManager.apply → finish().
 //
 // finish() runs only after the server acknowledged the transaction (or
-// definitively rejected it). A consumable whose server call fails stays
-// unfinished and grants nothing; it is retried from Transaction.unfinished
+// reported it revoked). A server error about a transaction StoreKit already
+// verified (e.g. invalid_signature) is retried, never finished. A consumable
+// whose server call fails stays unfinished and grants nothing; it is retried
+// from Transaction.unfinished
 // after an app kill, on foreground and with backoff. A non-consumable is
 // granted locally from Apple's signed history while the server is unreachable
 // (restore must never be blocked) and finished once the server acknowledges.
