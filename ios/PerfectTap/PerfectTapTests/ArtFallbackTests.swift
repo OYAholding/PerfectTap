@@ -36,7 +36,7 @@ final class ArtFallbackTests: XCTestCase {
     }
 
     func testUnapprovedFallsBackEvenWithImage() {
-        // Real catalog: every entry is not-started today (O3 open).
+        // Real catalog: nothing is approved today (O3 open); some entries may be master-received.
         for entry in ArtCatalog.entries {
             XCTAssertNil(ArtResolver.imageName(entry.id, imageExists: allImages), entry.id.rawValue)
         }

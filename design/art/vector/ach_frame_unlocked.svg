@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<circle cx="32" cy="32" r="24" fill="none" stroke="#FABA42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="32" cy="32" r="19.5" fill="none" stroke="#FF8A1F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="22.25" cy="58.78" rx="3.6" ry="1.7" transform="rotate(-5 22.25 58.78)" fill="#FABA42"/>
+<ellipse cx="16.06" cy="55.63" rx="3.6" ry="1.7" transform="rotate(9 16.06 55.63)" fill="#FABA42"/>
+<ellipse cx="10.82" cy="51.07" rx="3.6" ry="1.7" transform="rotate(23 10.82 51.07)" fill="#FABA42"/>
+<ellipse cx="6.84" cy="45.38" rx="3.6" ry="1.7" transform="rotate(37 6.84 45.38)" fill="#FABA42"/>
+<ellipse cx="4.35" cy="38.89" rx="3.6" ry="1.7" transform="rotate(51 4.35 38.89)" fill="#FABA42"/>
+<ellipse cx="41.75" cy="58.78" rx="3.6" ry="1.7" transform="rotate(185 41.75 58.78)" fill="#FABA42"/>
+<ellipse cx="47.94" cy="55.63" rx="3.6" ry="1.7" transform="rotate(171 47.94 55.63)" fill="#FABA42"/>
+<ellipse cx="53.18" cy="51.07" rx="3.6" ry="1.7" transform="rotate(157 53.18 51.07)" fill="#FABA42"/>
+<ellipse cx="57.16" cy="45.38" rx="3.6" ry="1.7" transform="rotate(143 57.16 45.38)" fill="#FABA42"/>
+<ellipse cx="59.65" cy="38.89" rx="3.6" ry="1.7" transform="rotate(129 59.65 38.89)" fill="#FABA42"/>
+<path d="M32 0L33.35 3.64L37.23 3.8L34.19 6.21L35.23 9.95L32 7.8L28.77 9.95L29.81 6.21L26.77 3.8L30.65 3.64Z" fill="#FABA42"/>
+</svg>

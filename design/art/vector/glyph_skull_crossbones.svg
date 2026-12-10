@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path d="M12 42L52 58" fill="none" stroke="#FABA42" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 58L52 42" fill="none" stroke="#FABA42" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="10" cy="40" r="4.2" fill="#FABA42"/>
+<circle cx="10" cy="60" r="4.2" fill="#FABA42"/>
+<circle cx="54" cy="40" r="4.2" fill="#FABA42"/>
+<circle cx="54" cy="60" r="4.2" fill="#FABA42"/>
+<path d="M18 24A14 14 0 1 1 46 24L46 30Q46 33 43 33L41 33L41 38L23 38L23 33L21 33Q18 33 18 30ZM21.8 25a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0ZM33.8 25a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0Z" fill="#FABA42" fill-rule="evenodd"/>
+</svg>
