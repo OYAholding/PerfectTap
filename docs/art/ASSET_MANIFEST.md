@@ -107,62 +107,62 @@ Release gate: an asset is release-required when the app's `MARKETING_VERSION` (`
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `mode_classic` | vector | not-started | 44 | universal | 🎯 (2 files) | Classic mode |
-| `mode_endless` | vector | not-started | 44 | universal | 🔄 (2 files) | Endless mode |
-| `mode_timed` | vector | not-started | 44 | universal | ⏱️ (2 files) | Timed mode |
-| `mode_sudden_death` | vector | not-started | 44 | universal | 💀 (2 files) | Sudden Death mode |
-| `mode_combo_frenzy` | vector | not-started | 44 | universal | 🔗 (2 files) | Combo Frenzy mode |
-| `mode_zen` | vector | not-started | 44 | universal | 🍃 (2 files) | Zen mode |
-| `mode_duel` | vector | not-started | 44 | universal | ⚔️ (2 files) | Duel mode |
-| `mode_precision` | vector | not-started | 44 | universal | 🔬 (2 files) | Precision mode |
-| `mode_chaos` | vector | not-started | 44 | universal | 🌀 (2 files) | Chaos mode |
-| `mode_mirror` | vector | not-started | 44 | universal | 🪞 (2 files) | Mirror mode |
-| `mode_invisible_zone` | vector | not-started | 44 | universal | 👁️ (2 files) | Invisible Zone mode |
-| `mode_rush` | vector | not-started | 44 | universal | ⚡ (2 files) | Rush mode |
-| `mode_hardcore_combo` | vector | not-started | 44 | universal | 🔥 (2 files) | Hardcore Combo mode |
-| `mode_tiny_window` | vector | not-started | 44 | universal | 🪡 (2 files) | Tiny Window mode |
-| `mode_focus` | vector | not-started | 44 | universal | 🧘 (2 files) | Focus mode |
-| `mode_practice` | vector | not-started | 44 | universal | 📈 (2 files) | Practice mode |
+| `mode_classic` | vector | master-received | 44 | universal | 🎯 (2 files) | Classic mode |
+| `mode_endless` | vector | master-received | 44 | universal | 🔄 (2 files) | Endless mode |
+| `mode_timed` | vector | master-received | 44 | universal | ⏱️ (2 files) | Timed mode |
+| `mode_sudden_death` | vector | master-received | 44 | universal | 💀 (2 files) | Sudden Death mode |
+| `mode_combo_frenzy` | vector | master-received | 44 | universal | 🔗 (2 files) | Combo Frenzy mode |
+| `mode_zen` | vector | master-received | 44 | universal | 🍃 (2 files) | Zen mode |
+| `mode_duel` | vector | master-received | 44 | universal | ⚔️ (2 files) | Duel mode |
+| `mode_precision` | vector | master-received | 44 | universal | 🔬 (2 files) | Precision mode |
+| `mode_chaos` | vector | master-received | 44 | universal | 🌀 (2 files) | Chaos mode |
+| `mode_mirror` | vector | master-received | 44 | universal | 🪞 (2 files) | Mirror mode |
+| `mode_invisible_zone` | vector | master-received | 44 | universal | 👁️ (2 files) | Invisible Zone mode |
+| `mode_rush` | vector | master-received | 44 | universal | ⚡ (2 files) | Rush mode |
+| `mode_hardcore_combo` | vector | master-received | 44 | universal | 🔥 (2 files) | Hardcore Combo mode |
+| `mode_tiny_window` | vector | master-received | 44 | universal | 🪡 (2 files) | Tiny Window mode |
+| `mode_focus` | vector | master-received | 44 | universal | 🧘 (2 files) | Focus mode |
+| `mode_practice` | vector | master-received | 44 | universal | 📈 (2 files) | Practice mode |
 
 ## A11 Glyphs (achievements, quests, challenges, season) (27)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `glyph_timer` | vector | not-started | 20 | universal | ⏱️ (3 files) | Timer |
-| `glyph_skull_crossbones` | vector | not-started | 20 | universal | ☠️ (1 file) | Skull and crossbones |
-| `glyph_infinity` | vector | not-started | 20 | universal | ♾️ (1 file) | Infinity |
-| `glyph_swords` | vector | not-started | 20 | universal | ⚔️ (2 files) | Crossed swords |
-| `glyph_chain` | vector | not-started | 20 | universal | ⛓️ (3 files) | Chain |
-| `glyph_star` | vector | not-started | 20 | universal | ⭐ ★ (4 files) | Star |
-| `glyph_star_glow` | vector | not-started | 20 | universal | 🌟 (3 files) | Glowing star |
-| `glyph_military_medal` | vector | not-started | 20 | universal | 🎖️ (1 file) | Military medal |
-| `glyph_gamepad` | vector | not-started | 20 | universal | 🎮 (2 files) | Gamepad |
-| `glyph_target` | vector | not-started | 20 | universal | 🎯 (4 files) | Target |
-| `glyph_medal` | vector | not-started | 20 | universal | 🏅 (1 file) | Medal |
-| `glyph_fist` | vector | not-started | 20 | universal | 👊 (1 file) | Fist |
-| `glyph_skull` | vector | not-started | 20 | universal | 💀 (3 files) | Skull |
-| `glyph_burst` | vector | not-started | 20 | universal | 💥 (2 files) | Burst |
-| `glyph_sparkle` | vector | not-started | 20 | universal | 💫 (2 files) | Sparkle |
-| `glyph_money_bag` | vector | not-started | 20 | universal | 💰 (1 file) | Money bag |
-| `glyph_link` | vector | not-started | 20 | universal | 🔗 (4 files) | Link |
-| `glyph_fire` | vector | not-started | 20 | universal | 🔥 (3 files) | Fire |
-| `glyph_trident` | vector | not-started | 20 | universal | 🔱 (2 files) | Trident |
-| `glyph_joystick` | vector | not-started | 20 | universal | 🕹️ (2 files) | Joystick |
-| `glyph_coin_rain` | vector | not-started | 20 | universal | 🤑 (1 file) | Coin rain |
-| `glyph_eagle` | vector | not-started | 20 | universal | 🦅 (1 file) | Eagle |
-| `glyph_speed` | vector | not-started | 20 | universal | 💨 (1 file) | Speed |
-| `glyph_hundred` | vector | not-started | 20 | universal | 💯 (1 file) | Hundred |
-| `glyph_shield` | vector | not-started | 20 | universal | 🛡️ (1 file) | Shield |
-| `glyph_bolt` | vector | not-started | 20 | universal | ⚡ (2 files) | Lightning bolt |
-| `glyph_trend` | vector | not-started | 20 | universal | 📈 (1 file) | Trend |
+| `glyph_timer` | vector | master-received | 20 | universal | ⏱️ (3 files) | Timer |
+| `glyph_skull_crossbones` | vector | master-received | 20 | universal | ☠️ (1 file) | Skull and crossbones |
+| `glyph_infinity` | vector | master-received | 20 | universal | ♾️ (1 file) | Infinity |
+| `glyph_swords` | vector | master-received | 20 | universal | ⚔️ (2 files) | Crossed swords |
+| `glyph_chain` | vector | master-received | 20 | universal | ⛓️ (3 files) | Chain |
+| `glyph_star` | vector | master-received | 20 | universal | ⭐ ★ (4 files) | Star |
+| `glyph_star_glow` | vector | master-received | 20 | universal | 🌟 (3 files) | Glowing star |
+| `glyph_military_medal` | vector | master-received | 20 | universal | 🎖️ (1 file) | Military medal |
+| `glyph_gamepad` | vector | master-received | 20 | universal | 🎮 (2 files) | Gamepad |
+| `glyph_target` | vector | master-received | 20 | universal | 🎯 (4 files) | Target |
+| `glyph_medal` | vector | master-received | 20 | universal | 🏅 (1 file) | Medal |
+| `glyph_fist` | vector | master-received | 20 | universal | 👊 (1 file) | Fist |
+| `glyph_skull` | vector | master-received | 20 | universal | 💀 (3 files) | Skull |
+| `glyph_burst` | vector | master-received | 20 | universal | 💥 (2 files) | Burst |
+| `glyph_sparkle` | vector | master-received | 20 | universal | 💫 (2 files) | Sparkle |
+| `glyph_money_bag` | vector | master-received | 20 | universal | 💰 (1 file) | Money bag |
+| `glyph_link` | vector | master-received | 20 | universal | 🔗 (4 files) | Link |
+| `glyph_fire` | vector | master-received | 20 | universal | 🔥 (3 files) | Fire |
+| `glyph_trident` | vector | master-received | 20 | universal | 🔱 (2 files) | Trident |
+| `glyph_joystick` | vector | master-received | 20 | universal | 🕹️ (2 files) | Joystick |
+| `glyph_coin_rain` | vector | master-received | 20 | universal | 🤑 (1 file) | Coin rain |
+| `glyph_eagle` | vector | master-received | 20 | universal | 🦅 (1 file) | Eagle |
+| `glyph_speed` | vector | master-received | 20 | universal | 💨 (1 file) | Speed |
+| `glyph_hundred` | vector | master-received | 20 | universal | 💯 (1 file) | Hundred |
+| `glyph_shield` | vector | master-received | 20 | universal | 🛡️ (1 file) | Shield |
+| `glyph_bolt` | vector | master-received | 20 | universal | ⚡ (2 files) | Lightning bolt |
+| `glyph_trend` | vector | master-received | 20 | universal | 📈 (1 file) | Trend |
 
 ## A12 Frames and badges (3)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `ach_frame_unlocked` | vector | not-started | 64 | universal | (1 file) | Achievement unlocked |
-| `ach_frame_locked` | vector | not-started | 64 | universal | (1 file) | Achievement locked |
-| `badge_h2h` | vector | not-started | 32 | universal | - | Head to head badge |
+| `ach_frame_unlocked` | vector | master-received | 64 | universal | (1 file) | Achievement unlocked |
+| `ach_frame_locked` | vector | master-received | 64 | universal | (1 file) | Achievement locked |
+| `badge_h2h` | vector | master-received | 32 | universal | - | Head to head badge |
 
 ## B1 Inactive avatars (10)
 
