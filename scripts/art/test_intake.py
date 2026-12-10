@@ -51,6 +51,20 @@ class Fixture:
         for d in (intake.MASTERS, intake.VECTORS):
             os.makedirs(self.path(d))
             open(os.path.join(self.path(d), ".gitkeep"), "w").close()
+        self.reset_statuses()
+
+    def reset_statuses(self) -> None:
+        """Start every case from a clean baseline (all not-started, no provenance), whatever
+        the real repository's statuses are, because the drop folders start empty."""
+        m = self.manifest()
+        swift = self.read(vm.CATALOG_SWIFT)
+        for a in m["assets"]:
+            a["status"], a["provenance"] = "not-started", {}
+            swift = intake.set_swift_status(swift, a["id"], "not-started")
+        vm.write_text(self.path(vm.MANIFEST), intake.manifest_text(m))
+        vm.write_text(self.path(vm.CATALOG_SWIFT), swift)
+        errors, _ = vm.validate(self.root, write_md=True)
+        assert not errors, errors
 
     def path(self, rel: str) -> str:
         return os.path.join(self.root, rel)
