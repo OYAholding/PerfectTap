@@ -133,7 +133,13 @@ final class CosmeticStudioQAUITests: XCTestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         preview.tap()
         let tryBoom = app.buttons["Try the whole Boom Mode collection"]
-        if tryBoom.waitForExistence(timeout: 5) { tryBoom.tap() }
+        if tryBoom.waitForExistence(timeout: 5) {
+            // On 375 pt wide phones (iPhone SE) the Boom chip starts off screen in the
+            // horizontal "TRY WHOLE COLLECTION" scroller: scroll it into view first.
+            let chips = app.scrollViews.containing(.button, identifier: "Try the whole Boom Mode collection").firstMatch
+            for _ in 0..<3 where !tryBoom.isHittable && chips.exists { chips.swipeLeft() }
+            tryBoom.tap()
+        }
         sleep(1)
         let previewButton = app.buttons["Tap button preview"]
         if previewButton.exists { previewButton.tap(); usleep(200_000) }
