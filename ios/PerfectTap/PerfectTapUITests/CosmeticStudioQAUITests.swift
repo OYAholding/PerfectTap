@@ -135,9 +135,18 @@ final class CosmeticStudioQAUITests: XCTestCase {
         let tryBoom = app.buttons["Try the whole Boom Mode collection"]
         if tryBoom.waitForExistence(timeout: 5) {
             // On 375 pt wide phones (iPhone SE) the Boom chip starts off screen in the
-            // horizontal "TRY WHOLE COLLECTION" scroller: scroll it into view first.
-            let chips = app.scrollViews.containing(.button, identifier: "Try the whole Boom Mode collection").firstMatch
-            for _ in 0..<3 where !tryBoom.isHittable && chips.exists { chips.swipeLeft() }
+            // horizontal "TRY WHOLE COLLECTION" scroller. Drag that row (not the page's
+            // vertical scroll view) leftwards, starting on the first chip, until the
+            // Boom chip lies fully inside the window.
+            let window = app.windows.firstMatch.frame
+            let firstChip = app.buttons["Try the whole Quack Attack collection"]
+            var attempts = 0
+            while tryBoom.frame.maxX > window.maxX - 4, firstChip.exists, attempts < 4 {
+                let start = firstChip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -200, dy: 0)))
+                attempts += 1
+            }
+            XCTAssertLessThanOrEqual(tryBoom.frame.maxX, window.maxX, "Boom chip still off screen after scrolling the chip row")
             tryBoom.tap()
         }
         sleep(1)
