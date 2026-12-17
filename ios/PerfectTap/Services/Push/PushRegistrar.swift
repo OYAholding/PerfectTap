@@ -5,8 +5,8 @@ import UserNotifications
 
 // MARK: - 1.2.1 push: registration, proof-of-possession, sign-out
 //
-// docs/push/PUSH_1.2.1.md. Behind FeatureFlags.pushEnabled (NO in every
-// configuration until O7). With the flag off nothing here runs: no permission
+// docs/push/PUSH_1.2.1.md. Behind FeatureFlags.pushEnabled (YES in Release /
+// Release-IAP, NO in Debug unless -PTPushEnabled). With the flag off nothing here runs: no permission
 // prompt, no APNs registration, no server call.
 //
 // Server model (D0 report §10): a new (installation, token) pair is PENDING
@@ -70,6 +70,13 @@ final class PushRegistrar: ObservableObject {
     @Published private(set) var isOptedIn: Bool
     /// The device's binding for the current account is active (proof done).
     @Published private(set) var isBindingActive = false
+    /// Last known iOS notification authorization (refreshAuthorization()).
+    /// nil until checked; false when the user turned notifications off for the
+    /// app in iOS Settings. The opt-in and the server binding are kept as they
+    /// are (no automatic unregister): turning it back on in iOS resumes push.
+    @Published private(set) var isSystemAuthorized: Bool?
+    /// Opted in here AND not known to be blocked in iOS Settings (Settings UI).
+    var isEffectivelyOn: Bool { isOptedIn && isSystemAuthorized != false }
 
     private let isEnabled: () -> Bool
     private let backendProvider: () -> PushBackend?
@@ -157,6 +164,15 @@ final class PushRegistrar: ObservableObject {
         await resume()
     }
 
+    /// Re-reads the iOS authorization (Settings appear, scene becomes active).
+    @discardableResult
+    func refreshAuthorization() async -> Bool {
+        guard isEnabled() else { return false }
+        let authorized = await system.authorizationStatus() == .authorized
+        if isSystemAuthorized != authorized { isSystemAuthorized = authorized }
+        return authorized
+    }
+
     // MARK: Opt-in / out (Settings)
 
     /// Asks iOS for permission ONLY here, after the user turned push on.
@@ -165,6 +181,7 @@ final class PushRegistrar: ObservableObject {
         guard isEnabled() else { return false }
         let status = await system.authorizationStatus()
         let granted = status == .authorized ? true : (status == .notDetermined ? await system.requestAuthorization() : false)
+        isSystemAuthorized = granted
         guard granted else { return false }
         setOptedIn(true)
         system.registerForRemoteNotifications()

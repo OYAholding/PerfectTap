@@ -15,7 +15,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         FirebaseService.connectToLocalEmulatorsIfRequested()
         // Ads are NOT started here: ConsentManager (Google UMP + Apple ATT) starts them
         // once the app is active and consent has been handled. See ConsentManager.swift.
-        // 1.2.1 push (docs/push/PUSH_1.2.1.md): only with PT_PUSH_ENABLED (NO until O7).
+        // 1.2.1 push (docs/push/PUSH_1.2.1.md): only with PT_PUSH_ENABLED (YES in Release / Release-IAP, NO in Debug).
         if FeatureFlags.pushEnabled {
             UNUserNotificationCenter.current().delegate = NotificationCenterDelegateAdapter.shared
         }

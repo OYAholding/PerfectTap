@@ -556,6 +556,111 @@ final class PushRegistrarTests: XCTestCase {
         XCTAssertEqual(system.registerCalls, before + 1, "permission revoked in iOS Settings: no registration")
     }
 
+    // MARK: Local acceptance gaps (docs/push/PUSH_LOCAL_ACCEPTANCE_1.2.1.he.md)
+
+    /// Shared device: when another account becomes current, alerts already
+    /// delivered for the previous account are removed, the previous binding is
+    /// never routed for the new account, and the new account never unregisters
+    /// the previous account's binding (that is the previous owner's call, R19).
+    func testAccountSwitchClearsThePreviousAccountsAlertsAndNeverUsesItsBinding() async {
+        let r = await optedInRegistrar()
+        await r.start()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        XCTAssertEqual(r.bindingID(for: uidA), binding1)
+        let removedBefore = system.removedAll
+
+        backend.currentUID = uidB
+        session.accountDidChange(to: uidB)
+        for _ in 0..<20 { await Task.yield() }
+
+        XCTAssertEqual(system.removedAll, removedBefore + 1, "A's delivered alerts are cleared")
+        XCTAssertNil(r.bindingID(for: uidB), "B has no binding until it registers its own")
+        XCTAssertFalse(backend.calls.contains { $0.hasPrefix("unregister:") })
+    }
+
+    /// Permission denied from the Settings toggle: the toggle stays off, an
+    /// explanation is shown, nothing is registered or fetched, no crash.
+    func testSettingsToggleWithDeniedPermissionStaysOffAndExplains() async {
+        system.grant = false
+        let r = makeRegistrar()
+        let model = PushSettingsModel(registrar: r)
+        await model.setEnabled(true)
+        XCTAssertFalse(model.isOptedIn)
+        XCTAssertFalse(model.canSetNames)
+        XCTAssertNotNil(model.message)
+        XCTAssertFalse(model.isBusy)
+        XCTAssertEqual(system.registerCalls, 0)
+        await model.load()
+        XCTAssertEqual(model.preferences, .off)
+        XCTAssertEqual(backend.calls, [], "nothing registered or fetched while off")
+
+        // Already denied in iOS Settings: no second prompt, still off.
+        await model.setEnabled(true)
+        XCTAssertFalse(model.isOptedIn)
+        XCTAssertEqual(system.authorizationRequests, 1)
+        XCTAssertEqual(system.registerCalls, 0)
+    }
+
+    /// Notifications turned off for the app in iOS Settings after opting in:
+    /// on Settings appear / scene active the toggle shows off with the
+    /// "iOS Settings" message; the opt-in and the server binding are kept
+    /// (no automatic unregister), and turning iOS back on shows it on again.
+    func testSettingsReflectsPermissionRevokedInIOSWithoutUnregistering() async {
+        let r = await optedInRegistrar()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        let model = PushSettingsModel(registrar: r)
+        await model.load()
+        XCTAssertTrue(model.isOptedIn)
+        XCTAssertNil(model.message)
+
+        system.status = .denied
+        await model.refresh()
+        XCTAssertFalse(model.isOptedIn, "the toggle reflects iOS Settings")
+        XCTAssertFalse(model.canSetNames)
+        XCTAssertEqual(model.message, PushSettingsModel.blockedInIOSMessage)
+        XCTAssertEqual(r.isSystemAuthorized, false)
+        XCTAssertTrue(r.isOptedIn, "the opt-in is kept")
+        XCTAssertEqual(store.binding?.bindingID, binding1, "binding kept locally")
+        XCTAssertTrue(backend.unregistered.isEmpty, "no automatic server unregister")
+        let callsWhileBlocked = backend.calls.count
+        await model.load()
+        XCTAssertEqual(backend.calls.count, callsWhileBlocked, "no preference fetch while blocked")
+        XCTAssertEqual(system.authorizationRequests, 0, "never prompts on refresh")
+
+        system.status = .authorized
+        await model.load()
+        XCTAssertTrue(model.isOptedIn, "back on once iOS allows it again")
+        XCTAssertNil(model.message)
+        XCTAssertEqual(backend.calls.last, "getPrefs:\(binding1)")
+    }
+
+    func testRefreshAuthorizationIsInertWhenFlagOff() async {
+        enabled = false
+        system.status = .denied
+        let r = makeRegistrar()
+        let ok = await r.refreshAuthorization()
+        XCTAssertFalse(ok)
+        XCTAssertNil(r.isSystemAuthorized)
+    }
+
+    /// Turning push off in Settings releases this device's binding on the
+    /// server and leaves the toggle off.
+    func testSettingsToggleOffReleasesTheBinding() async {
+        system.status = .authorized
+        let r = makeRegistrar()
+        let model = PushSettingsModel(registrar: r)
+        await model.setEnabled(true)
+        XCTAssertTrue(model.isOptedIn)
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        await model.setEnabled(false)
+        XCTAssertFalse(model.isOptedIn)
+        XCTAssertEqual(backend.unregistered, [binding1])
+        XCTAssertNil(store.binding)
+    }
+
     // MARK: Preferences
 
     func testPreferencesUseThisDevicesBindingAndDefaultOff() async throws {

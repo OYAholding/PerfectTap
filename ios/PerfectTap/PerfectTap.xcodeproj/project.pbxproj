@@ -1602,7 +1602,7 @@
 				PT_BACKEND = supabase;
 				PT_COSMETIC_STUDIO_ENABLED = YES;
 				PT_EMAIL_OTP_ENABLED = NO;
-				PT_PUSH_ENABLED = NO;
+				PT_PUSH_ENABLED = YES;
 				SDKROOT = auto;
 				SUPABASE_PUBLISHABLE_KEY = sb_publishable_F6bkQwmaoL_yAi1N3iElGQ_2HVEH8xV;
 				SUPABASE_URL = "https://pgvtaotdyspwnpqtxpju.supabase.co";
@@ -2059,7 +2059,7 @@
 				PT_BACKEND = supabase;
 				PT_COSMETIC_STUDIO_ENABLED = YES;
 				PT_EMAIL_OTP_ENABLED = NO;
-				PT_PUSH_ENABLED = NO;
+				PT_PUSH_ENABLED = YES;
 				SDKROOT = auto;
 				SUPABASE_PUBLISHABLE_KEY = sb_publishable_F6bkQwmaoL_yAi1N3iElGQ_2HVEH8xV;
 				SUPABASE_URL = "https://pgvtaotdyspwnpqtxpju.supabase.co";

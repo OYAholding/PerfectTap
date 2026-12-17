@@ -186,7 +186,7 @@ struct GameSettingsView: View {
                             }
                             .disabled(isDeleting)
                         }
-                        // 1.2.1 push notifications: only when PT_PUSH_ENABLED (NO until O7).
+                        // 1.2.1 push notifications: only when PT_PUSH_ENABLED (YES in Release / Release-IAP).
                         if FeatureFlags.pushEnabled {
                             settingsSection("NOTIFICATIONS") { PushSettingsSection() }
                         }

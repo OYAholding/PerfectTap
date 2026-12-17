@@ -181,6 +181,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Built-flags guard self-test (push off = inert, push on = background mode + aps-environment entitlement)
+        run: scripts/qa/test-assert-built-flags.sh
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project
@@ -193,7 +195,7 @@ jobs:
           xcodebuild build -project PerfectTap.xcodeproj -scheme PerfectTap -configuration Release \
             -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation -skipMacroValidation | tail -40
-      - name: Built Release has every monetization flag = NO and Cosmetic Studio = YES
+      - name: Built Release has every monetization flag = NO, Cosmetic Studio = YES, push consistent (PT_PUSH_ENABLED vs background mode / aps-environment)
         run: scripts/qa/assert-built-flags.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/PerfectTap.app"
       - name: Release-IAP build (iOS Simulator, unsigned)
         working-directory: ios/PerfectTap
@@ -202,5 +204,5 @@ jobs:
           xcodebuild build -project PerfectTap.xcodeproj -scheme PerfectTap -configuration Release-IAP \
             -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation -skipMacroValidation | tail -40
-      - name: Built Release-IAP has the server-gated IAP ceiling, economy capability and Cosmetic Studio = YES
+      - name: Built Release-IAP has the server-gated IAP ceiling, economy capability and Cosmetic Studio = YES, push consistent
         run: scripts/qa/assert-built-flags.sh --release-iap "$RUNNER_TEMP/dd/Build/Products/Release-IAP-iphonesimulator/PerfectTap.app"

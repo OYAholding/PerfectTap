@@ -14,12 +14,25 @@
 #   the production Supabase URL must be https (never a local staging backend).
 # A missing key always fails (a release artifact must state every flag), except the
 # feature flags in OFF_IF_PRESENT, which must be NO when present (absent = off).
-# Push inert (F-D2-7): while PT_PUSH_ENABLED is NO or absent, the built app must
-#   have no remote-notification UIBackgroundModes and no aps-environment in its
-#   embedded entitlements (signed builds; unsigned builds embed none), and the
-#   source it was built from (ios/ project.yml, Info.plist, *.entitlements,
-#   project.pbxproj; root overridable with PT_FLAGS_SOURCE_ROOT, self-test:
-#   scripts/qa/test-assert-built-flags.sh) must declare neither.
+# Push consistency (F-D2-7, 1.2.1 push ON). PT_PUSH_ENABLED may be YES or NO
+#   (absent = NO), but the build must agree with it:
+#   * NO / absent (push inert): the built app has no remote-notification
+#     UIBackgroundModes and no aps-environment in its embedded entitlements
+#     (signed builds; unsigned builds embed none), and the source it was built
+#     from (ios/ project.yml, Info.plist, *.entitlements, project.pbxproj) declares
+#     neither.
+#   * YES (push on): the built Info.plist UIBackgroundModes contains
+#     remote-notification, and the entitlements file that project.pbxproj assigns
+#     to the configuration under test (Release, or Release-IAP with --release-iap)
+#     declares aps-environment = development (standard automatic signing: builds
+#     and archives are development-signed; the App Store export rewrites it to
+#     production from the distribution profile). A SIGNED app with embedded
+#     entitlements must carry aps-environment = production, i.e. this guard on a
+#     signed app is meant for the exported App Store build (fastlane build checks
+#     the same in the IPA); an unsigned or development-signed archive app is
+#     checked through the source entitlements.
+#   Any other PT_PUSH_ENABLED value fails. Source root overridable with
+#   PT_FLAGS_SOURCE_ROOT; self-test: scripts/qa/test-assert-built-flags.sh.
 set -euo pipefail
 MODE="release"
 if [[ "${1:-}" == "--release-iap" ]]; then MODE="release-iap"; shift; fi
@@ -53,14 +66,18 @@ expect PT_IAP_LOCAL_STOREKIT_TESTING NO
 expect PT_COSMETIC_STUDIO_ENABLED YES
 url="$(read_key SUPABASE_URL || true)"
 if [[ "$url" == https://*.supabase.co ]]; then echo "  ok   SUPABASE_URL = $url"; else echo "  FAIL SUPABASE_URL = '${url:-<missing>}' (want the https production project)"; fail=1; fi
-OFF_IF_PRESENT=(PT_EMAIL_OTP_ENABLED PT_PUSH_ENABLED)
+OFF_IF_PRESENT=(PT_EMAIL_OTP_ENABLED)
 for f in "${OFF_IF_PRESENT[@]}"; do
   if v="$(read_key "$f")"; then expect "$f" NO; else echo "  ok   $f absent (off)"; fi
 done
-# --- push inert while PT_PUSH_ENABLED is NO/absent (F-D2-7) ---------------------
+# --- push: build must agree with PT_PUSH_ENABLED (F-D2-7) ----------------------
+bad() { echo "  FAIL $1"; fail=1; }
+SRC="${PT_FLAGS_SOURCE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}/ios/PerfectTap"
 push_v="$(read_key PT_PUSH_ENABLED || true)"
-if [[ -z "$push_v" ]] || is_no "$push_v"; then
-  bad() { echo "  FAIL $1"; fail=1; }
+if [[ -n "$push_v" ]] && ! is_no "$push_v" && ! is_yes "$push_v"; then
+  bad "PT_PUSH_ENABLED = '$push_v' (want YES or NO)"
+elif [[ -z "$push_v" ]] || is_no "$push_v"; then
+  echo "  ok   PT_PUSH_ENABLED = ${push_v:-<absent>} (push off: checking push is inert)"
   if /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" 2>/dev/null | grep -qw "remote-notification"; then
     bad "built Info.plist UIBackgroundModes contains remote-notification (push is off)"
   else
@@ -77,7 +94,6 @@ if [[ -z "$push_v" ]] || is_no "$push_v"; then
     echo "  ok   no embedded entitlements (unsigned build): source entitlements checked below"
   fi
   rm -f "$ent"
-  SRC="${PT_FLAGS_SOURCE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}/ios/PerfectTap"
   if [[ -f "$SRC/project.yml" ]]; then
     src_bad=0
     while IFS= read -r -d '' e; do
@@ -101,6 +117,45 @@ if [[ -z "$push_v" ]] || is_no "$push_v"; then
     [[ $src_bad -eq 0 ]] && echo "  ok   source config ($SRC): no aps-environment, no remote-notification background mode"
   else
     bad "source config not found at $SRC (set PT_FLAGS_SOURCE_ROOT)"
+  fi
+else
+  echo "  ok   PT_PUSH_ENABLED = $push_v (push on: checking background mode + aps-environment entitlement)"
+  if /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" 2>/dev/null | grep -qw "remote-notification"; then
+    echo "  ok   built Info.plist: UIBackgroundModes contains remote-notification"
+  else
+    bad "built Info.plist UIBackgroundModes lacks remote-notification (push is on: silent challenges need it)"
+  fi
+  ent="$(mktemp -t pt-flags-ent)"
+  if codesign -d --entitlements :- "$APP" > "$ent" 2>/dev/null && [[ -s "$ent" ]]; then
+    aps="$(/usr/libexec/PlistBuddy -c "Print :aps-environment" "$ent" 2>/dev/null || true)"
+    if [[ "$aps" == "production" ]]; then echo "  ok   embedded entitlements (signed, exported): aps-environment = production"
+    else bad "embedded entitlements aps-environment = '${aps:-<missing>}' (want production in the signed App Store build)"; fi
+  else
+    echo "  ok   no embedded entitlements (unsigned build): source entitlements checked below"
+  fi
+  rm -f "$ent"
+  # The entitlements file project.pbxproj assigns to this configuration (XcodeGen
+  # output: one XCBuildConfiguration block per target and configuration).
+  if [[ "$MODE" == "release-iap" ]]; then CFG="Release-IAP"; else CFG="Release"; fi
+  pbx="$SRC/PerfectTap.xcodeproj/project.pbxproj"
+  if [[ -f "$pbx" ]]; then
+    ents="$(awk -v want="$CFG" '
+      /isa = XCBuildConfiguration;/ { inb = 1; e = ""; next }
+      inb && /CODE_SIGN_ENTITLEMENTS = / { v = $0; sub(/.*CODE_SIGN_ENTITLEMENTS = /, "", v); sub(/;.*$/, "", v); gsub(/"/, "", v); e = v }
+      inb && /^[[:space:]]*name = / { n = $0; sub(/.*name = /, "", n); sub(/;.*$/, "", n); gsub(/"/, "", n)
+                                      if (n == want && e != "") print e; inb = 0 }' "$pbx" | sort -u)"
+    if [[ -z "$ents" ]]; then
+      bad "source project.pbxproj: no CODE_SIGN_ENTITLEMENTS for configuration $CFG"
+    else
+      while IFS= read -r e; do
+        f="$SRC/$e"
+        aps=""; [[ -f "$f" ]] && aps="$(/usr/libexec/PlistBuddy -c "Print :aps-environment" "$f" 2>/dev/null || true)"
+        if [[ "$aps" == "development" ]]; then echo "  ok   source $e ($CFG): aps-environment = development (export rewrites to production)"
+        else bad "source $e ($CFG): aps-environment = '${aps:-<missing>}' (want development; the App Store export sets production)"; fi
+      done <<<"$ents"
+    fi
+  else
+    bad "source project.pbxproj not found at $pbx (set PT_FLAGS_SOURCE_ROOT)"
   fi
 fi
 echo "PT_BACKEND = $(read_key PT_BACKEND || echo '<missing>')"
