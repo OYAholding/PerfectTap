@@ -22,7 +22,7 @@ final class UXReviewScreenshotTests: XCTestCase {
     }
 
     func test_02_popup_play_now() {
-        sample("playNow", waitFor: app_button("Play Now"), shot: "popup-duel-accepted-play-now")
+        sample("playNow", waitFor: app_button("Play duel"), shot: "popup-duel-accepted-play-now")
     }
 
     func test_03_popup_personal_best() {
