@@ -219,4 +219,5 @@ Case-by-case mapping, findings and the two-device script: `docs/push/PUSH_LOCAL_
 | Deno integration against that stack / Deno unit (`apns`, `apns_jwt`, `dispatcher`) | **7/7** / **35/35** | `db_run2.log`, `deno_unit.log` |
 | PerfectTapTests subset (PushRegistrar, NotificationRouting, SocialInboxPushOpen, SocialInbox, PresentationCenter, GameplaySafety), Debug, own simulator `PT-PUSH-17` | **111 executed / 1 skipped (Keychain in test host) / 0 failed**; 6 new tests | `swift_run1.log` |
 | `scripts/qa/test-assert-built-flags.sh` | **27/27** | `guard_selftest.log` |
+| Fix: Settings toggle reflects iOS permission (re-check on appear / scene active; no automatic unregister). Full PerfectTapTests, Debug, `PT-PUSH-17` | **625 executed / 3 skipped / 0 failed**; push/social suites 113 (PushRegistrar 37 incl. 2 new) / 1 skipped / 0 failed | `swift_fix1.log` |
 | Not run | real APNs delivery (needs the owner's capability, `.p8` and secrets, two physical devices), signed builds / IPA, UI tests | |

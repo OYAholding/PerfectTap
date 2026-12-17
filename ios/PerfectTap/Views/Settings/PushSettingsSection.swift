@@ -15,11 +15,28 @@ final class PushSettingsModel: ObservableObject {
     private let registrar: PushRegistrar
     init(registrar: PushRegistrar = .shared) { self.registrar = registrar }
 
-    var isOptedIn: Bool { registrar.isOptedIn }
-    var canSetNames: Bool { registrar.isOptedIn && registrar.bindingID(for: AccountSession.shared.currentAccountID) != nil }
+    static let blockedInIOSMessage = "Notifications are off for PerfectTap in iOS Settings."
+
+    /// Off when the player never turned push on here OR iOS Settings blocks it.
+    var isOptedIn: Bool { registrar.isEffectivelyOn }
+    var canSetNames: Bool { isOptedIn && registrar.bindingID(for: AccountSession.shared.currentAccountID) != nil }
+
+    /// Settings appeared or the app became active: re-check iOS permission.
+    /// Display only: the opt-in and the server binding are left untouched.
+    func refresh() async {
+        guard registrar.isOptedIn else { return }
+        let authorized = await registrar.refreshAuthorization()
+        if !authorized {
+            message = Self.blockedInIOSMessage
+        } else if message == Self.blockedInIOSMessage {
+            message = nil
+        }
+        objectWillChange.send()
+    }
 
     func load() async {
-        guard registrar.isOptedIn else { return }
+        await refresh()
+        guard isOptedIn else { return }
         if let p = try? await registrar.loadPreferences() { preferences = p }
     }
 
@@ -29,7 +46,7 @@ final class PushSettingsModel: ObservableObject {
         message = nil
         if on {
             guard await registrar.optIn() else {
-                message = "Notifications are off for PerfectTap in iOS Settings."
+                message = Self.blockedInIOSMessage
                 return
             }
             await load()
@@ -57,6 +74,7 @@ final class PushSettingsModel: ObservableObject {
 
 struct PushSettingsSection: View {
     @StateObject private var model = PushSettingsModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     private let accent = Color(red: 0.59, green: 0.28, blue: 0.98)
 
@@ -98,6 +116,10 @@ struct PushSettingsSection: View {
             }
         }
         .task { await model.load() }
+        .onChange(of: scenePhase) { phase in
+            // Back from iOS Settings: reflect a permission change at once.
+            if phase == .active { Task { await model.load() } }
+        }
     }
 
     private var divider: some View { Divider().background(Color.white.opacity(0.06)) }

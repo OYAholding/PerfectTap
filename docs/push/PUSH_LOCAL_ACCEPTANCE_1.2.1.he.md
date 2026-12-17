@@ -15,6 +15,7 @@
 | Deno — אינטגרציית `push-dispatch` מול ה-stack | אותו סקריפט, `integration.test.ts` | 7/7 ok | `logs/db_run2.log` |
 | Deno — יחידה (`apns`, `apns_jwt`, `dispatcher`) | `deno test … apns.test.ts apns_jwt.test.ts dispatcher.test.ts` | 35/35 ok | `logs/deno_unit.log` |
 | Swift — יחידה (Push + הצגה חברתית) | `g-1.2.1/push/run-ios-tests.sh` (סימולטור `PT-PUSH-17`, Debug) | 111 בדיקות ב-6 suites (PushRegistrar 35, NotificationRouting 12, SocialInboxPushOpen 11, SocialInbox 24, PresentationCenter 21, GameplaySafety 8), 0 כשלים, **TEST SUCCEEDED**; 1 skipped: `testKeychainItemsAreThisDeviceOnlyAfterFirstUnlock` (XCTSkip קיים: Keychain לא זמין ב-test host) | `logs/swift_run1.log` |
+| Swift — **PerfectTapTests מלא** אחרי תיקון המתג (§2.2) | `g-1.2.1/push/run-ios-full.sh` | **625 בדיקות, 0 כשלים, 3 skipped** (2 רינדור snapshots + Keychain), TEST SUCCEEDED; מתוכן Push/חברתי: 113 (PushRegistrar 37) | `logs/swift_fix1.log` |
 
 ה-stack הופעל, נבדק ונעצר בתוך אותה החזקה של נעילת `heavy.sh` (`supabase stop --no-backup`; ‏0 קונטיינרים של `perfecttap-121` נשארו). לא נגעו ב-stacks אחרים.
 ריצת DB ראשונה (`logs/db_run1.log`) נכשלה בבדיקה אחת בגלל שגיאה בבדיקה עצמה (`'sandbox'` במקום `'Sandbox'` ב-fixture); תוקן, ריצה 2 עברה.
@@ -43,7 +44,7 @@
 | הרשאה בוטלה ב-iOS Settings אחרי הדלקה: אין רישום בהפעלה הבאה | `PushRegistrarTests.testLaunchReRegistersOnlyWhenOptedInAndAuthorized` | PASS |
 | דגל כבוי: אין prompt, אין רישום, אין קריאות | `PushRegistrarTests.testFlagOffDoesNothing` | PASS |
 
-**ממצא (לא תוקן, החלטת מוצר):** אם המשתמש הדליק Push באפליקציה ואחר כך ביטל את ההרשאה ב-iOS Settings, המתג באפליקציה עדיין מוצג "דולק" (`isOptedIn` נשמר), למרות שלא נרשמים ולא מתקבל כלום. אין קריסה ואין שליחה. הצעה ל-1.2.1/1.2.2: ב-`PushSettingsModel.load()` לבדוק `authorizationStatus` ולהציג את ההודעה הקיימת ("Notifications are off for PerfectTap in iOS Settings.").
+**ממצא — תוקן (בקשת הרכז):** אם המשתמש הדליק Push באפליקציה ואחר כך כיבה התראות ל-PerfectTap ב-iOS Settings, המתג הוצג "דולק". עכשיו `PushSettingsModel` בודק מחדש את ההרשאה (`PushRegistrar.refreshAuthorization()`) כשמסך Settings מופיע וכשהאפליקציה חוזרת ל-`scenePhase == .active`: המתג מוצג כבוי, עם ההודעה הקיימת "Notifications are off for PerfectTap in iOS Settings.". ה-opt-in וה-binding בשרת **לא** משתנים (אין unregister אוטומטי, כמו בעיצוב הקיים); כשמדליקים שוב ב-iOS המתג חוזר לדולק. בדיקות: `PushRegistrarTests.testSettingsReflectsPermissionRevokedInIOSWithoutUnregistering`, `testRefreshAuthorizationIsInertWhenFlagOff`.
 
 ### 2.3 פתיחה מהתראה (deep link)
 | מקרה | בדיקה | תוצאה |
@@ -122,7 +123,7 @@
 | 11 | A (חשבון 3): להדליק Push. B: הזמנה לחשבון 1 שוב. | עדיין אין התראה ב-A. | |
 | 12 | **logout אופליין:** A: Sign in לחשבון 1, להדליק Push, לוודא `active`. להעביר את A למצב טיסה → Sign out. B: הזמנה לחשבון 1. | ייתכן שתגיע התראה גנרית למכשיר (מגבלה מתועדת; APNs לא מבטיח). לרשום מה קרה. | |
 | 13 | A: לכבות מצב טיסה, לפתוח את האפליקציה (חשבון 1 או 3). | ה-unregister המושהה נשלח רק אם חשבון 1 מחובר; ה-binding של חשבון 1 → `revoked`. אם חשבון 3 מחובר: ה-binding הקודם מסתיים ב-`reassigned` עם הרישום של 3. | |
-| 14 | A: iOS Settings → PerfectTap → Notifications → **כבוי**. B: הזמנה. | אין התראה. (ראו ממצא ב-§2.2: המתג באפליקציה עדיין "דולק".) | |
+| 14 | A: iOS Settings → PerfectTap → Notifications → **כבוי**. B: הזמנה. | אין התראה. חזרה לאפליקציה → Settings → NOTIFICATIONS: המתג **כבוי** + ההודעה "Notifications are off for PerfectTap in iOS Settings."; להדליק שוב ב-iOS → המתג חוזר לדולק. | |
 | 15 | אימות שרת אחרי כל הסדרה: `select purpose, status, last_reason from private.push_deliveries order by id desc limit 20;` | `sent` עם `apns_id` למסירות שהתקבלו; `skipped:*` למבוטלות/פגות/סביבה; אין `failed_final` לא מוסבר. | |
 
 ### 3.3 Sandbox ↔ Production
