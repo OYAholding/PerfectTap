@@ -667,7 +667,7 @@ private struct ShopItemCard: View {
                         Text(item.icon).font(.system(size: 28))
                     }
                 } else {
-                    Text(item.icon).font(.system(size: 28))
+                    ShopItemIcon(item: item, size: 28)
                 }
                 Text(item.name)
                     .font(.system(size: 11, weight: .bold))

@@ -12,6 +12,7 @@ final class DesignBaselineScreenshotTests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = true
+        FQAOrientation.applyIfRequested()   // QA: TEST_RUNNER_PT_QA_ORIENTATION (no-op when unset)
     }
 
     // MARK: Screens

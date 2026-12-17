@@ -168,7 +168,11 @@ final class SocialInbox {
 
     func handleIncomingInvites(_ invites: [DuelInvitation], stamp: AccountStamp) {
         guard accepts(stamp) else { return }
-        let live = invites.filter { $0.status == .pending && !$0.isExpired }
+        // Only rows addressed to this account (RLS already filters; a row for
+        // another recipient is treated as gone, never as a card).
+        let live = invites.filter {
+            $0.status == .pending && !$0.isExpired && Self.isRecipient($0, of: stamp)
+        }
         let liveIDs = Set(live.map(\.id))
         let goneInvites = incomingInviteIDs.subtracting(liveIDs)
         for gone in goneInvites {
@@ -205,8 +209,14 @@ final class SocialInbox {
             key: Keys.duelInvite(invite.id), content: .actionCard(card), stamp: stamp,
             priority: .high, expiresAt: invite.expiresAt, whileProtected: .queue,
             feedback: .invitation, dwell: Self.cardDwell,
-            revalidate: {
+            revalidate: { [session] in
+                // Right before display: the row is still pending, not expired,
+                // addressed to the signed-in account, and the backend still
+                // reports that account (cancelled / expired / answered on
+                // another device → discarded, no stale card).
                 guard let row = await backend.loadDuelInvitation(id: invite.id) else { return false }
+                guard session.isCurrent(stamp), Self.isRecipient(row, of: stamp),
+                      AccountSession.normalize(backend.currentUID) == stamp.accountID else { return false }
                 return row.status == .pending && !row.isExpired
             })
     }
@@ -411,6 +421,12 @@ final class SocialInbox {
     }
 
     // MARK: Helpers
+
+    /// The invite is addressed to the account of `stamp`.
+    nonisolated static func isRecipient(_ invite: DuelInvitation, of stamp: AccountStamp) -> Bool {
+        guard let account = stamp.accountID else { return false }
+        return AccountSession.normalize(invite.toUID) == account
+    }
 
     /// "Later": dismiss only. The center removes the card; no server call.
     static func laterButton(accessibilityLabel: String) -> PresentationButton {

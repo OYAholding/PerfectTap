@@ -555,6 +555,113 @@ final class SocialInboxTests: SocialTestCase {
         XCTAssertEqual(backend.listeners.count, 8)
     }
 
+    // MARK: G (UX gaps): recipient, cancel, expiry, answered elsewhere
+
+    func testIncomingInviteCardShowsFriendAvatarModeAndAcceptDecline() async {
+        var i = invite("i1", mode: .timed)
+        i.fromAvatar = "avatar_ninja"
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        let card = currentCard()
+        XCTAssertEqual(card?.title, "ana")
+        XCTAssertEqual(card?.avatarID, "avatar_ninja")
+        XCTAssertEqual(card?.subtitle, "\(GameMode.timed.displayName) duel")
+        XCTAssertEqual(card?.primary.title, "Accept")
+        XCTAssertEqual(card?.secondary?.title, "Decline")
+        XCTAssertEqual(card?.dismiss?.role, .cancel, "close control present")
+        XCTAssertEqual(card?.primary.accessibilityLabel, "Accept duel from ana")
+        XCTAssertEqual(card?.accessibilitySummary, "ana invited you to a \(GameMode.timed.displayName) duel")
+    }
+
+    func testIncomingInviteForAnotherRecipientIsNeverShown() async {
+        let other = invite("i1", to: "user-c")
+        backend.invitationRows["i1"] = other
+        backend.deliver(.incomingInvites, invites: [other])
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertEqual(presented, [])
+        XCTAssertEqual(backend.loadInvitationCalls, 0)
+    }
+
+    func testIncomingInviteWhoseRowNoLongerTargetsThisAccountIsDiscardedAtRevalidation() async {
+        startRound()
+        let i = invite("i1")
+        backend.deliver(.incomingInvites, invites: [i])
+        backend.invitationRows["i1"] = invite("i1", to: "user-c")   // server row says another recipient
+        endRound()
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertTrue(dropped.contains { $0.0 == "duel-invite:i1" && $0.1 == .invalidated })
+    }
+
+    func testIncomingInviteRevalidationAfterBackendSwitchedAccountShowsNothing() async {
+        startRound()
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        backend.currentUID = "user-c"   // backend moved on before the session noticed
+        endRound()
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertEqual(presented, [])
+    }
+
+    func testShowingInviteCancelledBySenderIsRemoved() async {
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(currentKey, "duel-invite:i1")
+        backend.deliver(.incomingInvites, invites: [invite("i1", status: .cancelled)])
+        XCTAssertNil(center.current, "no stale card after cancel")
+        XCTAssertEqual(center.queuedCount, 0)
+    }
+
+    func testShowingInviteAnsweredOnAnotherDeviceIsRemovedAndNotReshown() async {
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(currentKey, "duel-invite:i1")
+        // Accepted (or declined) on the other device: the row leaves the pending list.
+        backend.deliver(.incomingInvites, invites: [invite("i1", status: .accepted)])
+        XCTAssertNil(center.current)
+        backend.deliver(.incomingInvites, invites: [invite("i1", status: .accepted)])
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertEqual(presented, ["duel-invite:i1"])
+    }
+
+    func testQueuedInviteThatExpiresDuringTheRoundIsNeverShown() async {
+        startRound()
+        let i = invite("i1", expiresIn: 30)
+        backend.invitationRows["i1"] = i
+        backend.deliver(.incomingInvites, invites: [i])
+        XCTAssertEqual(center.queuedKeys, ["duel-invite:i1"])
+        clock = clock.addingTimeInterval(60)
+        endRound()
+        await drain()
+        XCTAssertNil(center.current)
+        XCTAssertTrue(dropped.contains { $0.0 == "duel-invite:i1" && $0.1 == .expired })
+    }
+
+    func testAcceptFailureShowsAnErrorToastAndDoesNotNavigate() async {
+        struct Offline: LocalizedError { var errorDescription: String? { "No connection" } }
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.acceptError = Offline()
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        guard let card = currentCard(), let id = center.current?.id else { return }
+        center.perform(card.primary, in: id)
+        await drain()
+        XCTAssertTrue(router.path.isEmpty, "no navigation on failure")
+        guard case .toast(let toast)? = center.current?.request.content else { return XCTFail("error toast") }
+        XCTAssertEqual(toast.tone, .error)
+        XCTAssertEqual(toast.message, "No connection")
+    }
+
     func testDisplayNameIsPlainAndCapped() {
         XCTAssertEqual(SocialInbox.displayName("  "), "A player")
         XCTAssertEqual(SocialInbox.displayName(String(repeating: "x", count: 40)).count, 25)

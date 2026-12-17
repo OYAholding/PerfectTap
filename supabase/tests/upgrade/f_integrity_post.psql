@@ -1,0 +1,123 @@
+-- Agent F (1.2.1 Wave 3 QA): after the 1.2.0 → 1.2.1 upgrade, prove that the
+-- push path (outbox triggers, register/confirm/preferences RPCs, dispatcher
+-- claim/complete) and the economy status RPC write NOTHING outside their own
+-- tables. Every other table in public/private/legacy is hashed before and
+-- after (upgrade_check.table_hash from snapshot_pre.psql). Also catalog checks
+-- on default ACLs and sequences. One transaction, rolled back. TAP output.
+-- Variables: none (seed users b4b4…01 / …02 are Production accounts).
+begin;
+create extension if not exists pgtap with schema extensions;
+do $$
+declare s text;
+begin
+  select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
+  perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
+end $$;
+select plan(17);
+
+create function pg_temp.as_user(uid uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('role', 'authenticated', true);
+$$;
+create function pg_temp.as_service() returns void language sql as $$
+  select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  select set_config('role', 'service_role', true);
+$$;
+create function pg_temp.as_admin() returns void language sql as $$
+  select set_config('role', 'postgres', true);
+  select set_config('request.jwt.claims', '', true);
+$$;
+
+-- Tables the exercised paths may legitimately write.
+create temp table f_allowed (rel text primary key);
+insert into f_allowed
+  select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where c.relkind = 'r' and n.nspname = 'private' and (c.relname like 'push\_%' or c.relname like 'apns\_%');
+insert into f_allowed values ('private.rate_limits'), ('public.friend_requests'), ('public.duel_invitations'),
+  ('public.duels'), ('public.friendships');
+
+create temp table f_pre as
+  select n.nspname || '.' || c.relname as rel, upgrade_check.table_hash((n.nspname || '.' || c.relname)::regclass) as hash
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where c.relkind = 'r' and n.nspname in ('public', 'private', 'legacy')
+     and (n.nspname || '.' || c.relname) not in (select rel from f_allowed);
+select ok((select count(*) from f_pre) >= 30, 'F: hashed every non-push table in public/private/legacy (' || (select count(*) from f_pre) || ')');
+select ok(exists (select 1 from f_pre where rel = 'private.economy') and exists (select 1 from f_pre where rel = 'private.purchase_ledger')
+          and exists (select 1 from f_pre where rel = 'private.economy_events') and exists (select 1 from f_pre where rel = 'private.avatar_ownership_baseline'),
+  'F: economy, purchase ledger, economy events and avatar ownership are in the hashed set');
+
+-- 1) Push registration + PoP for user 02 (recipient), preferences on.
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000002');
+select public.register_push_device(repeat('c3', 32), 'production') as r \gset
+select pg_temp.as_admin();
+select ok((:'r'::jsonb ->> 'state') = 'pending' and (:'r'::jsonb ? 'installation_secret'), 'F: upgraded DB registers a pending binding (secret returned once)');
+select challenge_id as cid, nonce_plain as nonce from private.push_challenges where token = repeat('c3', 32) \gset
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000002');
+select is(public.confirm_push_challenge(:'cid'::uuid, :'nonce', (:'r'::jsonb ->> 'installation_id')::uuid,
+                                        :'r'::jsonb ->> 'installation_secret', repeat('c3', 32)) ->> 'status',
+          'active', 'F: PoP confirm activates on the upgraded DB');
+select public.set_push_preferences(true, true, true, true);
+select is(public.get_push_preferences(null) ->> 'friend_requests', 'true', 'F: preferences round-trip');
+
+-- 2) Social actions fire the push triggers (01 → 02).
+select pg_temp.as_admin();
+insert into public.friend_requests (from_uid, to_uid, from_username)
+  values ('b4b40000-0000-0000-0000-000000000001', 'b4b40000-0000-0000-0000-000000000002', 'legacy_owner');
+insert into public.friendships (user_a, user_b) values ('b4b40000-0000-0000-0000-000000000001', 'b4b40000-0000-0000-0000-000000000002')
+  on conflict do nothing;
+update public.duel_invitations set status = 'expired'
+ where status = 'pending' and least(from_uid, to_uid) = 'b4b40000-0000-0000-0000-000000000001'
+   and greatest(from_uid, to_uid) = 'b4b40000-0000-0000-0000-000000000002';
+with d as (insert into public.duels (code, mode, status, host_id, host_name)
+           values ('FQA001', 'duel', 'waiting', 'b4b40000-0000-0000-0000-000000000001', 'legacy_owner') returning id)
+insert into public.duel_invitations (from_uid, to_uid, from_username, to_username, duel_id, duel_code, mode, expires_at)
+  select 'b4b40000-0000-0000-0000-000000000001', 'b4b40000-0000-0000-0000-000000000002', 'legacy_owner', 'legacy_forger',
+         d.id, 'FQA001', 'duel', now() + interval '10 minutes' from d;
+select is((select count(*)::int from private.push_outbox where recipient = 'b4b40000-0000-0000-0000-000000000002'), 2,
+  'F: friend request + duel invitation each wrote one outbox row');
+select is((select count(*)::int from private.push_deliveries where purpose = 'alert'), 2,
+  'F: both fanned out to the single active binding');
+
+-- 3) Dispatcher path as service_role: claim, revalidate, complete (200).
+select pg_temp.as_service();
+create temp table f_claimed as select * from public.push_claim_deliveries('fqa', 10);
+select is((select count(*)::int from f_claimed where purpose = 'alert'), 2, 'F: dispatcher claims both alerts');
+select ok((select bool_and((public.push_revalidate_delivery(id, lease_gen) ->> 'send')::boolean) from f_claimed where purpose = 'alert'),
+  'F: both revalidate as sendable');
+select ok((select bool_and((public.push_complete_delivery(id, lease_gen, 200, '', 'apns-fqa', null) ->> 'applied')::boolean)
+           from f_claimed where purpose = 'alert'), 'F: fenced completion applied');
+select pg_temp.as_admin();
+
+-- 4) Economy status RPC (presentation only) for both users.
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000001');
+select is(public.get_economy_event_status(gen_random_uuid()) ->> 'status', 'not_found', 'F: status RPC answers not_found for an unknown key');
+select pg_temp.as_admin();
+
+-- 5) Nothing outside the allowed set changed.
+select is((select count(*)::int from f_pre p where upgrade_check.table_hash(p.rel::regclass) is distinct from p.hash), 0,
+  'F: no non-push table changed (economy, ledger, profiles, leaderboards, auth-adjacent, legacy) around push triggers, push RPCs, dispatcher and status RPC');
+select is(array(select p.rel from f_pre p where upgrade_check.table_hash(p.rel::regclass) is distinct from p.hash order by 1),
+  array[]::text[], 'F: list of changed non-push tables is empty');
+
+-- 6) Catalog: default ACLs and sequences of the new objects.
+select ok(not exists (select 1 from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace
+                      where n.nspname = 'private'
+                        and array_to_string(d.defaclacl, ',') ~ '(^|,)(anon|authenticated)='),
+  'F: no default ACL in schema private grants anything to anon/authenticated');
+select ok(not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+                        unnest(array['anon', 'authenticated', 'service_role']) r(role), unnest(array['USAGE', 'SELECT', 'UPDATE']) p(priv)
+                      where n.nspname = 'private' and c.relkind = 'S' and (c.relname like 'push\_%' or c.relname like 'apns\_%')
+                        and has_sequence_privilege(r.role, c.oid, p.priv)),
+  'F: no client or service role privilege on push sequences');
+select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                      where n.nspname in ('public', 'private') and (p.proname like '%push%' or p.proname like 'apns%')
+                        and has_function_privilege('anon', p.oid, 'EXECUTE')),
+  'F: no push function (public or private) is executable by anon');
+select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                      where n.nspname = 'private' and p.prosecdef
+                        and (p.proname like '%push%' or p.proname like 'apns%')
+                        and not coalesce(p.proconfig @> array['search_path=""'], false)),
+  'F: every SECURITY DEFINER push function pins search_path to empty');
+
+select * from finish();
+rollback;
