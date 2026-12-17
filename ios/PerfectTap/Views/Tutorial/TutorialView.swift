@@ -123,7 +123,7 @@ struct TutorialView: View {
                                 if item.category == .avatars {
                                     AvatarView.orLegacy(id: item.id, size: .s) { Text(item.icon).font(.system(size: 24)) }
                                 } else {
-                                    Text(item.icon).font(.system(size: 24))
+                                    ShopItemIcon(item: item, size: 24)
                                 }
                                 Text(item.name)
                                     .font(.system(size: 10, weight: .bold))

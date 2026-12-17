@@ -116,20 +116,18 @@ struct FriendDetailView: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white.opacity(0.4))
 
-                // Equipped cosmetics display
-                HStack(spacing: 12) {
-                    if !fp.equippedBadge.isEmpty {
-                        let badgeEmoji = ShopItem.badges.first(where: { $0.id == fp.equippedBadge })?.icon ?? ""
-                        if !badgeEmoji.isEmpty {
-                            Text(badgeEmoji).font(.system(size: 18))
+                // Equipped cosmetics display: badge glyph (art-gated) and the
+                // theme's procedural swatch (plan §6), not raw emoji.
+                let cosmetics = Self.equippedCosmetics(fp)
+                if !cosmetics.isEmpty {
+                    HStack(spacing: 12) {
+                        ForEach(cosmetics, id: \.id) { item in
+                            ShopItemIcon(item: item, size: 18)
                         }
                     }
-                    // equippedTheme stores the theme NAME ("fire"), item IDs are
-                    // "theme_fire": the old comparison never matched.
-                    let themeItem = ShopItem.item(id: ShopItem.themeID(forName: fp.equippedTheme))
-                    if let theme = themeItem, theme.id != "theme_default" {
-                        Text(theme.icon).font(.system(size: 18))
-                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(cosmetics.map { "\($0.category == .badges ? "Badge" : "Theme"): \($0.name)" }
+                        .joined(separator: ", "))
                 }
             }
 
@@ -138,6 +136,20 @@ struct FriendDetailView: View {
             }
         }
         .padding(.bottom, 8)
+    }
+
+    /// Equipped badge and non-default theme shown under the name (badge first).
+    /// `equippedTheme` stores the theme NAME ("fire"); item ids are "theme_fire".
+    static func equippedCosmetics(_ fp: PlayerProfile) -> [ShopItem] {
+        var items: [ShopItem] = []
+        if !fp.equippedBadge.isEmpty, let badge = ShopItem.badges.first(where: { $0.id == fp.equippedBadge }) {
+            items.append(badge)
+        }
+        if let theme = ShopItem.item(id: ShopItem.themeID(forName: fp.equippedTheme)),
+           theme.category == .themes, theme.id != "theme_default" {
+            items.append(theme)
+        }
+        return items
     }
 
     private var relationshipTag: (String, Color)? {
@@ -225,6 +237,8 @@ struct FriendDetailView: View {
             VStack(spacing: 8) {
                 sectionTitle("YOU VS \(displayName.uppercased())")
                 HStack {
+                    // A12 `badge_h2h`: nothing is drawn until the art is approved (O3).
+                    ArtImage(.badgeH2h, size: 20, decorative: true) { EmptyView() }
                     Text(SocialPresentation.recordText(h2h.record))
                         .font(.system(size: 16, weight: .black, design: .monospaced)).foregroundColor(.white)
                     Spacer()
