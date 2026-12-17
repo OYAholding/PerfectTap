@@ -52,3 +52,439 @@ Copy this block for each asset.
 ## Entries
 
 _None yet._
+
+## Received, not approved (delivery 2026-12-16)
+
+Raster masters delivered by the owner on 2026-12-16 (package `PerfectTap-1.2.1`, `SHA256SUMS` verified 89/89 on 2026-12-17).
+Status is `master-received` only. These are provenance records, not approvals: `approve.py` adds the approval entry above after the owner's explicit message.
+Reference board (`reference/board.webp`) and `reference/Logo.png` were used for art direction / comparison only and are not shipped.
+
+### avatar_default
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. PerfectTap Rookie. A young adult hero with a bright confident smile, short spiky dark hair, signature orange sports headband with a gold lightning symbol, orange hoodie, amber background.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_default.png` sha256 `2bf4270269b23dc1435ee39ae5d7ffe9eb8d651d76b4efb4a20d5172420a0105`
+
+### avatar_cool
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Cool young adult female cyber street racer in reflective purple wraparound sunglasses and electric magenta swept hair, confident grin, neon blue light.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_cool.png` sha256 `47a8d6df9868679c112b9c4a81de68e85de148d555a30d730bb42cf4c3c92f13`
+
+### avatar_ninja
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. First tile ninja, black hood and mask, fierce brown eyes, crimson scarf, red background.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_ninja.png` sha256 `bf3858cda7bbc07458d67efbb965e27eb390e62dda64aceca218ac5f9cdf06d6`
+
+### avatar_alien
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. The mint green alien in second tile, giant glossy purple almond eyes, dark teal tech collar. Emerald backlight.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_alien.png` sha256 `bbdb3affe36694c062bc0fb3fbfb615706d8abe6e8e182e0ed5d8daf00f98a25`
+
+### avatar_robot
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Third tile white titanium, gold and black robot head with electric blue eyes on a sapphire blue background.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_robot.png` sha256 `652617c6cc17c73524e9abde2151399bc8ce32e9fa2a5abfa1349a482c9d356e`
+
+### avatar_wizard
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Fourth tile silver bearded old sorcerer in rich purple pointed hat and gold details, purple eyes, magical violet glow.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_wizard.png` sha256 `fc7479b6b720910d4fbcb605270bf4d550beb2125cdebf2360038cacb1fffc4e`
+
+### avatar_dragon
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Fifth tile crimson red dragon, blazing golden eyes and fiery breath, close 3/4 portrait facing right, flaming orange background.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_dragon.png` sha256 `ad95a45ddc030d842bf203fa680a1f32bb3a5b652449a5649322dbefb5463e63`
+
+### avatar_unicorn
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Last tile white unicorn in three quarter view, golden spiral horn, pastel rainbow flowing mane, purple nebula.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_unicorn.png` sha256 `285fd6239830f35a65f3c1fb437cc12052aa15bd259f2a1d2b351969f1ba817d`
+
+### avatar_king
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Proud regal mature king with deep brown skin, rich dark beard, jeweled gold crown with ruby, red velvet collar, golden backlight.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_king.png` sha256 `f7ad93d0c5abcddfee6418c074b0e666ddcec4e5bfe0d9ef5ce5928141e45b1a`
+
+### avatar_devil
+- Group / subgroup: A / A1
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Original impish little crimson devil with two polished curved black horns, raised brow and cheeky smirk, golden yellow eyes, violet flames.
+- Reference: reference/board.webp
+- Master: `design/art/masters/avatar_devil.png` sha256 `c75f315b636912a4a32013ea78675f6289a342dbe2c603e448cdebd52aa1fe06`
+
+### coin_single
+- Group / subgroup: A / A2
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A single thick gold coin in slight perspective, raised five-point star on face. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/coin_single.png` sha256 `e4745a7c9d7c79621e12b0bed0af53a6f1613ad0040963a522472e572e4254d8`
+
+### coin_stack
+- Group / subgroup: A / A2
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. One neat short stack of four star stamped gold coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/coin_stack.png` sha256 `62d1f2832f559fdf738be0a910ad04a7f07047a1ff5db0c128d4561cb0551010`
+
+### coin_pile
+- Group / subgroup: A / A2
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A broad heap of loose gold star coins in several stacks. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/coin_pile.png` sha256 `8d66aca159c7d3be0ab281f699823097b6e970c195a78f31f38fe29e645018f8`
+
+### iap_coins_500
+- Group / subgroup: A / A3
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Small handful of three chunky gold star coins propped together, one upright. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/iap_coins_500.png` sha256 `f399f16510a198141bdce8003693eecec73fa13e999928101b106cc68f47d182`
+
+### iap_coins_1200
+- Group / subgroup: A / A3
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Red leather drawstring pouch spilling gold star coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/iap_coins_1200.png` sha256 `4b41d466eac7e8a9997a14602d7b90779a5476c2943b0c7651849bb4f1dd65ac`
+
+### iap_coins_3000
+- Group / subgroup: A / A3
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Large open blue treasure chest overflowing with gold star coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/iap_coins_3000.png` sha256 `1da8e13c3eca4c5ac0ab4d68de14c1ad124a9fc6f1f3e0bd7554846b72ea7769`
+
+### iap_coins_8000
+- Group / subgroup: A / A3
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Lavish royal purple and gold vault safe packed with hundreds of gold star coins tumbling out. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/iap_coins_8000.png` sha256 `974ef34d8b85f7510911dc34bb52010f689a2dabc54144beb8c201cbc09c6886`
+
+### iap_remove_ads
+- Group / subgroup: A / A3
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Gold movie clapperboard with black stripes and a big red diagonal prohibition slash over it. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/iap_remove_ads.png` sha256 `9d71b790f2a1cb367864d9074201570d6b99fa81d245e41ea2af894544f92bf4`
+
+### trophy_gold
+- Group / subgroup: A / A4
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. First prize gold trophy cup with gold star and large wing handles and a black base. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/trophy_gold.png` sha256 `823285a2b3a6a0c048adb5207bebfc26f828973769e2f33815eab8dc6181a5c9`
+
+### trophy_silver
+- Group / subgroup: A / A4
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Second prize polished silver trophy cup with silver star and curved handles on a black base. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/trophy_silver.png` sha256 `279fcfaaf51db6bd03e5c91cf6b41a795cff4997fd8db63bfe2539f734c99ce6`
+
+### trophy_bronze
+- Group / subgroup: A / A4
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Third prize polished bronze trophy cup with bronze star and small curved handles on a black base. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/trophy_bronze.png` sha256 `dc5f5956238d59cecb65345e79a9794afa6fbb5df7a8c07858a45c5b5adf115a`
+
+### crown_best
+- Group / subgroup: A / A4
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A gleaming chunky five pointed gold crown with amber gem and three tiny golden glints. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/crown_best.png` sha256 `af655462f7b1e3d102d5c8b24ce523d156bc1614b03c577d221b015182ef15ad`
+
+### result_victory
+- Group / subgroup: A / A5
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Triumphant winged gold shield with an emerald checkmark and laurel leaves. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/result_victory.png` sha256 `71af79d53e3f84a773d042c0dd3eff3a7a1d17d42d5ba0dbddfc34791da6f3e8`
+
+### result_defeat
+- Group / subgroup: A / A5
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A cracked dark silver shield split by red lightning with a few flying chips. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/result_defeat.png` sha256 `c703071faad0a00211ae94b3069ff271824b06adcb5fcb17f9080d4f6cb6a254`
+
+### result_draw
+- Group / subgroup: A / A5
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A balanced pair of interlocking identical cobalt and orange rings with a silver equals sign across the front. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/result_draw.png` sha256 `c3ee2f4ca9a1d668e8121a3b79ecca8ddba2196ada7fe3476da52d5e5258cdd1`
+
+### duel_invite_swords
+- Group / subgroup: A / A5
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Two crossed fantasy silver swords gold hilts and golden laurel branches in a symmetrical invitation badge. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/duel_invite_swords.png` sha256 `a13a2b2dfb363196f175d6a471aff0068933bb7148786c9f41189781a7227a35`
+
+### reward_daily_gift
+- Group / subgroup: A / A6
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A red present box with a spectacular gold ribbon bow. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/reward_daily_gift.png` sha256 `d95868cba8a6b4099de6c4fa31ecd9b27d8f52a2b0811f7cb9ef10255d67a2d1`
+
+### season_crown
+- Group / subgroup: A / A6
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Ornate royal gold crown with a glowing violet jewel floating above violet banner tails and gold laurels. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/season_crown.png` sha256 `0be60502906df0cd606171adc95f6557a3ffce78f6703b2757c08f87dacb7389`
+
+### celebrate_level_up
+- Group / subgroup: A / A6
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Two bold stacked upward gold chevrons with bright cyan rising energy streaks. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/celebrate_level_up.png` sha256 `05ea54fe75f2067b519d84203cc724cf15dff9967f2c4aa586ecb28faab5bddd`
+
+### celebrate_collection
+- Group / subgroup: A / A6
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Three fanned collectible cards with different jewel colored star emblems and sparkles. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/celebrate_collection.png` sha256 `c2e12d3b12d0bbf3180e881183505c738d26c0d5fc520074b82694451b106f56`
+
+### revive_second_chance
+- Group / subgroup: A / A6
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A red candy heart surrounded by a curved golden clockwise arrow. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/revive_second_chance.png` sha256 `3e4a0834162958268104f4b3502d66b9a260d6615db17431cbf111dd07aab928`
+
+### empty_friends
+- Group / subgroup: A / A7
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Two friendly slate blue pawn silhouettes with golden plus sign. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/empty_friends.png` sha256 `0badaba8653e5052b46cd0412b84093ae8dc4b59bbafe3d71d96a347c320d337`
+
+### empty_leaderboard
+- Group / subgroup: A / A7
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Empty dark blue podium with three steps with one tiny floating golden star. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/empty_leaderboard.png` sha256 `dae705a3348db0095afae6af16e05a65adb37c4d809274bc11cef6e6743bc85b`
+
+### empty_history
+- Group / subgroup: A / A7
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A slate blue clock with a gold counterclockwise arrow wrapped around it. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/empty_history.png` sha256 `d60d411b90a74dc46f2491369606547d7e58241ac312bc5fb37a3631b7cd98ab`
+
+### empty_blocked
+- Group / subgroup: A / A7
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Slate blue shield with gold padlock. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/empty_blocked.png` sha256 `1e5725254cca4db57e197188a343628b8a4e8a6a92d67aee3e56ba7c6a7d8c17`
+
+### empty_search
+- Group / subgroup: A / A7
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A blue glass magnifying lens with a gold handle over two blank slate blue list cards. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/empty_search.png` sha256 `b9733325669449733b67ec03c5049f418f71e27b21e63f3fc9ec37f78c4d6ee7`
+
+### empty_offline
+- Group / subgroup: A / A7
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Disconnected pair of blue electrical plugs with an amber lightning spark in the gap. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/empty_offline.png` sha256 `56b0d38b91ba0f995d2a99ad1b79bc4200683f2fd03346dc6019b1e3871e3890`
+
+### tutorial_target
+- Group / subgroup: A / A8
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Round concentric archery target in gold, red and ivory with blue dart stuck in center. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/tutorial_target.png` sha256 `c6ccb0130d5b05a2939b504d48ffe96f1d11ddc7c6b3058274e7f71bce3b404f`
+
+### tutorial_perfect
+- Group / subgroup: A / A8
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Precision timing ring with green sweet spot, bright golden star at exact top center and gold pointer aligned. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/tutorial_perfect.png` sha256 `bc3f980fbd35d7cd1ada42a1aaaf5c5dade700c1d6e22b61e21e79e7feab759f`
+
+### tutorial_combo
+- Group / subgroup: A / A8
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Streak of three linked flaming orange lightning bolts. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/tutorial_combo.png` sha256 `004a3d4545de755b7a2d45e447cf1ce638b0dd6904c862a8940a27c9340f1b9c`
+
+### tutorial_coins
+- Group / subgroup: A / A8
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. One large gold star coin with a curved trail of tiny golden star coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/tutorial_coins.png` sha256 `9f250ac90fe817de84cead7923c30a4235e8d0ef734f8fcf19772c5aa8c751d9`
+
+### tutorial_modes
+- Group / subgroup: A / A8
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. Four chunky colorful beveled tiles in 2 by 2 arrangement, each with one symbol, timer, lightning, leaf, star. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Reference: None
+- Master: `design/art/masters/tutorial_modes.png` sha256 `a245d0744ff23b63d39d15d2b12900f906d5db55d462d014076372702d2daddc`
+
+### brand_logo_mark
+- Group / subgroup: A / A9
+- Kind: raster
+- Status: master-received (not approved)
+- Tool: ChatGPT Image Generation
+- Generated: 2026-12-16
+- Prompt: Remove the dark burgundy background from the uploaded logo. Precisely retain its centered horizontal timing bar with the five thin rounded panels, muted warm red outer sections, olive green inner sections, bright orange center, thin vertical white line and yellow downward pointer at top. Keep everything within the original square canvas. Transparent above and below the timing bar. No extra symbols, no text.
+- Reference: reference/Logo.png
+- Master: `design/art/masters/brand_logo_mark.png` sha256 `7609f146f5f7f16ebc1a2f495fc1b9cb1d0c6e86adad6331ea6a7d757af8e53f`

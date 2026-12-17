@@ -138,7 +138,7 @@ class VersionMatrix(GateTestCase):
     def test_1_2_1_names_gated_reference_to_unapproved_required_asset(self):
         self.fx.set_version("1.2.1")
         self.fx.view("let v = ArtImage(.trophySilver, size: 1) { EmptyView() }\n")
-        self.assertFails(release=True, needle="trophy_silver (status not-started) is referenced as display art")
+        self.assertFails(release=True, needle="trophy_silver (status master-received) is referenced as display art")
 
     def test_1_2_1_passes_when_all_group_a_approved(self):
         self.fx.set_version("1.2.1")

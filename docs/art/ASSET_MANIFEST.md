@@ -19,89 +19,89 @@ Release gate: an asset is release-required when the app's `MARKETING_VERSION` (`
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `avatar_default` | raster | not-started | 120 | @2x 256, @3x 384 | 😊 👤 (4 files) | PerfectTap Rookie avatar |
-| `avatar_cool` | raster | not-started | 120 | @2x 256, @3x 384 | 😎 (1 file) | Cool avatar with sunglasses |
-| `avatar_ninja` | raster | not-started | 120 | @2x 256, @3x 384 | 🥷 (1 file) | Ninja avatar |
-| `avatar_alien` | raster | not-started | 120 | @2x 256, @3x 384 | 👽 (1 file) | Alien avatar |
-| `avatar_robot` | raster | not-started | 120 | @2x 256, @3x 384 | 🤖 (1 file) | Robot avatar |
-| `avatar_wizard` | raster | not-started | 120 | @2x 256, @3x 384 | 🧙 (1 file) | Wizard avatar |
-| `avatar_dragon` | raster | not-started | 120 | @2x 256, @3x 384 | 🐉 (1 file) | Dragon avatar |
-| `avatar_unicorn` | raster | not-started | 120 | @2x 256, @3x 384 | 🦄 (1 file) | Unicorn avatar |
-| `avatar_king` | raster | not-started | 120 | @2x 256, @3x 384 | 🤴 (1 file) | King avatar |
-| `avatar_devil` | raster | not-started | 120 | @2x 256, @3x 384 | 😈 (1 file) | Devil avatar |
+| `avatar_default` | raster | master-received | 120 | @2x 256, @3x 384 | 😊 👤 (4 files) | PerfectTap Rookie avatar |
+| `avatar_cool` | raster | master-received | 120 | @2x 256, @3x 384 | 😎 (1 file) | Cool avatar with sunglasses |
+| `avatar_ninja` | raster | master-received | 120 | @2x 256, @3x 384 | 🥷 (1 file) | Ninja avatar |
+| `avatar_alien` | raster | master-received | 120 | @2x 256, @3x 384 | 👽 (1 file) | Alien avatar |
+| `avatar_robot` | raster | master-received | 120 | @2x 256, @3x 384 | 🤖 (1 file) | Robot avatar |
+| `avatar_wizard` | raster | master-received | 120 | @2x 256, @3x 384 | 🧙 (1 file) | Wizard avatar |
+| `avatar_dragon` | raster | master-received | 120 | @2x 256, @3x 384 | 🐉 (1 file) | Dragon avatar |
+| `avatar_unicorn` | raster | master-received | 120 | @2x 256, @3x 384 | 🦄 (1 file) | Unicorn avatar |
+| `avatar_king` | raster | master-received | 120 | @2x 256, @3x 384 | 🤴 (1 file) | King avatar |
+| `avatar_devil` | raster | master-received | 120 | @2x 256, @3x 384 | 😈 (1 file) | Devil avatar |
 
 ## A2 Coins (3)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `coin_single` | raster | not-started | 24 | @2x 48, @3x 72 | 🪙 (11 files) | Coin |
-| `coin_stack` | raster | not-started | 64 | @2x 128, @3x 192 | (1 file) | Stack of coins |
-| `coin_pile` | raster | not-started | 96 | @2x 192, @3x 288 | (1 file) | Pile of coins |
+| `coin_single` | raster | master-received | 24 | @2x 48, @3x 72 | 🪙 (11 files) | Coin |
+| `coin_stack` | raster | master-received | 64 | @2x 128, @3x 192 | (1 file) | Stack of coins |
+| `coin_pile` | raster | master-received | 96 | @2x 192, @3x 288 | (1 file) | Pile of coins |
 
 ## A3 IAP shop (5)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `iap_coins_500` | raster | not-started | 96 | @2x 192, @3x 288 | (1 file) | 500 coins pack |
-| `iap_coins_1200` | raster | not-started | 96 | @2x 192, @3x 288 | (1 file) | 1,200 coins pack |
-| `iap_coins_3000` | raster | not-started | 96 | @2x 192, @3x 288 | (1 file) | 3,000 coins pack |
-| `iap_coins_8000` | raster | not-started | 96 | @2x 192, @3x 288 | (1 file) | 8,000 coins pack |
-| `iap_remove_ads` | raster | not-started | 96 | @2x 192, @3x 288 | (1 file) | Remove ads |
+| `iap_coins_500` | raster | master-received | 96 | @2x 192, @3x 288 | (1 file) | 500 coins pack |
+| `iap_coins_1200` | raster | master-received | 96 | @2x 192, @3x 288 | (1 file) | 1,200 coins pack |
+| `iap_coins_3000` | raster | master-received | 96 | @2x 192, @3x 288 | (1 file) | 3,000 coins pack |
+| `iap_coins_8000` | raster | master-received | 96 | @2x 192, @3x 288 | (1 file) | 8,000 coins pack |
+| `iap_remove_ads` | raster | master-received | 96 | @2x 192, @3x 288 | (1 file) | Remove ads |
 
 ## A4 Trophies (4)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `trophy_gold` | raster | not-started | 64 | @2x 128, @3x 192 | 🥇 🏆 (3 files) | Gold trophy |
-| `trophy_silver` | raster | not-started | 64 | @2x 128, @3x 192 | 🥈 (1 file) | Silver trophy |
-| `trophy_bronze` | raster | not-started | 64 | @2x 128, @3x 192 | 🥉 (1 file) | Bronze trophy |
-| `crown_best` | raster | not-started | 32 | @2x 64, @3x 96 | 👑 (3 files) | Best score crown |
+| `trophy_gold` | raster | master-received | 64 | @2x 128, @3x 192 | 🥇 🏆 (3 files) | Gold trophy |
+| `trophy_silver` | raster | master-received | 64 | @2x 128, @3x 192 | 🥈 (1 file) | Silver trophy |
+| `trophy_bronze` | raster | master-received | 64 | @2x 128, @3x 192 | 🥉 (1 file) | Bronze trophy |
+| `crown_best` | raster | master-received | 32 | @2x 64, @3x 96 | 👑 (3 files) | Best score crown |
 
 ## A5 Duel (4)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `result_victory` | raster | not-started | 160 | @2x 320, @3x 480 | 🏆 (2 files) | Victory |
-| `result_defeat` | raster | not-started | 160 | @2x 320, @3x 480 | 😔 (1 file) | Defeat |
-| `result_draw` | raster | not-started | 160 | @2x 320, @3x 480 | 🤝 (1 file) | Draw |
-| `duel_invite_swords` | raster | not-started | 64 | @2x 128, @3x 192 | (2 files) | Duel invite |
+| `result_victory` | raster | master-received | 160 | @2x 320, @3x 480 | 🏆 (2 files) | Victory |
+| `result_defeat` | raster | master-received | 160 | @2x 320, @3x 480 | 😔 (1 file) | Defeat |
+| `result_draw` | raster | master-received | 160 | @2x 320, @3x 480 | 🤝 (1 file) | Draw |
+| `duel_invite_swords` | raster | master-received | 64 | @2x 128, @3x 192 | (2 files) | Duel invite |
 
 ## A6 Rewards and celebrations (5)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `reward_daily_gift` | raster | not-started | 120 | @2x 240, @3x 360 | (1 file) | Daily gift |
-| `season_crown` | raster | not-started | 120 | @2x 240, @3x 360 | (1 file) | Season crown |
-| `celebrate_level_up` | raster | not-started | 160 | @2x 320, @3x 480 | 🎉 (3 files) | Level up |
-| `celebrate_collection` | raster | not-started | 160 | @2x 320, @3x 480 | - | Collection complete |
-| `revive_second_chance` | raster | not-started | 120 | @2x 240, @3x 360 | 💀 (6 files) | Second chance |
+| `reward_daily_gift` | raster | master-received | 120 | @2x 240, @3x 360 | (1 file) | Daily gift |
+| `season_crown` | raster | master-received | 120 | @2x 240, @3x 360 | (1 file) | Season crown |
+| `celebrate_level_up` | raster | master-received | 160 | @2x 320, @3x 480 | 🎉 (3 files) | Level up |
+| `celebrate_collection` | raster | master-received | 160 | @2x 320, @3x 480 | - | Collection complete |
+| `revive_second_chance` | raster | master-received | 120 | @2x 240, @3x 360 | 💀 (6 files) | Second chance |
 
 ## A7 Empty states (6)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `empty_friends` | raster | not-started | 160 | @2x 320, @3x 480 | (1 file) | No friends yet |
-| `empty_leaderboard` | raster | not-started | 160 | @2x 320, @3x 480 | (1 file) | Leaderboard is empty |
-| `empty_history` | raster | not-started | 160 | @2x 320, @3x 480 | (1 file) | No history yet |
-| `empty_blocked` | raster | not-started | 160 | @2x 320, @3x 480 | (1 file) | No blocked players |
-| `empty_search` | raster | not-started | 160 | @2x 320, @3x 480 | (1 file) | No search results |
-| `empty_offline` | raster | not-started | 160 | @2x 320, @3x 480 | - | You are offline |
+| `empty_friends` | raster | master-received | 160 | @2x 320, @3x 480 | (1 file) | No friends yet |
+| `empty_leaderboard` | raster | master-received | 160 | @2x 320, @3x 480 | (1 file) | Leaderboard is empty |
+| `empty_history` | raster | master-received | 160 | @2x 320, @3x 480 | (1 file) | No history yet |
+| `empty_blocked` | raster | master-received | 160 | @2x 320, @3x 480 | (1 file) | No blocked players |
+| `empty_search` | raster | master-received | 160 | @2x 320, @3x 480 | (1 file) | No search results |
+| `empty_offline` | raster | master-received | 160 | @2x 320, @3x 480 | - | You are offline |
 
 ## A8 Tutorial (5)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `tutorial_target` | raster | not-started | 200 | @2x 400, @3x 600 | 🎯 (1 file) | Tap the target |
-| `tutorial_perfect` | raster | not-started | 200 | @2x 400, @3x 600 | 💜 (1 file) | Accuracy zones |
-| `tutorial_combo` | raster | not-started | 200 | @2x 400, @3x 600 | 🔗 (1 file) | Build combos |
-| `tutorial_coins` | raster | not-started | 200 | @2x 400, @3x 600 | 🪙 (1 file) | Earn coins |
-| `tutorial_modes` | raster | not-started | 200 | @2x 400, @3x 600 | 🎮 (1 file) | Game modes |
+| `tutorial_target` | raster | master-received | 200 | @2x 400, @3x 600 | 🎯 (1 file) | Tap the target |
+| `tutorial_perfect` | raster | master-received | 200 | @2x 400, @3x 600 | 💜 (1 file) | Accuracy zones |
+| `tutorial_combo` | raster | master-received | 200 | @2x 400, @3x 600 | 🔗 (1 file) | Build combos |
+| `tutorial_coins` | raster | master-received | 200 | @2x 400, @3x 600 | 🪙 (1 file) | Earn coins |
+| `tutorial_modes` | raster | master-received | 200 | @2x 400, @3x 600 | 🎮 (1 file) | Game modes |
 
 ## A9 Brand (1)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `brand_logo_mark` | raster | not-started | 120 | @2x 240, @3x 360 | 🎯 (1 file) | PerfectTap |
+| `brand_logo_mark` | raster | master-received | 120 | @2x 240, @3x 360 | 🎯 (1 file) | PerfectTap |
 
 ## A10 Game modes (16)
 
