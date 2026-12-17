@@ -273,6 +273,67 @@ final class SocialInboxPushOpenTests: SocialTestCase {
         XCTAssertEqual(outcome, .dropped(.staleAccount))
     }
 
+    // MARK: Local acceptance gaps (docs/push/PUSH_LOCAL_ACCEPTANCE_1.2.1.he.md)
+
+    private let inviteUUID = "55555555-5555-5555-5555-555555555555"
+    private let bindingA = "11111111-1111-1111-1111-111111111111"
+
+    /// NotificationRouter wired to the real SocialInbox / PresentationCenter.
+    private func foregroundRouter() -> NotificationRouter {
+        NotificationRouter(isEnabled: { true }, session: session,
+                           bindingID: { [unowned self] in $0 == "user-a" ? self.bindingA : nil },
+                           removeDelivered: { _ in },
+                           handler: { [unowned self] in self.inbox })
+    }
+
+    private func alert(hint: String? = nil) -> [AnyHashable: Any] {
+        ["aps": ["alert": ["body": "You have a new duel invitation"]],
+         "kind": "invite", "route": "duel_invite", "source_id": inviteUUID, "recipient_hint": hint ?? bindingA]
+    }
+
+    /// Foreground: no system banner, one in-app card even when the same event
+    /// arrives by push, by Realtime and again by push (APNs is at-least-once).
+    func testForegroundPushRealtimeAndDuplicatePushShowOneCardAndNoBanner() async {
+        let i = invite(inviteUUID)
+        backend.invitationRows[inviteUUID] = i
+        let r = foregroundRouter()
+        XCTAssertEqual(r.willPresent(alert()), [])
+        await drain()
+        XCTAssertEqual(currentKey, "duel-invite:\(inviteUUID)")
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(r.willPresent(alert()), [])
+        await drain()
+        XCTAssertEqual(presented.filter { $0 == "duel-invite:\(inviteUUID)" }.count, 1)
+        XCTAssertEqual(center.queuedCount, 0)
+    }
+
+    /// Foreground push during a round: nothing interrupts the round; the card
+    /// appears once the round ends.
+    func testForegroundPushDuringARoundWaitsForTheRoundToEnd() async {
+        backend.invitationRows[inviteUUID] = invite(inviteUUID)
+        startRound()
+        let r = foregroundRouter()
+        XCTAssertEqual(r.willPresent(alert()), [])
+        await drain()
+        XCTAssertNil(center.current, "a push never interrupts a round")
+        endRound()
+        await drain()
+        XCTAssertEqual(currentKey, "duel-invite:\(inviteUUID)")
+        XCTAssertEqual(presented.filter { $0 == "duel-invite:\(inviteUUID)" }.count, 1)
+    }
+
+    /// Opening an alert addressed to another binding (shared device, previous
+    /// account) never fetches the row and shows nothing, end to end.
+    func testOpeningAnAlertForAnotherBindingFetchesNothing() async {
+        backend.invitationRows[inviteUUID] = invite(inviteUUID)
+        let outcome = await foregroundRouter().didOpen(alert(hint: "44444444-4444-4444-4444-444444444444"))
+        await drain()
+        XCTAssertEqual(outcome, .dropped(.wrongRecipient))
+        XCTAssertEqual(backend.loadInvitationCalls, 0)
+        XCTAssertNil(center.current)
+    }
+
     func testResolvedItemsAreReportedForNotificationCleanup() async {
         let i = invite("i1")
         backend.invitationRows["i1"] = i

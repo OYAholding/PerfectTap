@@ -208,3 +208,15 @@ Each step is a separate owner decision. Steps marked **[prepared]** are implemen
 | Release and Release-IAP, generic iOS Simulator, unsigned | **BUILD SUCCEEDED** (both); `assert-built-flags.sh` PASS / `--release-iap` PASS: `PT_PUSH_ENABLED = YES`, remote-notification built in, source `PerfectTap.entitlements` = development | `wave3-1.2.1/g-push-stack/logs/ios_run2.log` |
 | `ruby -c fastlane/Fastfile` | Syntax OK | (console) |
 | Not run | pgTAP (no SQL change; develop tree identical to the previously tested base), signed builds | |
+
+### 8.4 Local acceptance (branch `g/push-on` rebased on `271e77e`, 2026-12-17)
+
+Case-by-case mapping, findings and the two-device script: `docs/push/PUSH_LOCAL_ACCEPTANCE_1.2.1.he.md`. Logs: `g-1.2.1/push/logs/` (outside the repo).
+
+| Run | Result | Log |
+|---|---|---|
+| Full pgTAP, isolated stack `perfecttap-121` (558xx) | Files=20, Tests=1205, **PASS** (new `push_acceptance` 20/20: lock-screen names per binding, new binding after an account switch starts names-off, queued delivery of the previous owner never sent or re-pointed, Sandbox↔Sandbox delivered, Sandbox→Production refused at the source) | `db_run2.log` |
+| Deno integration against that stack / Deno unit (`apns`, `apns_jwt`, `dispatcher`) | **7/7** / **35/35** | `db_run2.log`, `deno_unit.log` |
+| PerfectTapTests subset (PushRegistrar, NotificationRouting, SocialInboxPushOpen, SocialInbox, PresentationCenter, GameplaySafety), Debug, own simulator `PT-PUSH-17` | **111 executed / 1 skipped (Keychain in test host) / 0 failed**; 6 new tests | `swift_run1.log` |
+| `scripts/qa/test-assert-built-flags.sh` | **27/27** | `guard_selftest.log` |
+| Not run | real APNs delivery (needs the owner's capability, `.p8` and secrets, two physical devices), signed builds / IPA, UI tests | |

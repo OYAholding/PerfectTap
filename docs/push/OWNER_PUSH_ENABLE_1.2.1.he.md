@@ -18,6 +18,24 @@
 | שומרים | `scripts/qa/assert-built-flags.sh`: אם הדגל YES, חייבים remote-notification, וקובץ ה-entitlements של הקונפיגורציה הנבדקת חייב להצהיר `aps-environment = development` (ובאפליקציה חתומה: `production`); אם NO, אסור ששניהם יופיעו. `fastlane build` בודק ב-IPA החתום: דגל YES, background mode, `aps-environment = production`. |
 | שרת | מיגרציה חדשה `20261213100000_push_wake_pg_net.sql`: מפעילה `pg_net`, מחברת את `private.push_wake()` ל-`net.http_post` אל `push-dispatch` עם הכותרת `x-push-dispatch-secret`, קוראת URL וסוד **רק** מ-Supabase Vault לפי שם, ורושמת שני cron jobs (dispatch כל דקה כשיש עבודה, sweep יומי). **בלי רשומות Vault היא לא עושה כלום** (חוזרת ל-`pg_notify`). |
 
+### 0.1 תצורה בפועל (נבדק בקוד ובמחשב המקומי, 2026-12-17, ענף `g/push-on`)
+
+| פריט | ערך בפועל | איפה |
+|---|---|---|
+| Bundle ID / Team | `com.perfecttap.app` / `K88C7DPG4C`, חתימה אוטומטית | `ios/PerfectTap/project.yml` |
+| `aps-environment` | `development` בקובץ היחיד `PerfectTap.entitlements` (כל 5 הקונפיגורציות, `CODE_SIGN_ENTITLEMENTS`) | `ios/PerfectTap/PerfectTap.entitlements` |
+| `UIBackgroundModes` | `[remote-notification]` (Info.plist משותף לכל הקונפיגורציות) | `ios/PerfectTap/Info.plist` |
+| `PT_PUSH_ENABLED` | Debug `NO` · Debug-StoreKit `NO` · **Release `YES`** · **Release-IAP `YES`** · Release-IAP-Staging `NO` | `project.yml` |
+| סביבת APNs שהאפליקציה מדווחת לשרת | בנייה עם `DEBUG` → `development`; כל בנייה אחרת → `production` (`APNsEnvironment.current`) | `Services/Push/PushModels.swift` |
+| בדיקת IPA | `fastlane build`: ‏`PT_PUSH_ENABLED = YES`, ‏remote-notification, ‏`aps-environment = production` ב-IPA המיוצא; ארכוב עם `-allowProvisioningUpdates` (מפתח ASC) | `fastlane/Fastfile` |
+| פונקציה | `push-dispatch`, ‏`verify_jwt = true`, דורשת בנוסף כותרת `x-push-dispatch-secret` | `supabase/config.toml` |
+| **סודות פונקציה (שמות בלבד)** | `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `PUSH_DISPATCH_SECRET` (≥ 32 תווים). את `SUPABASE_URL` ו-`SUPABASE_SECRET_KEY`/`SUPABASE_SERVICE_ROLE_KEY` הפלטפורמה מספקת — **לא** להגדיר | `functions/push-dispatch/index.ts`, `_shared/auth.ts` |
+| **רשומות Vault (שמות בלבד)** | `perfecttap_push_dispatch_url` (https בלבד), `perfecttap_push_dispatch_secret` (זהה ל-`PUSH_DISPATCH_SECRET`), `perfecttap_push_dispatch_bearer` (אופציונלי, ל-gateway) | `migrations/20261213100000_push_wake_pg_net.sql` |
+| cron | `perfecttap-push-dispatch` (`* * * * *`), `perfecttap-push-sweep` (`41 4 * * *`) — נרשמים במיגרציה | אותה מיגרציה |
+| **פרופילים מקומיים** | 3 פרופילים ב-`~/Library/Developer/Xcode/UserData/Provisioning Profiles` (2 של `com.perfecttap.app`: פיתוח ו-App Store, נוצרו 2026-12-04; ו-wildcard). **באף אחד אין `aps-environment`** → ה-capability של Push **לא** היה מופעל על ה-App ID כשנוצרו. אין תיקייה `~/Library/MobileDevice/Provisioning Profiles`. | בדיקה read-only ב-`security cms -D -i` |
+
+מסקנה: ה-App ID עוד לא מוכן ל-Push (לפי הראיות המקומיות). §2.1 הוא תנאי למיזוג, ו-§2.1 שלב 6 מאמת אותו.
+
 ## 1. Stage 1 — בדיקת ה-runtime המאוחסן (לפני מפתח Apple)
 
 מטרה: להוכיח שב-Supabase המאוחסן יש HTTP/2 יוצא ל-APNs ו-WebCrypto תקין. לא צריך מפתח, לא entitlement, לא pg_net.
@@ -68,6 +86,13 @@ unset ANON_JWT
 3. בלשונית **Capabilities** לסמן **Push Notifications** (אין צורך ב-"Configure" / תעודות SSL: אנחנו משתמשים במפתח `.p8`).
 4. **Save** → באישור "Modify App Capabilities" ללחוץ **Confirm**.
 5. Xcode עם חתימה אוטומטית ייצר מחדש את פרופילי הפיתוח/ההפצה בבנייה הבאה. אם Xcode פתוח: Settings → Accounts → הצוות → **Download Manual Profiles** (לא חובה).
+6. **אימות (מקומי, בלי סודות):** אחרי בנייה חתומה אחת על המכשיר (Xcode → Run על ה-iPhone) — בטרמינל:
+   ```sh
+   cd ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles
+   for f in *.mobileprovision; do security cms -D -i "$f" > /tmp/pp.plist 2>/dev/null
+     echo "$f $(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' /tmp/pp.plist) aps=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:aps-environment' /tmp/pp.plist 2>/dev/null || echo ABSENT)"; done; rm -f /tmp/pp.plist
+   ```
+   מצופה: פרופיל חדש של `K88C7DPG4C.com.perfecttap.app` עם `aps=development`. אם עדיין `ABSENT` — ה-capability לא נשמר; לחזור לשלב 3. (פרופיל ה-App Store עם `aps=production` נוצר רק ב-`fastlane build` / Archive, §4.1.)
 
 > חשוב: **אין למזג את `g/push-on` לפני שלב זה.** אחרי המיזוג כל בנייה חתומה (גם Debug על מכשיר) דורשת את ה-capability, אחרת החתימה נכשלת.
 
@@ -113,6 +138,8 @@ supabase secrets set --project-ref <PROJECT_REF> APNS_KEY_P8="$(cat '<נתיב �
 read -rs PDS && supabase secrets set --project-ref <PROJECT_REF> PUSH_DISPATCH_SECRET="$PDS"; unset PDS
 supabase secrets list --project-ref <PROJECT_REF>    # מציג שמות ו-digest בלבד
 ```
+אימות: ברשימה חייבים להופיע **כל** חמשת השמות, באיות הזה בדיוק: `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `PUSH_DISPATCH_SECRET` (בנוסף לסודות שכבר קיימים ולסודות `SUPABASE_*` של הפלטפורמה). שם שגוי (למשל `APNS_KEY` במקום `APNS_KEY_P8`) = הפונקציה עונה `503 apns_not_configured` ב-§3.6.
+`APNS_TOPIC` הוא ה-bundle id בדיוק: `com.perfecttap.app`.
 
 ### 3.4 פריסת הפונקציה
 ```sh
@@ -164,9 +191,12 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';   -- מי
 
 ## 4. Stage 2 — בדיקה על מכשיר אמיתי (Sandbox)
 
+תסריט הקבלה המלא עם שני מכשירים ושני חשבונות: `docs/push/PUSH_LOCAL_ACCEPTANCE_1.2.1.he.md` §3.
+
 1. ב-Xcode: סכמת **PerfectTap** → Edit Scheme → Run → Arguments → **Arguments Passed On Launch** → להוסיף `-PTPushEnabled`.
    (Debug מדבר עם Supabase של Production; בלי הארגומנט Push כבוי ב-Debug — כך בדיקות יחידה ו-UI לא נוגעות ב-Push.)
 2. להריץ Debug על ה-iPhone של הבעלים (חתימת פיתוח → `aps-environment = development` → APNs Sandbox).
+   **רק Debug.** אל תריצו Release / Release-IAP מ-Xcode על מכשיר לבדיקת Push: בנייה כזו חתומה בפיתוח (טוקן Sandbox) אבל מדווחת לשרת `production` (`APNsEnvironment.current` לפי `DEBUG`), ו-APNs יחזיר `BadDeviceToken` → ה-binding יבוטל. Production נבדק רק דרך TestFlight (§4.1).
 3. באפליקציה: Settings → **NOTIFICATIONS** → להדליק → לאשר את בקשת ההרשאה של iOS → להדליק קטגוריה (למשל Friend requests).
 4. תוך דקה בערך ה-binding צריך לעבור מ-pending ל-active (silent challenge). בדיקה (ללא טוקנים):
    ```sql
