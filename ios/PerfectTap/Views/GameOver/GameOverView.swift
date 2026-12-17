@@ -137,22 +137,31 @@ struct GameOverView: View {
                 .tracking(4)
                 .foregroundColor(.white.opacity(0.4))
 
-            if result.isNewBest {
+            let storedBest = profile.bestScore(for: result.mode)
+            if PersonalBestPresentation.shouldShow(isNewBest: result.isNewBest, mode: result.mode, storedBest: storedBest) {
                 HStack(spacing: 6) {
                     ArtImage(.crownBest, size: 16) {
                         Image(systemName: "trophy.fill")
                             .foregroundColor(.yellow)
                             .font(.system(size: 12))
                     }
-                    Text("NEW BEST!")
+                    Text(PersonalBestPresentation.badgeTitle(mode: result.mode))
                         .font(.system(size: 11, weight: .black))
                         .tracking(2)
                         .foregroundColor(.yellow)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(PersonalBestPresentation.valueText(storedBest))
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .foregroundColor(.white)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Color.yellow.opacity(0.1))
                 .overlay(Capsule().stroke(Color.yellow.opacity(0.3)))
                 .clipShape(Capsule())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(PersonalBestPresentation.accessibilityLabel(mode: result.mode, storedBest: storedBest))
+                .accessibilityIdentifier("gameOver.personalBest")
                 .transition(reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
             }
         }
