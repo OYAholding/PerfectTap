@@ -62,9 +62,14 @@ final class ArtCatalogTests: XCTestCase {
     }
 
     func testNothingIsApprovedYet() {
-        // No master has been delivered or approved (plan §6). Changing this test is
-        // part of approving an asset, together with docs/art/ART_PROVENANCE.md.
-        XCTAssertTrue(ArtCatalog.entries.allSatisfy { $0.status == .notStarted })
+        // Masters may be delivered (`master-received`, via scripts/art/intake.py) but
+        // nothing is approved yet (plan §6). Changing this test is part of approving an
+        // asset (scripts/art/approve.py, after the owner's explicit approval), together
+        // with docs/art/ART_PROVENANCE.md.
+        XCTAssertTrue(ArtCatalog.entries.allSatisfy { !$0.status.isApproved })
+        XCTAssertTrue(ArtCatalog.entries.allSatisfy {
+            [.notStarted, .conceptOnly, .masterReceived].contains($0.status)
+        })
         XCTAssertTrue(ArtID.allCases.allSatisfy { !ArtCatalog.isDisplayable($0) })
     }
 

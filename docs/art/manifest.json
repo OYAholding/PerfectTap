@@ -1021,7 +1021,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1036,14 +1036,18 @@
         ]
       },
       "accessibility_label": "Classic mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_classic.svg",
+        "master_sha256": "391f1e0107337a075f5397206b5f4a0269b1bd91f76abd0bf04d90a2252c6401",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_endless",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1058,14 +1062,18 @@
         ]
       },
       "accessibility_label": "Endless mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_endless.svg",
+        "master_sha256": "e8f7f1c287228f4bf93e372fdacab06818f5f2f869862c5111f29face3755690",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_timed",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1080,14 +1088,18 @@
         ]
       },
       "accessibility_label": "Timed mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_timed.svg",
+        "master_sha256": "91d3920c05cc7d6630316cf79323746d77cbab8f3e4fa12621f8507ee29b648b",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_sudden_death",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1102,14 +1114,18 @@
         ]
       },
       "accessibility_label": "Sudden Death mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_sudden_death.svg",
+        "master_sha256": "646b37b7caf42f09f7a621746267ebfb317f6f2cf05eb3328edff42a192f1eff",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_combo_frenzy",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1124,14 +1140,18 @@
         ]
       },
       "accessibility_label": "Combo Frenzy mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_combo_frenzy.svg",
+        "master_sha256": "b3dc8148659ecf3cc27e15c6eec630308868bca36e5a2372750bdd3b17c3b857",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_zen",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1146,14 +1166,18 @@
         ]
       },
       "accessibility_label": "Zen mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_zen.svg",
+        "master_sha256": "ce63280f58d1b4b726c718accceea8225081a8d86a0aea09b682022c5512ba78",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_duel",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1168,14 +1192,18 @@
         ]
       },
       "accessibility_label": "Duel mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_duel.svg",
+        "master_sha256": "416810fc92d6c3192751322c712f5c8de68f2b916ddf5353b5809feed5c17db0",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_precision",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1190,14 +1218,18 @@
         ]
       },
       "accessibility_label": "Precision mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_precision.svg",
+        "master_sha256": "7ceb3cced9ff6c44aa74e8cdcb43e76b6db7e5d066614f3540efd7413eb72fcf",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_chaos",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1212,14 +1244,18 @@
         ]
       },
       "accessibility_label": "Chaos mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_chaos.svg",
+        "master_sha256": "2d1691520179e34b85650b5c621b1ab2644c340e3eba982083ce9218e834c624",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_mirror",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1234,14 +1270,18 @@
         ]
       },
       "accessibility_label": "Mirror mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_mirror.svg",
+        "master_sha256": "f285b75c25e6e90a9c90ea847fcaf975ed2a51001fbb484aaca8f1a64c043fd9",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_invisible_zone",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1256,14 +1296,18 @@
         ]
       },
       "accessibility_label": "Invisible Zone mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_invisible_zone.svg",
+        "master_sha256": "69a9ff1b818215f8f4d2530356028378e45b089eace1643cbb0231420cde603b",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_rush",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1278,14 +1322,18 @@
         ]
       },
       "accessibility_label": "Rush mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_rush.svg",
+        "master_sha256": "c67823661258e9f3fc255304815eadf568dbbb56d88ed53913c7d9412dfc103c",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_hardcore_combo",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1300,14 +1348,18 @@
         ]
       },
       "accessibility_label": "Hardcore Combo mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_hardcore_combo.svg",
+        "master_sha256": "af751e21fa11e80b9ca49c1b1e4394fb9c9821c519a0043f45630d9c629bd094",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_tiny_window",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1322,14 +1374,18 @@
         ]
       },
       "accessibility_label": "Tiny Window mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_tiny_window.svg",
+        "master_sha256": "d65af579629628d9fece907275b84238edeccb98c6a17b2f953bb0dfcd6afc61",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_focus",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1344,14 +1400,18 @@
         ]
       },
       "accessibility_label": "Focus mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_focus.svg",
+        "master_sha256": "774a0bdf56571edfa032b522dfe5a49c1ac875162f11557cf5e58583a025bf53",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "mode_practice",
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1366,14 +1426,18 @@
         ]
       },
       "accessibility_label": "Practice mode",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/mode_practice.svg",
+        "master_sha256": "c488e97e8245485d91410d963666de623a29819c0cf078b5ec52d9fa451b04cc",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_timer",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1389,14 +1453,18 @@
         ]
       },
       "accessibility_label": "Timer",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_timer.svg",
+        "master_sha256": "b081ea3ce51867bba62727864be954cb901eb580a725f5af27f4d9ba476ef020",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_skull_crossbones",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1410,14 +1478,18 @@
         ]
       },
       "accessibility_label": "Skull and crossbones",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_skull_crossbones.svg",
+        "master_sha256": "cb33bf411321df04aed86b47fd9d25376877337e25b8292ca2854fd0fd2a3f60",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_infinity",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1431,14 +1503,18 @@
         ]
       },
       "accessibility_label": "Infinity",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_infinity.svg",
+        "master_sha256": "51a3d5bee7c465a186dc456a9edf364fff15a4d4180ce39052a64dc73b7d4d20",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_swords",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1453,14 +1529,18 @@
         ]
       },
       "accessibility_label": "Crossed swords",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_swords.svg",
+        "master_sha256": "dc0745d8a2e326aca04c8f6ad898ba1cf01fa34ba422e6e53360895551135bf3",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_chain",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1476,14 +1556,18 @@
         ]
       },
       "accessibility_label": "Chain",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_chain.svg",
+        "master_sha256": "b1028ec8b3a041c7d1dcb4590e2b890c53d2785b51eef6e39b4c80c55f5d05a5",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_star",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1501,14 +1585,18 @@
         ]
       },
       "accessibility_label": "Star",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_star.svg",
+        "master_sha256": "72cd6636f1989d08256cc9e02360f05e3628253d30f2443e899c4a4a29a0c681",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_star_glow",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1524,14 +1612,18 @@
         ]
       },
       "accessibility_label": "Glowing star",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_star_glow.svg",
+        "master_sha256": "ce8a22f6d700966bd8614a51d35b74e08e749204aaa50ce7d2e24b5f4931d6fc",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_military_medal",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1545,14 +1637,18 @@
         ]
       },
       "accessibility_label": "Military medal",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_military_medal.svg",
+        "master_sha256": "c8881da08b7c7d19311f4ca5ceb4874d436c8d53338ef0f49d820a25d2cb815c",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_gamepad",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1567,14 +1663,18 @@
         ]
       },
       "accessibility_label": "Gamepad",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_gamepad.svg",
+        "master_sha256": "93091cc1aa302b498e2d1f9c61de99085c6e5539d7f8ef04d120346066a2afa2",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_target",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1591,14 +1691,18 @@
         ]
       },
       "accessibility_label": "Target",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_target.svg",
+        "master_sha256": "8bb4f5602147acc80a049669a8f69256fd8c0f90d092bfd07befb32907fb14c6",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_medal",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1612,14 +1716,18 @@
         ]
       },
       "accessibility_label": "Medal",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_medal.svg",
+        "master_sha256": "29ddb4dfedbf3a576000da8aeb9d67cd237c82ddaf965d124c93be82d9556b3a",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_fist",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1633,14 +1741,18 @@
         ]
       },
       "accessibility_label": "Fist",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_fist.svg",
+        "master_sha256": "70ac3304a97a6ebdfdb927d0b8783cb59fe9143228658b8bd41bb88789511de8",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_skull",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1656,14 +1768,18 @@
         ]
       },
       "accessibility_label": "Skull",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_skull.svg",
+        "master_sha256": "3a7578f5394198a5fd6183bce350bd6710137914054fd1436b1193b4f1c2d1e8",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_burst",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1678,14 +1794,18 @@
         ]
       },
       "accessibility_label": "Burst",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_burst.svg",
+        "master_sha256": "1b8a4b78fba028a477b349f4e869f253019d7b2a3463bc2f56f93329823e0548",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_sparkle",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1700,14 +1820,18 @@
         ]
       },
       "accessibility_label": "Sparkle",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_sparkle.svg",
+        "master_sha256": "21b3d1be0675a1a4f34fc32671f6c2c366496f9d0e2abe0132b8e471861a3e57",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_money_bag",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1721,14 +1845,18 @@
         ]
       },
       "accessibility_label": "Money bag",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_money_bag.svg",
+        "master_sha256": "c3de681991207caf5c622c9ea7d63f14794a781a88f8f0934f3d7e13a868d668",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_link",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1745,14 +1873,18 @@
         ]
       },
       "accessibility_label": "Link",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_link.svg",
+        "master_sha256": "71d559620032e9325de11441afa9a778cc71b541dec996a3e69cecf5edb80c75",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_fire",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1768,14 +1900,18 @@
         ]
       },
       "accessibility_label": "Fire",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_fire.svg",
+        "master_sha256": "6815bae5f8deb14a9738b360fa8346c7dece1e3aededa7e739b4737f40a56eb4",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_trident",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1790,14 +1926,18 @@
         ]
       },
       "accessibility_label": "Trident",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_trident.svg",
+        "master_sha256": "8e534bae84d952d88db0bde4c8ad91bfae8738da168393dbe5bfc161a38cfe9b",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_joystick",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1812,14 +1952,18 @@
         ]
       },
       "accessibility_label": "Joystick",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_joystick.svg",
+        "master_sha256": "b7c37a1c55939a3524006cbe07dfbd63ee7bd38f0b4d63ebfe90ae0ff0b0b636",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_coin_rain",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1833,14 +1977,18 @@
         ]
       },
       "accessibility_label": "Coin rain",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_coin_rain.svg",
+        "master_sha256": "439a4c178683bb776087fcad52c31ec0bf64f566ec9eb0096b5093f30e99401b",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_eagle",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1854,14 +2002,18 @@
         ]
       },
       "accessibility_label": "Eagle",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_eagle.svg",
+        "master_sha256": "15d4703bc17ec8fa7660a6ec078207a604638a2b2d29e07ee7efc039bceecfc0",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_speed",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1875,14 +2027,18 @@
         ]
       },
       "accessibility_label": "Speed",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_speed.svg",
+        "master_sha256": "b658330207df74c79094e619d6c4c7f0ed8620a3fd197c2ecd0b06c91a121ac1",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_hundred",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1896,14 +2052,18 @@
         ]
       },
       "accessibility_label": "Hundred",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_hundred.svg",
+        "master_sha256": "32fe1003e1502f2e59b94988ecb1a428a0c5227d01bb61e69805dff2a1678412",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_shield",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1917,14 +2077,18 @@
         ]
       },
       "accessibility_label": "Shield",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_shield.svg",
+        "master_sha256": "01d7738a0a18f9c9d2d1413a190b4d484156fe1817e30eb32475350c80229bb2",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_bolt",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1939,14 +2103,18 @@
         ]
       },
       "accessibility_label": "Lightning bolt",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_bolt.svg",
+        "master_sha256": "fb5f4868318f408a2c4c537bab8b8adac2824ed204ed02de1754251d61e279ff",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "glyph_trend",
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1960,14 +2128,18 @@
         ]
       },
       "accessibility_label": "Trend",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/glyph_trend.svg",
+        "master_sha256": "aa348309cd0b5d8bf6a25a3e6ac06e77851e492c631260ca847540eb31cc930f",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "ach_frame_unlocked",
       "group": "A",
       "subgroup": "A12",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 64,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1979,14 +2151,18 @@
         ]
       },
       "accessibility_label": "Achievement unlocked",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/ach_frame_unlocked.svg",
+        "master_sha256": "be4fd547e2b11356cee68e72ca3c99b4f57c63957bb92a917401f2e015b8c40e",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "ach_frame_locked",
       "group": "A",
       "subgroup": "A12",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 64,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1998,14 +2174,18 @@
         ]
       },
       "accessibility_label": "Achievement locked",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/ach_frame_locked.svg",
+        "master_sha256": "63e30fa2f8d07437d5f69addbd37d0a5774ef7175238554f8392f4e7f9df84cb",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "badge_h2h",
       "group": "A",
       "subgroup": "A12",
       "kind": "vector",
-      "status": "not-started",
+      "status": "master-received",
       "display_size": 32,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2015,7 +2195,11 @@
         "refs": []
       },
       "accessibility_label": "Head to head badge",
-      "provenance": {}
+      "provenance": {
+        "master_file": "design/art/vector/badge_h2h.svg",
+        "master_sha256": "e733510e9408000b74e0c6cd3080886faf477c8d9c17f3e90da657a7f99bca95",
+        "received_on": "2026-12-10"
+      }
     },
     {
       "id": "avatar_knight",

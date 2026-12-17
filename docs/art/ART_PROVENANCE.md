@@ -1,8 +1,14 @@
 # PerfectTap art provenance
 
 Record of where every shipped art asset came from and who approved it (plan V3 §3.2).
-An asset may move to `approved` only after its entry here is complete. No master has
-been delivered or approved yet, so there are no entries.
+An asset may move to `approved` only after its entry here is complete. Nothing has been
+approved yet, so there are no entries.
+
+Tools: `scripts/art/intake.py` checks delivered files and moves them to `master-received`
+(never further). `scripts/art/approve.py` is the only tool that sets `approved`; it is run
+only after the owner's explicit approval message, writes the entry below for each asset
+(quoting that message), updates the manifest and `ArtCatalog.swift`, and exports the
+imagesets. Nobody else (agent, script, CI) approves art.
 
 ## Rules
 

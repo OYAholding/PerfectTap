@@ -38,6 +38,8 @@ jobs:
         run: |
           python3 scripts/art/validate_manifest.py --self-test
           python3 scripts/art/test_validate_manifest.py
+          python3 -m unittest scripts/art/test_intake.py scripts/art/test_approve.py
+          python3 scripts/art/intake.py
           python3 scripts/art/validate_manifest.py
       - name: Art release gate (release/hotfix pushes + PRs into them; version-aware, docs/art/CI_GATE.md)
         # The checked-out tree's MARKETING_VERSION (ios/PerfectTap/project.yml) decides which assets
