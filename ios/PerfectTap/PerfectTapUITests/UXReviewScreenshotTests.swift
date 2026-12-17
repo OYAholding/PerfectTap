@@ -109,8 +109,9 @@ final class UXReviewScreenshotTests: XCTestCase {
 
     // MARK: Helpers
 
+    /// Buttons carry a fuller VoiceOver label ("Accept duel from Maya"), so match the prefix.
     private func app_button(_ label: String) -> (XCUIApplication) -> XCUIElement {
-        { $0.buttons[label] }
+        { $0.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch }
     }
 
     private func sample(_ name: String, waitFor element: (XCUIApplication) -> XCUIElement, shot shotName: String) {
