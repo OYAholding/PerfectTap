@@ -4,7 +4,7 @@
 # Same method as avatar_ownership_upgrade.sh (B4), but ALL 1.2.1 migrations are
 # held aside, so the reset stops exactly at the 1.2.0 head (20261204120000):
 #   reset to 1.2.0 → seed 1.2.0-era data → hash rows + v1 boards (SQL + REST
-#   bytes) → restore the three 1.2.1 migrations → `migration up` →
+#   bytes) → restore the four 1.2.1 migrations → `migration up` →
 #   assert_post.psql (B4, 52 tests: no row changed, avatar ownership, v1 boards)
 #   → f_integrity_post.psql (17 tests: push path and status RPC write nothing
 #   outside their own tables; default ACLs, sequences, definer search_path)
@@ -16,7 +16,7 @@
 set -euo pipefail
 WD="$(cd "${1:?usage: $0 <workdir>}" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-MIGS=(20261210100000_avatar_ownership.sql 20261211100000_economy_event_status.sql 20261212100000_push_notifications.sql)
+MIGS=(20261210100000_avatar_ownership.sql 20261211100000_economy_event_status.sql 20261212100000_push_notifications.sql 20261213100000_push_wake_pg_net.sql)
 SB=(supabase --workdir "$WD")
 HOLD="$WD/.held_migrations"
 OUT="${UPGRADE_OUT:-$(mktemp -d)}"
@@ -28,7 +28,7 @@ DB_URL=$(j DB_URL); API=$(j API_URL); KEY=$(j PUBLISHABLE_KEY)
 case "$DB_URL$API" in *127.0.0.1*|*localhost*) ;; *) echo "local stacks only" >&2; exit 2;; esac
 case "$DB_URL$API" in *[!0-9]556[0-9][0-9]*|*[!0-9]557[0-9][0-9]*) echo "refusing a shared stack (556xx/557xx)" >&2; exit 2;; esac
 for m in "${MIGS[@]}"; do [ -f "$WD/supabase/migrations/$m" ] || { echo "missing $m in $WD" >&2; exit 2; }; done
-[ "$(ls "$WD/supabase/migrations" | sort | tail -1)" = "${MIGS[2]}" ] || { echo "unexpected migration after ${MIGS[2]}" >&2; exit 2; }
+[ "$(ls "$WD/supabase/migrations" | sort | tail -1)" = "${MIGS[${#MIGS[@]}-1]}" ] || { echo "unexpected migration after ${MIGS[${#MIGS[@]}-1]}" >&2; exit 2; }
 
 mkdir -p "$HOLD"
 restore() { for m in "${MIGS[@]}"; do [ -f "$HOLD/$m" ] && mv "$HOLD/$m" "$WD/supabase/migrations/$m"; done; rmdir "$HOLD" 2>/dev/null || true; }
@@ -55,7 +55,7 @@ echo "== hash pre-existing rows + v1 boards"
 rpc get_leaderboard '{"p_mode":"classic","p_limit":20}' > "$OUT/v1_board_pre.json"
 rpc get_period_leaderboard '{"p_period":"week","p_mode":"classic","p_limit":20}' > "$OUT/v1_period_pre.json"
 
-echo "== apply the three 1.2.1 migrations (migration up)"
+echo "== apply the four 1.2.1 migrations (migration up)"
 restore
 "${SB[@]}" migration up --local
 [ "$("${PSQL[@]}" -tAc "select to_regclass('private.avatar_catalog') is not null and to_regclass('private.push_bindings') is not null and to_regprocedure('public.get_economy_event_status(uuid)') is not null")" = t ]
