@@ -135,7 +135,7 @@ enum SocialPresentation {
             showRematch: !hidden && entry.canRematch,
             showAddFriend: !hidden && hasUID && entry.canAddFriend,
             showUnverifiedTag: !entry.verified,
-            scoreText: "\(entry.myScore) – \(entry.opponentScore)",
+            scoreText: "\(entry.myScore.formatted()) – \(entry.opponentScore.formatted())",
             outcomeText: outcomeText(entry.outcome)
         )
     }

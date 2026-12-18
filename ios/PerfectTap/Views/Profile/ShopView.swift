@@ -451,6 +451,8 @@ struct ShopView: View {
                             Text("Removes automatic interstitials. Optional rewarded ads remain.")
                                 .font(.system(size: 9))
                                 .foregroundColor(.white.opacity(0.45))
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
                         if let product = purchaseManager.specialProducts.first(where: { $0.id == SpecialProductID.removeAds.rawValue }) {

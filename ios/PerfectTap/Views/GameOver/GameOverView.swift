@@ -227,7 +227,9 @@ struct GameOverView: View {
 
                 // Stats grid
                 HStack(spacing: 12) {
-                    statCard(icon: "trophy.fill", label: "BEST", value: "\(profile.bestScore(for: result.mode))", color: .yellow)
+                    if result.mode != .duel {   // duels keep no best score: it would always read 0
+                        statCard(icon: "trophy.fill", label: "BEST", value: profile.bestScore(for: result.mode).formatted(), color: .yellow)
+                    }
                     statCard(icon: "bolt.fill",  label: "COMBO", value: "×\(result.maxCombo)",                   color: Color(red: 0.22, green: 0.82, blue: 0.98))
                     if result.coinsEarned > 0 {
                         statCard(icon: "dollarsign.circle.fill", label: result.economyEventKey == nil ? "EARNED" : "PENDING", value: "+\(result.coinsEarned)", color: Color(red: 0.98, green: 0.73, blue: 0.26))

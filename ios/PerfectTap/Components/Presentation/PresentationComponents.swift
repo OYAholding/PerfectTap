@@ -490,7 +490,7 @@ private struct PTCountingText: View, Animatable {
         get { value }
         set { value = newValue }
     }
-    var body: some View { Text(String(Int(value.rounded()))) }
+    var body: some View { Text(Int(value.rounded()).formatted()) }
 }
 
 /// One burst of confetti and stars (about 1.8 s), then nothing is drawn or

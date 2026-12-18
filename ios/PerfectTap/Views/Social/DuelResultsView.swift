@@ -138,9 +138,9 @@ struct DuelResultsView: View {
 
             // Score comparison
             HStack(spacing: 0) {
-                scoreColumn(name: myName, avatar: myAvatar, score: myScore ?? 0, isMe: true, isWinner: myResult == .win)
+                scoreColumn(name: myName, avatar: myAvatar, score: myScore ?? 0, isMe: true, isWinner: myResult == .win, hasWinner: myResult == .win || myResult == .loss)
                 Text("VS").font(.system(size: 18, weight: .black)).foregroundColor(.white.opacity(0.3)).padding(.horizontal, 16)
-                scoreColumn(name: theirName, avatar: theirAvatar, score: theirScore ?? 0, isMe: false, isWinner: myResult == .loss)
+                scoreColumn(name: theirName, avatar: theirAvatar, score: theirScore ?? 0, isMe: false, isWinner: myResult == .loss, hasWinner: myResult == .win || myResult == .loss)
             }
             .padding(24)
             .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.04)).overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.white.opacity(0.08))))
@@ -299,7 +299,7 @@ struct DuelResultsView: View {
         isSendingFriendRequest = false
     }
 
-    private func scoreColumn(name: String, avatar: String?, score: Int, isMe: Bool, isWinner: Bool) -> some View {
+    private func scoreColumn(name: String, avatar: String?, score: Int, isMe: Bool, isWinner: Bool, hasWinner: Bool) -> some View {
         VStack(spacing: 6) {
             let emoji = ShopItem.avatarEmoji(for: avatar)
             AvatarView.orLegacy(id: avatar, size: .m) { Text(emoji).font(.system(size: 28)) }
@@ -309,8 +309,10 @@ struct DuelResultsView: View {
             Text("\(score)")
                 .font(.system(size: 40, weight: .black, design: .monospaced))
                 .foregroundColor(isWinner ? Color(red: 0.98, green: 0.73, blue: 0.26) : .white)
-            if isWinner {
+            if hasWinner {   // both columns keep the trophy's space, so the scores stay level
                 ArtImage(.trophyGold, size: 20) { Image(systemName: "trophy.fill").font(.system(size: 16)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26)) }
+                    .opacity(isWinner ? 1 : 0)
+                    .accessibilityHidden(!isWinner)
             }
         }
         .frame(maxWidth: .infinity)

@@ -62,7 +62,7 @@ enum PersonalBestPresentation {
     }
 
     static func valueText(_ storedBest: Int) -> String {
-        String(storedBest)   // same plain digits as the Game Over score
+        storedBest.formatted()   // grouped digits, like the Game Over score
     }
 
     static func accessibilityLabel(mode: GameMode, storedBest: Int) -> String {
@@ -82,7 +82,7 @@ enum PersonalBestPresentation {
             accessibilitySummary: "\(accessibilityLabel(mode: mode, storedBest: storedBest)). "
                 + "\(gain) more than your previous best of \(previousBest).",
             countUpFrom: previousBest,
-            highlight: "+\(gain) over your previous best",
+            highlight: "+\(gain.formatted()) over your previous best",
             particles: true,
             dismissOnTap: true)
     }

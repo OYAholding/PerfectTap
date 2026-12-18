@@ -19,7 +19,7 @@ struct TutorialView: View {
         ("🪙", "Earn Coins",
          "Classic and Duel earn coins, and quests, challenges and daily rewards add more. Spend them in the Shop on themes, particle effects, and avatars to customize your game."),
         ("🎮", "14 Game Modes",
-         "Classic, Endless, Timed, Sudden Death, Combo Frenzy, Zen, Precision, Chaos, Mirror, Invisible Zone, Rush, Hardcore Combo, Tiny Window, and Focus. Each has unique mechanics!"),
+         "Classic, Endless, Timed, Sudden Death, Combo Frenzy, Zen, Precision, Chaos, Mirror, Invisible Zone, Rush, Hardcore Combo, Tiny Window, and Minimal. Each has unique mechanics!"),
     ]
 
     var body: some View {

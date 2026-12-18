@@ -149,7 +149,7 @@ final class UXGapsTests: XCTestCase {
         XCTAssertFalse(PersonalBestPresentation.shouldShow(isNewBest: true, mode: .classic, storedBest: 0))
 
         XCTAssertEqual(PersonalBestPresentation.badgeTitle(mode: .timed), "NEW \(GameMode.timed.displayName.uppercased()) BEST")
-        XCTAssertEqual(PersonalBestPresentation.valueText(4070), "4070")
+        XCTAssertEqual(PersonalBestPresentation.valueText(4070), 4070.formatted())
         XCTAssertEqual(PersonalBestPresentation.accessibilityLabel(mode: .classic, storedBest: 4070),
                        "New personal best in \(GameMode.classic.displayName): 4070")
 
@@ -307,7 +307,7 @@ final class UXGapsTests: XCTestCase {
             case (.playNow, .actionCard(let card)):
                 XCTAssertEqual(card.primary.title, "Play Now")
             case (.personalBest, .celebration(let model)):
-                XCTAssertEqual(model.value, "4070")
+                XCTAssertEqual(model.value, 4070.formatted())
             case (.collectionComplete, .celebration(let model)):
                 XCTAssertEqual(model.eyebrow, "Collection complete")
             case (.rewardToast, .toast(let toast)):

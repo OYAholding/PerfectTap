@@ -48,7 +48,7 @@ struct SeasonPassView: View {
 
                         // Tiers scroll
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            HStack(alignment: .top, spacing: 12) {
                                 ForEach(SeasonTier.season1Tiers) { tier in
                                     let claimed = profile.seasonClaimedTiers.contains(tier.id)
                                     let premMarker = "sp_prem_\(tier.id)"
