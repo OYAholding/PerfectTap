@@ -209,4 +209,28 @@ final class UXGapsTests: XCTestCase {
         }
     }
     #endif
+
+    // MARK: Art display fixes found in the 2026-12-18 screenshot review
+
+    func testSeasonThemeRewardsDrawTheShopSwatchNotAnEmoji() {
+        let themes = SeasonTier.season1Tiers.compactMap(\.premiumReward).filter {
+            if case .theme = $0.type { return true } else { return false }
+        }
+        XCTAssertFalse(themes.isEmpty)
+        for reward in themes {
+            guard let item = reward.themeItem else { XCTFail("no shop theme for \(reward.label)"); continue }
+            guard case .swatch = ShopItemIcon.rendering(for: item) else { XCTFail("\(reward.label) is not a swatch"); continue }
+        }
+        XCTAssertNil(SeasonReward(type: .coins(50), label: "50 Coins", icon: "🪙").themeItem)
+    }
+
+    func testDailyRewardCoinArtGrowsWithTheReward() {
+        XCTAssertEqual((0..<7).map(DailyRewardsView.coinArt(day:)),
+                       [.coinSingle, .coinSingle, .coinSingle, .coinStack, .coinStack, .coinStack, .coinPile])
+    }
+
+    func testCoinLabelIsUnchangedWhileTheCoinIsNotApproved() {
+        let label = "175 🪙"   // a String, as at the call site (a literal would be a localized key)
+        XCTAssertEqual(ArtText.withCoinGlyph(label, size: 12), Text(label))
+    }
 }

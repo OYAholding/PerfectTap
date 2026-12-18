@@ -449,11 +449,14 @@ private struct TierCard: View {
                     Group {
                         if let avatarID = reward.avatarID {
                             AvatarView.orLegacy(id: avatarID, size: unlocked ? .s : .xs) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
+                        } else if let theme = reward.themeItem {
+                            ShopItemIcon(item: theme, size: unlocked ? 26 : 20)
                         } else {
                             ArtImage(reward.artID, size: unlocked ? 28 : 22) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
                         }
                     }.opacity(unlocked ? 1 : 0.3)
-                    Text(reward.label.prefix(8)).font(.system(size: 7, weight: .bold)).foregroundColor(.white.opacity(unlocked ? 0.6 : 0.2)).lineLimit(1)
+                    Text(reward.label).font(.system(size: 8, weight: .bold)).foregroundColor(.white.opacity(unlocked ? 0.6 : 0.2)).lineLimit(1)
+                        .minimumScaleFactor(0.7).padding(.horizontal, 4)
                 }
             }
 

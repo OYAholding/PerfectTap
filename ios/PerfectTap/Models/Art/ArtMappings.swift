@@ -115,6 +115,12 @@ extension SeasonReward {
         }
     }
 
+    /// Theme rewards draw the shop's procedural swatch (same item, no art, no emoji).
+    var themeItem: ShopItem? {
+        guard case .theme(let name) = type else { return nil }
+        return ShopItem.item(id: ShopItem.themeID(forName: name))
+    }
+
     /// Avatar id for avatar rewards (rendered through `AvatarView`).
     var avatarID: String? {
         if case .avatar(let id) = type { return id }

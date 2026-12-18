@@ -110,6 +110,11 @@ struct DailyRewardsView: View {
         .onAppear { Task { await refreshEligibility(forceRefresh: true) } }
     }
 
+    /// Bigger rewards show more coins. The amount itself is the text below.
+    static func coinArt(day: Int) -> ArtID {
+        day >= 6 ? .coinPile : day >= 3 ? .coinStack : .coinSingle
+    }
+
     private func dayCard(day: Int) -> some View {
         let isPast = day < currentDay
         let isCurrent = day == currentDay
@@ -120,7 +125,7 @@ struct DailyRewardsView: View {
                 .font(.system(size: 10, weight: .bold))
                 .tracking(1)
                 .foregroundColor(isCurrent ? Color(red: 0.98, green: 0.73, blue: 0.26) : .white.opacity(0.3))
-            ArtImage(.coinSingle, size: 24) {
+            ArtImage(Self.coinArt(day: day), size: 28) {
                 Text("🪙")
                     .font(.system(size: 20))
             }

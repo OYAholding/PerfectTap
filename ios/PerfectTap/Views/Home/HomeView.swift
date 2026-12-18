@@ -207,7 +207,7 @@ struct HomeView: View {
                 )
 
             if !profile.username.isEmpty {
-                let avatarGlyph = AvatarView.inlineText(id: profile.equippedAvatar, size: 18)
+                let avatarGlyph = AvatarView.inlineText(id: profile.equippedAvatar, size: 24)
                 Text("\(avatarGlyph) \(profile.username) • Lv.\(profile.level)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white.opacity(0.4))

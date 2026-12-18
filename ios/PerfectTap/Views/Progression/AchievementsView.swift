@@ -50,13 +50,27 @@ private struct AchievementRow: View {
     let ach: Achievement
     let isUnlocked: Bool
 
-    var body: some View {
-        HStack(spacing: 14) {
+    /// Framed glyph once the frame and glyph art are approved; today's icon until then.
+    @ViewBuilder private var icon: some View {
+        let frame: ArtID = isUnlocked ? .achFrameUnlocked : .achFrameLocked
+        if ArtResolver.imageName(frame) != nil, ArtResolver.imageName(ach.artID) != nil {
+            ZStack {
+                ArtImage(frame, size: 48, decorative: true) { EmptyView() }
+                ArtImage(ach.artID, size: 22, decorative: true) { EmptyView() }
+                    .opacity(isUnlocked ? 1 : 0.35)
+            }
+        } else {
             ArtImage(ach.artID, size: 32) {
                 Text(ach.icon)
                     .font(.system(size: 28))
             }
                 .opacity(isUnlocked ? 1 : 0.3)
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            icon
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(ach.title)

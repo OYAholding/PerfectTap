@@ -65,6 +65,8 @@ struct LeaderboardView: View {
                 if isLoading {
                     ProgressView().tint(.white.opacity(0.5)).padding(.top, 40)
                 } else if loadFailed {
+                    ArtImage(.emptyOffline, size: 96, decorative: true) { EmptyView() }
+                        .padding(.top, 24)
                     PTInlineErrorCard(message: "Couldn't load the leaderboard. Check your connection.") {
                         startBoardLoad()
                     }

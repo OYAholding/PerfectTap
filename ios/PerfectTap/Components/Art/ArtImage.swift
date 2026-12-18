@@ -65,13 +65,15 @@ struct ArtImage<Fallback: View>: View {
 /// call site's Text-only modifiers: `Text("\(ArtText.glyph(.resultVictory, fallback: "🏆")) YOU WIN!")`.
 enum ArtText {
 
-    static func glyph(_ id: ArtID?, fallback: String, size: CGFloat = 18,
+    static func glyph(_ id: ArtID?, fallback: String, size: CGFloat = 18, circular: Bool = false,
                       imageExists: ArtCatalog.ImageLookup = ArtCatalog.bundleHasImage) -> Text {
         guard let id, let name = ArtResolver.imageName(id, imageExists: imageExists),
-              let image = scaledImage(named: name, side: size) else {
+              let image = scaledImage(named: name, side: size, circular: circular) else {
             return Text(fallback)
         }
-        return Text(Image(uiImage: image)).accessibilityLabel(ArtResolver.accessibilityLabel(id))
+        // Images sit on the text baseline; lower them so they centre on the capitals.
+        return Text(Image(uiImage: image)).baselineOffset(-size * 0.2)
+            .accessibilityLabel(ArtResolver.accessibilityLabel(id))
     }
 
     /// A label whose 🪙 (data, e.g. `Challenge.rewardLabel`) becomes coin art when
@@ -92,13 +94,15 @@ enum ArtText {
 
     private static let cache = NSCache<NSString, UIImage>()
 
-    private static func scaledImage(named name: String, side: CGFloat) -> UIImage? {
-        let key = "\(name)@\(side)" as NSString
+    private static func scaledImage(named name: String, side: CGFloat, circular: Bool) -> UIImage? {
+        let key = "\(name)@\(side)\(circular ? "c" : "")" as NSString
         if let hit = cache.object(forKey: key) { return hit }
         guard let source = UIImage(named: name) else { return nil }
         let target = CGSize(width: side, height: side)
         let image = UIGraphicsImageRenderer(size: target).image { _ in
-            source.draw(in: CGRect(origin: .zero, size: target))
+            let rect = CGRect(origin: .zero, size: target)
+            if circular { UIBezierPath(ovalIn: rect).addClip() }
+            source.draw(in: rect)
         }
         cache.setObject(image, forKey: key)
         return image
@@ -125,7 +129,7 @@ extension AvatarView {
                            imageExists: ArtCatalog.ImageLookup = ArtCatalog.bundleHasImage) -> Text {
         switch resolve(id: id, imageExists: imageExists) {
         case .art(let name, _):
-            return ArtText.glyph(ArtID(rawValue: name), fallback: ShopItem.avatarEmoji(for: id), size: size,
+            return ArtText.glyph(ArtID(rawValue: name), fallback: ShopItem.avatarEmoji(for: id), size: size, circular: true,
                                  imageExists: imageExists)
         case .emoji(let emoji, _):
             return Text(emoji)

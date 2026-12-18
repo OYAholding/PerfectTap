@@ -312,7 +312,7 @@ struct ShopView: View {
 
     private func actionButton(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
+            ArtText.withCoinGlyph(title, size: 16)
                 .font(.system(size: 13, weight: .black))
                 .tracking(1)
                 .foregroundColor(.black)
@@ -674,7 +674,7 @@ private struct ShopItemCard: View {
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(status)
+                ArtText.withCoinGlyph(status, size: 12)
                     .font(.system(size: 9, weight: .black)).tracking(0.5)
                     .foregroundColor(isEquipped ? Color(red: 0.22, green: 0.82, blue: 0.49)
                                      : isOwned ? .white.opacity(0.4)

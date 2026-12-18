@@ -30,6 +30,7 @@ APP = "ios/PerfectTap"
 EXCLUDE_DIRS = {"PerfectTapTests", "PerfectTapUITests", "PerfectTapStoreKitTests", "build", "DerivedData"}
 # Pictographs, dingbats, misc symbols, ★ ✓ ⭐ ⏱ ♾; arrows (→ ⇒) are text, not decoration.
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿⭐★✓✔⌚-⏿♾]")
+ESCAPE = re.compile(r"\\u\{([0-9A-Fa-f]{1,6})\}")
 GATE = re.compile(r"\bArtImage\s*\(|\bArtText\.\w+\s*\(|\borLegacy\s*\(|AvatarView\.inlineText\s*\(")
 MODEL_RENDER = re.compile(r"Text\(\s*(?:[\w.]+\.(?:icon|emoji)|avatarEmoji|guestEmoji|emoji|badgeEmoji)\s*\)")
 ALLOWED_LINE = re.compile(r"\bprint\(|\bLogger\b|\bos_log\(|\blog\.\w+\(|ShareLink\(item:")
@@ -41,9 +42,15 @@ VIEW_FALLBACK_DATA = [
     ("Views/Profile/ProfileView.swift", re.compile(r"^\s*bestScoreCard\("), "ArtImage(mode art) in bestScoreCard"),
     ("Views/Tutorial/TutorialView.swift", re.compile(r'^\s*\("[^"]+",\s*"'), "ArtImage(tutorial art)"),
     ("Views/Progression/LuckyWheelView.swift", re.compile(r"🪙\", color, coins\)"), "ArtText.withCoinGlyph"),
+    ("Views/Profile/ShopView.swift", re.compile(r'(?:actionButton\("BUY |return ")\\\(item\.price\) 🪙"'), "ArtText.withCoinGlyph"),
     ("Views/Social/FriendDetailView.swift", re.compile(r'return "👤"'), "avatarArtID nil -> avatar_default"),
 ]
 LOOKBACK = 3
+
+
+def decode_escape(m: re.Match) -> str:
+    n = int(m.group(1), 16)
+    return chr(n) if n <= 0x10FFFF else m.group(0)
 
 
 def strip_line_comment(line: str) -> str:
@@ -85,6 +92,7 @@ def scan(root: str) -> dict[str, list[str]]:
                     line, in_block_comment = line.split("/*", 1)[0], True
                 code_lines.append(strip_line_comment(line))
             for i, line in enumerate(code_lines):
+                line = ESCAPE.sub(decode_escape, line)  # "\u{1FA99}" is an emoji too
                 has_emoji = bool(EMOJI.search(line))
                 model_render = bool(MODEL_RENDER.search(line))
                 if not (has_emoji or model_render):

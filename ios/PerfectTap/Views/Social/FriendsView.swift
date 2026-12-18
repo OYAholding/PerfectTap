@@ -331,7 +331,10 @@ struct FriendsView: View {
             }
 
             if !activeIncomingDuelInvites.isEmpty || !activeOutgoingDuelInvites.isEmpty {
-                socialSectionHeader("DUEL INVITES")
+                HStack(spacing: 8) {
+                    ArtImage(.duelInviteSwords, size: 28, decorative: true) { EmptyView() }
+                    socialSectionHeader("DUEL INVITES")
+                }
 
                 ForEach(activeIncomingDuelInvites, id: \.id) { invite in
                     IncomingDuelRow(
