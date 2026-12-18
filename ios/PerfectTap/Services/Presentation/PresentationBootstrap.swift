@@ -36,6 +36,8 @@ enum PresentationBootstrap {
         #if DEBUG
         // UI-test review samples (`-PTUITestPresentationSample`); no-op otherwise.
         PresentationReviewSamples.startIfRequested(router: router)
+        // Owner-review screens (`-PTUITestReviewScene`); no-op otherwise.
+        ReviewSceneLauncher.startIfRequested(router: router)
         #endif
     }
 }

@@ -320,6 +320,7 @@ enum Backend {
         #if DEBUG
         // Perf / QA UI runs: never create anonymous users in the real project.
         if ProcessInfo.processInfo.arguments.contains("-PTUITestOfflineBackend") {
+            if let scene = ReviewScene.requested() { return ReviewSceneBackend(scene: scene) }
             return OfflineBackend.shared
         }
         #endif
