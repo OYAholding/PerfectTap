@@ -121,7 +121,7 @@ final class UXReviewScreenshotTests: XCTestCase {
             if dismiss.waitForExistence(timeout: 4) {
                 sleep(1)
                 shot("game-over-record-celebration")
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
                 XCTAssertTrue(dismiss.waitForNonExistence(timeout: 3), "a tap closes the celebration")
                 XCTAssertTrue(app.buttons["HOME"].exists)
                 XCTAssertFalse(dismiss.waitForExistence(timeout: 3), "never shown twice for one round")
@@ -134,9 +134,10 @@ final class UXReviewScreenshotTests: XCTestCase {
         XCTFail("no round beat an existing best in 4 rounds")
     }
 
-    /// Next to the card, and in the status bar area that the dimming also covers.
+    /// Above the card, and at the very bottom, outside the safe area. Not in the
+    /// status bar: taps there never reached the app, even on a view covering it.
     func test_15_celebration_closes_on_tap_anywhere() {
-        for y in [0.15, 0.04] {
+        for y in [0.15, 0.975] {
             launch(["-PTUITestPresentationSample", "personalBest"])
             let dismiss = app.buttons["celebration.dismiss"]
             XCTAssertTrue(dismiss.waitForExistence(timeout: 20))
