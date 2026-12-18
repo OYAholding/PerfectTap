@@ -134,10 +134,10 @@ final class UXReviewScreenshotTests: XCTestCase {
         XCTFail("no round beat an existing best in 4 rounds")
     }
 
-    /// Above the card, and outside the safe area: at the very bottom and in the
-    /// status bar area. The dimming covers all three.
+    /// Above the card, and at the very bottom, outside the safe area. Not in the
+    /// status bar: iOS keeps those taps (the same dimming gets the bottom ones).
     func test_15_celebration_closes_on_tap_anywhere() {
-        for y in [0.15, 0.975, 0.04] {
+        for y in [0.15, 0.975] {
             launch(["-PTUITestPresentationSample", "personalBest"])
             let dismiss = app.buttons["celebration.dismiss"]
             XCTAssertTrue(dismiss.waitForExistence(timeout: 20))
