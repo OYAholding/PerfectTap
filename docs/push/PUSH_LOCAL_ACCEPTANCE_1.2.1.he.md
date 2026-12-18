@@ -1,7 +1,7 @@
 # PerfectTap 1.2.1 — קבלת Push מקומית (ללא APNs אמיתי)
 
-ענף: `g/push-on` (מקומי, לא נדחף), מבוסס על `origin/develop/1.2.1` (`271e77e`).
-תאריך הרצה: 2026-12-17. לוגים: `/Users/ohavasus/Desktop/PerfectTap!/Xcode/g-1.2.1/push/logs/`.
+מצב: מוזג ל-`g/integration` (מקומי, לא נדחף); השלמות 2026-12-18 בענף `g/push-final` — תוצאות ב-`PUSH_1.2.1.md` §8.5.
+הטבלאות כאן: הרצה מ-2026-12-17 בענף `g/push-on`. לוגים: `/Users/ohavasus/Desktop/PerfectTap!/Xcode/g-1.2.1/push/logs/`.
 
 **מה זה מוכיח:** לוגיקת הלקוח (Swift, עם fakes של iOS ו-backend), לוגיקת השרת (pgTAP על stack מקומי מבודד בפורטים 558xx) והמשלח (Deno, APNs מדומה מקומי).
 **מה זה לא מוכיח:** שהתראה אמיתית מגיעה ממכשיר למכשיר. זה דורש את §3.
@@ -102,7 +102,7 @@
 
 ### 3.1 תנאים מוקדמים
 - §2.1 (capability) ו-§2.1 שלב 6 (פרופיל עם `aps-environment`) הושלמו.
-- §3.2–§3.6 הושלמו, ו-`select private.push_dispatch_request('dispatch')` החזיר `200` (§3.6).
+- §3.2–§3.7 הושלמו, והבדיקה ב-§3.7 נתנה `status_code = 200`.
 - מכשיר **A** (iPhone של הבעלים) ומכשיר **B** (iPhone שני), שניהם מחוברים לאינטרנט, לא ב-Focus / Do Not Disturb, Low Power Mode כבוי.
 - שני חשבונות Production: **חשבון 1** ב-A, **חשבון 2** ב-B, שניהם עם username. חשבון שלישי **3** לבדיקת המכשיר המשותף.
 - שלב Sandbox (§3.2 כאן): Debug מ-Xcode עם `-PTPushEnabled` על שני המכשירים. שלב Production (§3.4): TestFlight על שני המכשירים.
@@ -139,5 +139,5 @@
 - מסירה אמיתית מ-APNs (Sandbox ו-Production), זמני הגעה, ויסות iOS ל-silent push (שיעור ההמרה pending → active).
 - `aps-environment = production` ב-IPA המיוצא (רק `fastlane build` חתום בודק).
 - התנהגות runtime המאוחסן של Supabase (HTTP/2 ל-APNs) — Stage 1 של הבעלים.
-- `pg_net` → `push-dispatch` מאוחסן (gateway JWT, Vault) — §3.6 של הבעלים.
+- `pg_net` → `push-dispatch` מאוחסן (gateway JWT, Vault) — §3.7 של הבעלים.
 - ממשק Settings ויזואלי (המתג, ההודעה): נבדק רק המודל (`PushSettingsModel`), לא בדיקת UI.

@@ -1,14 +1,49 @@
-# PerfectTap 1.2.1 — הפעלת Push (APNs): ראנבוק לבעלים
+# PerfectTap 1.2.1 — הפעלת Push (התראות): מדריך לבעלים
 
-מסמך זה הוא רשימת הפעולות שרק **הבעלים** מבצע כדי להדליק Push ב-1.2.1 (שער O7, ראו `docs/push/PUSH_1.2.1.md` §6).
-כל השאר כבר מוכן בענף `g/push-on` (מקומי, לא נדחף), כך שההדלקה היא מיזוג שעבר סקירה.
+## רשימת סימון (עמוד אחד)
 
-כללי ברזל:
-- **אף מפתח או סוד לא נכנס לריפו, לצ'אט או לצילום מסך.** בכל מקום שכתוב `<...>` מכניסים את הערך בעצמכם, ישירות בכלי (טרמינל / Dashboard).
-- קובץ ה-`.p8` נשמר רק מחוץ לריפו (מנהל סיסמאות). `scripts/security/check-secret-files.sh` חוסם `.p8` בריפו.
-- כל שלב הוא החלטה נפרדת. אם שלב נכשל: עוצרים ומדווחים, לא "מתקנים תוך כדי".
+עושים לפי הסדר. אם שלב לא נראה כמו בעמודה "מה אמורים לראות" — **עוצרים ושואלים**, לא מנסים לתקן.
+"Claude" = אפשר לבקש מסוכן להכין או להסביר; את הלחיצה, הסוד והאישור נותן רק הבעלים.
 
-## 0. מה כבר מוכן בענף `g/push-on`
+| ✔ | # | מה עושים | איפה | מה אמורים לראות | פירוט |
+|---|---|---|---|---|---|
+| ☐ | 1 | מדליקים **Push Notifications** לאפליקציה | אתר Apple Developer | ה-V ליד Push Notifications נשאר אחרי רענון הדף | §2.1 |
+| ☐ | 2 | יוצרים מפתח APNs ומורידים קובץ `.p8` **פעם אחת** | אתר Apple Developer | קובץ `AuthKey_XXXXXXXXXX.p8` שמור במנהל הסיסמאות | §2.2 |
+| ☐ | 3 | בדיקת שרת זמנית (לא צריך מפתח) | טרמינל | תשובות `403` עם `apns-id` (כאן `403` = הצלחה) | §1 |
+| ☐ | 4 | מאשרים שהקוד עבר סקירה ודחיפה | GitHub | הקוד של `g/integration` מוזג דרך PR עם CI ירוק | §6 |
+| ☐ | 5 | מעדכנים את בסיס הנתונים | טרמינל | שתי מיגרציות ה-push הותקנו; עדיין **לא** נשלח כלום | §3.1–3.2 |
+| ☐ | 6 | מכניסים 5 סודות ומעלים את הפונקציה | טרמינל | חמשת השמות ברשימה, הפונקציה `push-dispatch` קיימת | §3.3–3.4 |
+| ☐ | 7 | בודקים שתור הרשת לא פתוח ל-API | טרמינל | `406` ו-`PGRST106` | §3.5 |
+| ☐ | 8 | **המתג**: יוצרים 3 רשומות Vault | Supabase SQL Editor | שלושה שמות ברשימה | §3.6 |
+| ☐ | 9 | בדיקת חיבור | Supabase SQL Editor | `status_code = 200` | §3.7 |
+| ☐ | 10 | שני אייפונים, שני חשבונות — **Debug** | Xcode + מכשירים | התראה "New friend request" על המסך הנעול | §4 |
+| ☐ | 11 | שני אייפונים, שני חשבונות — **TestFlight** | מכשירים | אותו דבר, עם `apns_env = production` | §4.1 |
+| ☐ | 12 | מחליטים על סף ומשחררים | — | הסף רשום ב-§5 לפני ההגשה | §5–§6 |
+
+**לכבות הכול ברגע אחד (Supabase → SQL Editor):**
+```sql
+delete from vault.secrets where name = 'perfecttap_push_dispatch_url';
+```
+
+**אסור לשתף — לא בצ'אט (גם לא עם Claude), לא בצילום מסך, לא ב-Git, לא במייל:**
+- הקובץ `.p8` והתוכן שלו;
+- הערך של `PUSH_DISPATCH_SECRET` (אותו ערך נמצא גם ב-Vault);
+- מפתחות Supabase מסוג `service_role` / `sb_secret_...` וסיסמת בסיס הנתונים;
+- טוקן של מכשיר (רצף ארוך של אותיות וספרות). השאילתות במדריך לא מציגות טוקנים.
+
+**מותר לשתף:** Key ID, ‏Team ID, ‏Bundle ID, קודי תשובה (`200`, `401`), ושמות של סודות (בלי הערך).
+
+### איך לקרוא את המדריך
+- `<...>` = מחליפים בערך שלכם, כולל הסוגריים.
+- "טרמינל" = האפליקציה Terminal במק. הפקודות רצות מתוך תיקיית הריפו, אלא אם כתוב אחרת.
+- גרסת Supabase CLI חייבת להיות `2.119.0` (`supabase --version`). ההודעה "A new version is available" — מתעלמים, לא משדרגים.
+- **שמות הכפתורים באתר Apple ובלוח הבקרה של Supabase נכתבו מידע כללי ולא נבדקו מול האתרים עצמם.** אם כפתור נקרא קצת אחרת, מחפשים את השם הקרוב; אם אין כזה — עוצרים ושואלים.
+
+## 0. מצב הקוד
+
+נכון ל-2026-12-18: כל עבודת ה-push נמצאת בענף המקומי `g/integration`, וההשלמות האחרונות בענף המקומי `g/push-final` שיצא ממנו וממתין למיזוג אליו. **שום דבר מזה לא נדחף ל-GitHub, לא הותקן ב-Production ולא נשלח ל-Apple.**
+גרסת האפליקציה ב-`project.yml` עדיין `1.2.0` (build 6); צריך לעלות ל-`1.2.1` לפני בניית TestFlight (משימה של המפתח).
+הרקע הטכני: `docs/push/PUSH_1.2.1.md` §6 (שער O7).
 
 | חלק | מה נעשה |
 |---|---|
@@ -16,9 +51,9 @@
 | Entitlements | קובץ אחד, `PerfectTap.entitlements`, לכל הקונפיגורציות: `aps-environment = development` (הדפוס הסטנדרטי של חתימה אוטומטית). הבנייה והארכוב נחתמים בזהות פיתוח; ה-export ל-App Store חותם מחדש עם פרופיל ההפצה, שמחליף את הערך ל-`production`. |
 | Info.plist | `UIBackgroundModes: [remote-notification]` (נדרש ל-silent challenge). |
 | שומרים | `scripts/qa/assert-built-flags.sh`: אם הדגל YES, חייבים remote-notification, וקובץ ה-entitlements של הקונפיגורציה הנבדקת חייב להצהיר `aps-environment = development` (ובאפליקציה חתומה: `production`); אם NO, אסור ששניהם יופיעו. `fastlane build` בודק ב-IPA החתום: דגל YES, background mode, `aps-environment = production`. |
-| שרת | מיגרציה חדשה `20261213100000_push_wake_pg_net.sql`: מפעילה `pg_net`, מחברת את `private.push_wake()` ל-`net.http_post` אל `push-dispatch` עם הכותרת `x-push-dispatch-secret`, קוראת URL וסוד **רק** מ-Supabase Vault לפי שם, ורושמת שני cron jobs (dispatch כל דקה כשיש עבודה, sweep יומי). **בלי רשומות Vault היא לא עושה כלום** (חוזרת ל-`pg_notify`). |
+| שרת | מיגרציה חדשה `20261213100000_push_wake_pg_net.sql`: מפעילה `pg_net`, מחברת את `private.push_wake()` ל-`net.http_post` אל `push-dispatch` עם הכותרת `x-push-dispatch-secret`, קוראת URL וסוד **רק** מ-Supabase Vault לפי שם, ורושמת שתי משימות מתוזמנות. **בלי רשומות Vault אין שום קריאת רשת** (חוזרת ל-`pg_notify`). המשימה היומית כן רצה, בכוונה: היא רק מנקה טבלאות push מקומיות, גם כש-push כבוי. |
 
-### 0.1 תצורה בפועל (נבדק בקוד ובמחשב המקומי, 2026-12-17, ענף `g/push-on`)
+### 0.1 תצורה בפועל (נבדק בקוד, 2026-12-18; הפרופילים המקומיים נבדקו ב-2026-12-17)
 
 | פריט | ערך בפועל | איפה |
 |---|---|---|
@@ -36,7 +71,7 @@
 
 מסקנה: ה-App ID עוד לא מוכן ל-Push (לפי הראיות המקומיות). §2.1 הוא תנאי למיזוג, ו-§2.1 שלב 6 מאמת אותו.
 
-## 1. Stage 1 — בדיקת ה-runtime המאוחסן (לפני מפתח Apple)
+## 1. בדיקת שרת זמנית (Stage 1, לא צריך מפתח Apple)
 
 מטרה: להוכיח שב-Supabase המאוחסן יש HTTP/2 יוצא ל-APNs ו-WebCrypto תקין. לא צריך מפתח, לא entitlement, לא pg_net.
 הבדיקה שולחת רק ל-`api.sandbox.push.apple.com` עם טוקן, topic ומפתח דמה (קוד ה-spike של D0, commit `35789ba`).
@@ -76,15 +111,17 @@ unset ANON_JWT
 
 **החלטה:** עובר → ממשיכים. נכשל (אין h2, egress חסום, שגיאת WebCrypto) → עוצרים; O6 נפתח מחדש (relay / FCM / דחייה), שום דבר לא נבחר אוטומטית.
 
-הערה: אם הקריאה עם ה-anon JWT מחזירה `401` עם `Invalid JWT` מה-gateway (ולא JSON של הבדיקה), זה אומר שמפתחות ה-legacy כבויים בפרויקט. זה משפיע על §3.5 (ה-bearer) — לרשום ולדווח.
+הערה: אם הקריאה עם ה-anon JWT מחזירה `401` עם `Invalid JWT` מה-gateway (ולא JSON של הבדיקה), זה אומר שמפתחות ה-legacy כבויים בפרויקט. זה משפיע על §3.6 (ה-bearer) — לרשום ולדווח.
 
 ## 2. Apple Developer (הבעלים בלבד)
 
 ### 2.1 Capability על ה-App ID
 1. https://developer.apple.com/account → **Certificates, Identifiers & Profiles**.
 2. **Identifiers** → לבחור `com.perfecttap.app`.
-3. בלשונית **Capabilities** לסמן **Push Notifications** (אין צורך ב-"Configure" / תעודות SSL: אנחנו משתמשים במפתח `.p8`).
-4. **Save** → באישור "Modify App Capabilities" ללחוץ **Confirm**.
+   צריך להופיע Bundle ID ‏`com.perfecttap.app` ו-App ID Prefix ‏`K88C7DPG4C`. אם מופיע צוות אחר — מחליפים צוות למעלה מימין.
+3. ברשימת **Capabilities** לסמן **Push Notifications**. אם מופיע לידו כפתור "Configure" עם תעודות (Certificates) — **לא ללחוץ**: אנחנו משתמשים במפתח `.p8` ולא בתעודות.
+4. **Save** → אם קופץ חלון אישור (בערך "Modify App Capabilities") ללחוץ **Confirm**. האזהרה שפרופילים קיימים יפסיקו להיות תקפים היא צפויה; Xcode יוצר חדשים.
+   **בדיקה:** לרענן את הדף ולפתוח שוב את `com.perfecttap.app` — הסימון נשאר.
 5. Xcode עם חתימה אוטומטית ייצר מחדש את פרופילי הפיתוח/ההפצה בבנייה הבאה. אם Xcode פתוח: Settings → Accounts → הצוות → **Download Manual Profiles** (לא חובה).
 6. **אימות (מקומי, בלי סודות):** אחרי בנייה חתומה אחת על המכשיר (Xcode → Run על ה-iPhone) — בטרמינל:
    ```sh
@@ -94,19 +131,21 @@ unset ANON_JWT
    ```
    מצופה: פרופיל חדש של `K88C7DPG4C.com.perfecttap.app` עם `aps=development`. אם עדיין `ABSENT` — ה-capability לא נשמר; לחזור לשלב 3. (פרופיל ה-App Store עם `aps=production` נוצר רק ב-`fastlane build` / Archive, §4.1.)
 
-> חשוב: **אין למזג את `g/push-on` לפני שלב זה.** אחרי המיזוג כל בנייה חתומה (גם Debug על מכשיר) דורשת את ה-capability, אחרת החתימה נכשלת.
+> חשוב: קובץ ה-entitlements עם Push כבר נמצא ב-`g/integration`, ולכן **כל בנייה חתומה ממנו (גם Debug על מכשיר) תיכשל עד ששלב זה נעשה**. לכן הוא ראשון, ולפני מיזוג ל-`develop/1.2.1` או ל-`main`.
 
 ### 2.2 מפתח APNs (`.p8`)
 1. **Keys** → כפתור **+**.
-2. Key Name: `PerfectTap APNs`.
+2. Key Name: `PerfectTap APNs`. (אם האתר אומר שהגעתם למספר המפתחות המרבי — **לא** למחוק מפתח קיים; לעצור ולשאול.)
 3. לסמן **Apple Push Notifications service (APNs)** → **Configure**:
    - Environment: **Sandbox & Production** (Stage 2 משתמש ב-Sandbox, האפליקציה בחנות ב-Production);
-   - Key Restriction: **Team Scoped (All Topics)** (אם המסך מציע זאת).
+   - Key Restriction: **Team Scoped (All Topics)**.
+   אם המסך לא מציע את הבחירות האלה, ממשיכים בלעדיהן ורושמים את זה. אם הוא מציע רק סביבה אחת — עוצרים ושואלים.
    → **Save** → **Continue** → **Register**.
 4. **Download** — אפשר להוריד **פעם אחת בלבד**. הקובץ `AuthKey_<KEY_ID>.p8` נשמר במנהל הסיסמאות, לא בריפו ולא ב-Desktop המסונכרן.
 5. לרשום:
    - **Key ID** (10 תווים, מופיע בדף המפתח);
-   - **Team ID** (Membership details, למעלה מימין; צריך להתאים ל-`DEVELOPMENT_TEAM` ב-`ios/PerfectTap/project.yml`).
+   - **Team ID**: חייב להיות `K88C7DPG4C` (זה הערך ב-`ios/PerfectTap/project.yml`).
+6. **בדיקה:** המפתח מופיע ברשימת **Keys** עם השירות APNs, והקובץ נפתח ממנהל הסיסמאות. זה לא אותו מפתח כמו המפתח של App Store Connect ש-fastlane משתמש בו; לא להחליף ביניהם.
 
 ## 3. Supabase (Production, אחרי סקירת המיזוג)
 
@@ -121,10 +160,15 @@ show log_statement;   -- חייב להיות none או ddl, לא all (אחרת �
 ### 3.2 מיגרציות
 ```sh
 supabase link --project-ref <PROJECT_REF>
-supabase db push --linked --dry-run     # לוודא שמופיעות רק 20261212100000_push_notifications ו-20261213100000_push_wake_pg_net
+supabase db push --linked --dry-run     # רק מציג, לא משנה
 supabase db push --linked
 ```
-אחרי זה: טבלאות ה-push קיימות, `pg_net` מופעל, שני cron jobs רשומים — **והכול עדיין רדום** כי אין רשומות Vault.
+ב-dry-run מותר שיופיעו **רק** קבצים מהרשימה הזו (המיגרציות של 1.2.1), ושני האחרונים חייבים להופיע:
+`20261210100000_avatar_ownership` · `20261211100000_economy_event_status` · `20261212100000_push_notifications` · `20261213100000_push_wake_pg_net`.
+השניים הראשונים לא קשורים ל-push; אם הם מופיעים, הם יותקנו יחד — לוודא שגם הם אושרו. כל שם אחר → לעצור.
+לא להשתמש כאן ב-`scripts/deploy-supabase.sh --apply`: הוא מעדכן גם פונקציות והגדרות התחברות.
+
+אחרי זה: טבלאות ה-push קיימות, `pg_net` מופעל, שתי משימות מתוזמנות רשומות — **ועדיין אין שום קריאת רשת**, כי אין רשומות Vault. המשימה היומית רצה כבר עכשיו על טבלאות ריקות; זה תקין.
 
 ### 3.3 סודות הפונקציה
 יוצרים סוד dispatch חדש (64 תווי hex) ושומרים אותו במנהל הסיסמאות:
@@ -138,7 +182,7 @@ supabase secrets set --project-ref <PROJECT_REF> APNS_KEY_P8="$(cat '<נתיב �
 read -rs PDS && supabase secrets set --project-ref <PROJECT_REF> PUSH_DISPATCH_SECRET="$PDS"; unset PDS
 supabase secrets list --project-ref <PROJECT_REF>    # מציג שמות ו-digest בלבד
 ```
-אימות: ברשימה חייבים להופיע **כל** חמשת השמות, באיות הזה בדיוק: `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `PUSH_DISPATCH_SECRET` (בנוסף לסודות שכבר קיימים ולסודות `SUPABASE_*` של הפלטפורמה). שם שגוי (למשל `APNS_KEY` במקום `APNS_KEY_P8`) = הפונקציה עונה `503 apns_not_configured` ב-§3.6.
+אימות: ברשימה חייבים להופיע **כל** חמשת השמות, באיות הזה בדיוק: `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `PUSH_DISPATCH_SECRET` (בנוסף לסודות שכבר קיימים ולסודות `SUPABASE_*` של הפלטפורמה). שם שגוי (למשל `APNS_KEY` במקום `APNS_KEY_P8`) = הפונקציה עונה `503 apns_not_configured` ב-§3.7.
 `APNS_TOPIC` הוא ה-bundle id בדיוק: `com.perfecttap.app`.
 
 ### 3.4 פריסת הפונקציה
@@ -147,7 +191,25 @@ supabase functions deploy push-dispatch --project-ref <PROJECT_REF>
 ```
 (`verify_jwt = true` לפי `supabase/config.toml`; הפונקציה דורשת בנוסף את `x-push-dispatch-secret`.)
 
-### 3.5 Vault — זה המתג שמדליק את ה-wake
+### 3.5 בדיקה: תור הרשת לא פתוח ל-API
+הסוד של הפונקציה עובר לרגע בטבלה `net.http_request_queue` בתוך בסיס הנתונים, עד שהבקשה נשלחת. ההרחבה `pg_net` פותחת את הטבלה לכל תפקיד SQL, והבעלים שלה הוא `supabase_admin` — לכן המיגרציה שלנו **לא יכולה** לסגור אותה (נבדק מקומית). מה שמגן בפועל: השחקנים מגיעים רק דרך ה-API, והסכמה `net` לא פתוחה בו. מוודאים שזה נכון גם ב-Production, **לפני** שיוצרים את רשומות ה-Vault:
+```sh
+read -r PUB   # מדביקים את ה-publishable key (sb_publishable_..., ציבורי; מופיע גם ב-project.yml)
+for t in http_request_queue _http_response; do
+  curl -s -w ' HTTP %{http_code}\n' "https://<PROJECT_REF>.supabase.co/rest/v1/$t?select=id" -H "apikey: $PUB" -H 'Accept-Profile: net'
+done; unset PUB
+```
+**מצופה בשתי השורות:** `PGRST106` ו-`HTTP 406`. אם מתקבל `200` (אפילו `[]`) — לא ממשיכים: ב-Dashboard, בהגדרות ה-Data API, ברשימת הסכמות החשופות צריכות להיות רק `public` ו-`graphql_public`.
+
+למידע בלבד, מי יכול לקרוא ברמת ה-SQL:
+```sql
+select r as role, t as tbl, has_table_privilege(r, t, 'SELECT') as can_read
+  from unnest(array['anon', 'authenticated']) r, unnest(array['net.http_request_queue', 'net._http_response']) t;
+```
+`true` הוא הערך הצפוי ב-Supabase, ולא תקלה כל עוד הבדיקה הקודמת נתנה `406`. לא להוסיף את `net` לסכמות החשופות, לעולם.
+אם הסוד דלף בכל זאת: הוא מאפשר רק "להעיר" את המשלח, לא לקרוא נתונים ולא לכתוב התראה. מחליפים אותו (§7).
+
+### 3.6 Vault — זה המתג שמדליק את השליחה
 ב-SQL Editor (לא לשמור את השאילתה כ-snippet; להריץ ולמחוק מהעורך):
 ```sql
 select vault.create_secret('https://<PROJECT_REF>.supabase.co/functions/v1/push-dispatch', 'perfecttap_push_dispatch_url');
@@ -162,12 +224,12 @@ select vault.create_secret('<LEGACY_ANON_JWT>', 'perfecttap_push_dispatch_bearer
 select vault.update_secret((select id from vault.secrets where name = 'perfecttap_push_dispatch_secret'), '<ערך חדש>');
 ```
 
-### 3.6 אימות
+### 3.7 אימות
 ```sql
 select extname, extversion from pg_extension where extname in ('pg_net', 'pg_cron', 'supabase_vault');
 select jobname, schedule, command, active from cron.job where jobname like 'perfecttap-push-%';
 --   perfecttap-push-dispatch | * * * * *  | select private.push_dispatch_tick()
---   perfecttap-push-sweep    | 41 4 * * * | select private.sweep_push()
+--   perfecttap-push-sweep    | 41 4 * * * | select private.push_daily_sweep()
 select name from vault.secrets where name like 'perfecttap_push_%' order by name;   -- שמות בלבד
 select private.push_dispatch_request('dispatch');   -- מחזיר מספר בקשה (NULL = לא מוגדר)
 -- אחרי כמה שניות:
@@ -182,38 +244,63 @@ select id, status_code, error_msg, left(content::text, 300) from net._http_respo
 | `503` + `server_not_configured` | `PUSH_DISPATCH_SECRET` חסר או קצר מ-32 תווים |
 | `503` + `apns_not_configured` | חסר אחד מ-`APNS_KEY_P8` / `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_TOPIC` |
 
-### 3.7 מתג כיבוי (בכל רגע)
+### 3.8 מתג כיבוי (בכל רגע)
 ```sql
 delete from vault.secrets where name = 'perfecttap_push_dispatch_url';   -- מיידי: אין יותר קריאות רשת, רק pg_notify
--- אופציונלי: select cron.unschedule('perfecttap-push-dispatch');
+-- בדיקה: מצופה NULL
+select private.push_dispatch_request('dispatch');
 ```
-ההתראות הקיימות נשארות בתור (`push_deliveries`) ואינן נשלחות. החזרה = יצירת הרשומה מחדש (§3.5).
+ההתראות הקיימות נשארות בתור (`push_deliveries`) ואינן נשלחות; התראה שכבר הגיעה ל-Apple לא ניתנת לביטול. הניקוי היומי ממשיך לרוץ, בכוונה: הוא מוחק קודים חד-פעמיים שפגו ורשומות ישנות, בלי רשת. **לא** לבטל את `perfecttap-push-sweep`.
+החזרה = יצירת רשומת ה-URL מחדש (השורה הראשונה ב-§3.6).
 
-## 4. Stage 2 — בדיקה על מכשיר אמיתי (Sandbox)
+## 4. בדיקה בשני מכשירים
 
-תסריט הקבלה המלא עם שני מכשירים ושני חשבונות: `docs/push/PUSH_LOCAL_ACCEPTANCE_1.2.1.he.md` §3.
+צריך: שני אייפונים (**A** ו-**B**), שני חשבונות במשחק עם שם משתמש (**חשבון 1** ב-A, **חשבון 2** ב-B). בשניהם: אינטרנט, בלי Focus / נא לא להפריע, בלי Low Power Mode, ולא לסגור את האפליקציה בהחלקה למעלה.
+
+עושים את כל הבדיקה פעמיים, קודם Debug ואז TestFlight. אלה שני עולמות נפרדים אצל Apple:
+
+| | Debug (§4) | TestFlight (§4.1) |
+|---|---|---|
+| איך מתקינים | Xcode → Run, בכבל | אפליקציית TestFlight |
+| Push דולק? | רק עם הארגומנט `-PTPushEnabled` **ורק כשההפעלה היא מתוך Xcode**; פתיחה מהאייקון = Push כבוי | תמיד זמין |
+| `apns_env` בשאילתה | `development` | `production` |
+| בסיס הנתונים | **Production** (אותם חשבונות אמיתיים) | Production |
+| מה זה מוכיח | מפתח, סודות, שרת ואפליקציה עובדים יחד | החתימה לחנות נכונה |
+
+שתי ההתקנות הן אותה אפליקציה (`com.perfecttap.app`), ואחת מחליפה את השנייה. במעבר ביניהן: קודם **Sign out**, אחר כך מתקינים, נכנסים שוב ומדליקים Push מחדש.
+
+התסריט המלא (18 צעדים): `docs/push/PUSH_LOCAL_ACCEPTANCE_1.2.1.he.md` §3. הליבה:
 
 1. ב-Xcode: סכמת **PerfectTap** → Edit Scheme → Run → Arguments → **Arguments Passed On Launch** → להוסיף `-PTPushEnabled`.
    (Debug מדבר עם Supabase של Production; בלי הארגומנט Push כבוי ב-Debug — כך בדיקות יחידה ו-UI לא נוגעות ב-Push.)
-2. להריץ Debug על ה-iPhone של הבעלים (חתימת פיתוח → `aps-environment = development` → APNs Sandbox).
+2. להריץ על A ועל B, כל אחד מחובר ל-Xcode (חתימת פיתוח → `aps-environment = development` → APNs Sandbox).
+   להשאיר את שתי ההרצות פעילות ב-Xcode עד סוף הבדיקה, ולשלוח את האפליקציה לרקע עם מסך הבית.
    **רק Debug.** אל תריצו Release / Release-IAP מ-Xcode על מכשיר לבדיקת Push: בנייה כזו חתומה בפיתוח (טוקן Sandbox) אבל מדווחת לשרת `production` (`APNsEnvironment.current` לפי `DEBUG`), ו-APNs יחזיר `BadDeviceToken` → ה-binding יבוטל. Production נבדק רק דרך TestFlight (§4.1).
-3. באפליקציה: Settings → **NOTIFICATIONS** → להדליק → לאשר את בקשת ההרשאה של iOS → להדליק קטגוריה (למשל Friend requests).
+3. בשני המכשירים: Settings → **NOTIFICATIONS** → להדליק **Push Notifications** → **Allow** בחלון של iOS → להדליק את ארבע הקטגוריות.
+   מצופה: חלון ההרשאה מופיע רק אחרי ההדלקה. בזמן שהוא פתוח המתג לא מוצג; אחרי Allow הוא דולק. אם נבחר Don't Allow: כבוי, עם "Notifications are off for PerfectTap in iOS Settings."; מתקנים ב-iOS Settings → PerfectTap → Notifications.
 4. תוך דקה בערך ה-binding צריך לעבור מ-pending ל-active (silent challenge). בדיקה (ללא טוקנים):
    ```sql
    select state, apns_env, created_at, activated_at from private.push_bindings order by created_at desc limit 5;
    select public.push_pop_stats();
    ```
-5. מחשבון שני: לשלוח בקשת חברות למשתמש של הבעלים → התראה על מסך הנעילה.
+5. לנעול את A. מ-B לשלוח בקשת חברות לחשבון 1 → על המסך הנעול של A: **New friend request**. הקשה עליה פותחת את כרטיס הבקשה. אחר כך הפוך: B נעול, A שולח הזמנה לדו-קרב → **You have a new duel invitation**.
    ```sql
    select purpose, status, attempts, apns_id is not null as has_apns_id, last_reason
      from private.push_deliveries order by id desc limit 5;   -- מצופה: sent + apns_id
    ```
-   **קריטריון:** `200` + `apns-id` + התראה שהתקבלה במכשיר.
+   **עבר** = `status = sent`, ‏`has_apns_id = true`, וההתראה נראתה בשני הכיוונים. `sent` בלי התראה במכשיר: לבדוק Focus והגדרות iOS, ולדווח.
+   פרטיות: A עושה Sign out, נכנס לחשבון אחר, ו-B שולח שוב לחשבון 1 → ב-A לא מגיע כלום.
 6. מדידות (§5 במסמך הטכני): throughput מאומת (N שליחות סדרתיות ו-N מקבילות עם טוקן ספק אמיתי) ושיעור ההמרה pending → active (§5 כאן).
-7. בסיום: Sign out באפליקציה (מבטל את ה-binding), להסיר את `-PTPushEnabled` מהסכמה.
+7. בסיום: Sign out בשני המכשירים (מבטל את ה-binding), להסיר את `-PTPushEnabled` מהסכמה.
 
 ### 4.1 TestFlight (סביבת Production של APNs)
-בנייה עם `fastlane build` (בודקת ב-IPA המיוצא: `PT_PUSH_ENABLED = YES`, remote-notification, `aps-environment = production` — הערך שה-export כתב לפי פרופיל ההפצה, למרות שבקובץ המקור כתוב `development`) → TestFlight → להתקין, להדליק התראות, ולוודא `apns_env = production` ו-`state = active` + התראה אמיתית מבקשת חברות.
+```sh
+PT_CONFIRM_IAP_CEILING=yes bundle exec fastlane build configuration:Release-IAP                                # בנייה ובדיקות, בלי העלאה
+PT_CONFIRM=yes bundle exec fastlane beta skip_build:true                                                       # העלאה, לבודקים פנימיים בלבד
+```
+(`Release-IAP` = בנייה שיכולה למכור, כמו 1.2.0. בלי מכירות: `bundle exec fastlane build`.) מצופה בסוף הראשונה: `IPA 1.2.1 (...)`. אחר כך מתקינים מ-TestFlight על A ועל B וחוזרים על צעדים 3–5, בלי Xcode ובלי ארגומנט.
+
+מה קורה: הבנייה עם `fastlane build` (בודקת ב-IPA המיוצא: `PT_PUSH_ENABLED = YES`, remote-notification, `aps-environment = production` — הערך שה-export כתב לפי פרופיל ההפצה, למרות שבקובץ המקור כתוב `development`) → TestFlight → להתקין, להדליק התראות, ולוודא `apns_env = production` ו-`state = active` + התראה אמיתית מבקשת חברות.
 
 > איך זה עובד: הארכוב נחתם בזהות פיתוח ולכן הקובץ אומר `development`. ה-export (`export_method: app-store`, חתימה אוטומטית) חותם מחדש עם פרופיל ההפצה, שבו `aps-environment = production`. לא אומת מקומית (אין חתימה בסביבת הסוכן): הבנייה החתומה הראשונה היא האימות. אם `fastlane build` נכשל בבדיקה `IPA aps-environment=... expected "production"`, או ב-"Provisioning profile ... doesn't match ... aps-environment", לעצור ולדווח — לא לשנות את קובץ ה-entitlements ידנית.
 
@@ -241,11 +328,19 @@ select count(*) as registrations,
 
 ## 6. שחרור
 
-1. מיזוג `g/push-on` אחרי סקירה (ורק אחרי §2.1).
+1. `g/push-final` ממוזג ל-`g/integration`; אחרי סקירה ואישור הבעלים `g/integration` נדחף וממוזג דרך PR (ורק אחרי §2.1).
 2. CI: `ios-release-build` מריץ את בדיקת-העצמית של השומר ואת השומר על Release ו-Release-IAP.
 3. `fastlane build` → TestFlight (§4.1) → החלטת סף (§5) → הגשה.
 4. App Store Connect → App Privacy: **אין סוג נתונים חדש** (טוקן המכשיר משמש לפונקציונליות האפליקציה בלבד).
 
-## 7. נסיגה
-- **שרת (מיידי):** §3.7.
-- **לקוח:** בנייה עם `PT_PUSH_ENABLED = NO` מחייבת גם להסיר את `aps-environment` מקובצי ה-entitlements ואת `UIBackgroundModes` מ-`project.yml` (השומר דוחה בנייה לא עקבית).
+## 7. נסיגה ותקלות
+
+| מצב | מה עושים |
+|---|---|
+| משהו לא תקין, רוצים לעצור עכשיו | §3.8. עובד מיד לכל המשתמשים, בלי גרסה חדשה. המשחק ממשיך לעבוד והזמנות מופיעות בתוך האפליקציה |
+| ה-`.p8` דלף או אבד | Apple Developer → **Keys** → המפתח → **Revoke**; יוצרים חדש (§2.2) ומעדכנים `APNS_KEY_P8` ו-`APNS_KEY_ID` (§3.3). בין לבין לא נשלחות התראות |
+| `PUSH_DISPATCH_SECRET` דלף | ערך חדש ב-§3.3, ומיד אותו ערך ב-Vault (`vault.update_secret`, ‏§3.6), ואז §3.7 |
+| רוצים להסיר Push מהאפליקציה | גרסה חדשה: `PT_PUSH_ENABLED = NO`, וגם להסיר `aps-environment` מ-`PerfectTap.entitlements` ו-`UIBackgroundModes` מ-`project.yml`. משימה של מפתח; גם הבדיקה ב-`fastlane build` דורשת היום `YES` |
+
+לא מבטלים את המיגרציות ולא מוחקים טבלאות: הכיבוי ב-§3.8 מספיק.
+לא מכבים את ה-capability ב-Apple כל עוד גרסה עם Push בחנות או בבנייה.
