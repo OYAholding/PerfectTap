@@ -134,6 +134,26 @@ final class UXReviewScreenshotTests: XCTestCase {
         XCTFail("no round beat an existing best in 7 rounds")
     }
 
+    /// The Revive modal as it ships, or with the heart preview (O4) when the art
+    /// is displayable, i.e. only in the local preview copy.
+    func test_14_revive_modal() {
+        launch(["-PTUITestReviveHeart"])
+        XCTAssertTrue(openMode("CLASSIC"))
+        let tap = app.buttons["TAP!"]
+        XCTAssertTrue(tap.waitForExistence(timeout: 10))
+        sleep(4)
+        for _ in 0..<260 {
+            if app.staticTexts["CONTINUE?"].exists { break }
+            guard tap.exists else { break }
+            tap.tap()
+        }
+        XCTAssertTrue(app.staticTexts["CONTINUE?"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("revive-modal")
+        app.buttons["Give Up"].tap()
+        XCTAssertTrue(app.waitForGameOver(timeout: 10))
+    }
+
     func test_09_profile_and_friends_avatars() {
         launch()
         tapButton("PROFILE", scroll: true)
