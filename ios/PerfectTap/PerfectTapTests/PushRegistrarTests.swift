@@ -1,3 +1,4 @@
+import Combine
 import Security
 import UserNotifications
 import XCTest
@@ -22,10 +23,14 @@ final class FakePushSystem: PushSystem {
     private(set) var unregisterCalls = 0
     private(set) var removedAll = 0
     private(set) var removed: [String] = []
+    /// Runs while iOS is "still answering" (state seen mid-check).
+    var whileChecking: (@MainActor () -> Void)?
+    var whilePrompting: (@MainActor () -> Void)?
 
-    func authorizationStatus() async -> UNAuthorizationStatus { status }
+    func authorizationStatus() async -> UNAuthorizationStatus { whileChecking?(); return status }
     func requestAuthorization() async -> Bool {
         authorizationRequests += 1
+        whilePrompting?()
         status = grant ? .authorized : .denied
         return grant
     }
@@ -45,6 +50,9 @@ final class FakePushBackend: PushBackend {
     var failUnregister: PushBackendError?
     var unregistered: [String] = []
     var onRegister: (@MainActor () -> Void)?
+    var onUnregister: (@MainActor () -> Void)?
+    var namesSaved = true
+    var failSetPreferences: PushBackendError?
     var preferences = PushPreferences.off
 
     init(uid: String?) { currentUID = uid }
@@ -65,6 +73,7 @@ final class FakePushBackend: PushBackend {
     }
     func unregisterPushDevice(bindingID: String) async throws -> Bool {
         calls.append("unregister:\(bindingID)")
+        if let onUnregister { await onUnregister() }
         if let failUnregister { throw failUnregister }
         unregistered.append(bindingID)
         return true
@@ -75,12 +84,13 @@ final class FakePushBackend: PushBackend {
     }
     func setPushPreferences(_ p: PushPreferences) async throws -> PushPreferences {
         calls.append("setPrefs")
+        if let failSetPreferences { throw failSetPreferences }
         preferences = p
         return p
     }
     func setPushLockScreenNames(bindingID: String, enabled: Bool) async throws -> Bool {
         calls.append("names:\(bindingID):\(enabled)")
-        return true
+        return namesSaved
     }
 }
 
@@ -659,6 +669,118 @@ final class PushRegistrarTests: XCTestCase {
         XCTAssertFalse(model.isOptedIn)
         XCTAssertEqual(backend.unregistered, [binding1])
         XCTAssertNil(store.binding)
+    }
+
+    // MARK: Settings switch state (no ON before iOS answered)
+
+    func testToggleStateIsNeverOnBeforeThePermissionIsKnown() {
+        let f = PushToggleState.resolve
+        // Idle.
+        XCTAssertEqual(f(true, nil, nil), .checking)
+        XCTAssertEqual(f(true, true, nil), .on)
+        XCTAssertEqual(f(true, false, nil), .off)
+        for known in [nil, true, false] as [Bool?] {
+            XCTAssertEqual(f(false, known, nil), .off, "never opted in: off whatever iOS says")
+            for optedIn in [true, false] {
+                XCTAssertEqual(f(optedIn, known, true), .checking, "turning on waits for the iOS answer")
+                XCTAssertEqual(f(optedIn, known, false), .off, "turning off shows at once")
+            }
+        }
+    }
+
+    func testSettingsOpenedBeforeTheCheckFinishesShowsNoPosition() async {
+        for (status, expected) in [(UNAuthorizationStatus.authorized, PushToggleState.on), (.denied, .off)] {
+            defaults.set(true, forKey: PushRegistrar.optInKey)   // opted in on an earlier launch
+            system.status = status
+            let model = PushSettingsModel(registrar: makeRegistrar())
+            XCTAssertEqual(model.toggle, .checking)
+            var during: [PushToggleState] = []
+            system.whileChecking = { during.append(model.toggle) }
+            await model.load()
+            system.whileChecking = nil
+            XCTAssertEqual(during, [.checking])
+            XCTAssertEqual(model.toggle, expected)
+        }
+    }
+
+    func testLaunchSettlesTheStateBeforeSettingsOpens() async {
+        defaults.set(true, forKey: PushRegistrar.optInKey)
+        system.status = .authorized
+        let r = makeRegistrar()
+        await r.resume()
+        let model = PushSettingsModel(registrar: r)
+        XCTAssertEqual(model.toggle, .on, "known from launch: no intermediate state")
+        var during: [PushToggleState] = []
+        system.whileChecking = { during.append(model.toggle) }
+        await model.refresh()
+        XCTAssertEqual(during, [.on], "a re-check keeps the known state")
+        XCTAssertEqual(model.toggle, .on)
+    }
+
+    func testToggleWhileTheChangeIsRunning() async {
+        let r = makeRegistrar()
+        let model = PushSettingsModel(registrar: r)
+        var prompting: [PushToggleState] = []
+        system.whilePrompting = { prompting.append(model.toggle) }
+        await model.setEnabled(true)
+        XCTAssertEqual(prompting, [.checking], "not ON while the iOS prompt is open")
+        XCTAssertEqual(model.toggle, .on)
+        XCTAssertFalse(model.isBusy)
+
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        var releasing: [PushToggleState] = []
+        backend.onUnregister = { releasing.append(model.toggle) }
+        await model.setEnabled(false)
+        XCTAssertEqual(releasing, [.off], "off at once, not after the server answered")
+        XCTAssertEqual(model.toggle, .off)
+        XCTAssertFalse(model.isBusy)
+    }
+
+    /// The binding arrives after opt-in: Settings must re-render by itself.
+    func testSettingsRefreshesWhenTheBindingArrives() async {
+        let r = makeRegistrar()
+        let model = PushSettingsModel(registrar: r)
+        await model.setEnabled(true)
+        var changes = 0
+        let sub = model.objectWillChange.sink { changes += 1 }
+        backend.registerResults = [reg(binding1, .pending, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        XCTAssertGreaterThan(changes, 0)
+        sub.cancel()
+    }
+
+    /// The names switch must show what the server holds: names that are still
+    /// on for the Lock Screen must never be displayed as off, or the reverse.
+    func testSaveShowsOnlyWhatTheServerConfirmed() async {
+        let r = await optedInRegistrar()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        let model = PushSettingsModel(registrar: r)
+        await model.load()
+        backend.failSetPreferences = .network
+
+        var names = model.preferences
+        names.lockScreenNames = true
+        await model.save(names)
+        XCTAssertTrue(model.preferences.lockScreenNames, "saved by its own call")
+        XCTAssertNil(model.message)
+        XCTAssertFalse(backend.calls.contains("setPrefs"), "categories did not change")
+
+        var both = model.preferences
+        both.lockScreenNames = false
+        both.rematch = true
+        await model.save(both)
+        XCTAssertFalse(model.preferences.lockScreenNames, "names call succeeded")
+        XCTAssertFalse(model.preferences.rematch, "category call failed")
+        XCTAssertNotNil(model.message)
+
+        backend.namesSaved = false   // the binding is gone on the server
+        names = model.preferences
+        names.lockScreenNames = true
+        await model.save(names)
+        XCTAssertFalse(model.preferences.lockScreenNames)
+        XCTAssertNotNil(model.message)
     }
 
     // MARK: Preferences
