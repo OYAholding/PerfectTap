@@ -126,8 +126,9 @@ struct CelebrationModel {
     var systemImage: String? = "trophy.fill"
     var dismissTitle: String = "Continue"
     var accessibilitySummary: String? = nil
-    /// Counts `value` up from this number (skipped with Reduce Motion / effects not Full).
-    var countUpFrom: Int? = nil
+    /// Counts the shown number up over this range, then ends on `value`'s number
+    /// (skipped with Reduce Motion / effects not Full).
+    var countUp: ClosedRange<Int>? = nil
     /// Short highlighted line under the value, e.g. "+115 over your previous best".
     var highlight: String? = nil
     /// One short burst; only at EffectsLevel Full without Reduce Motion.

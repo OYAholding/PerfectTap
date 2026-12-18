@@ -122,7 +122,8 @@ final class UXReviewScreenshotTests: XCTestCase {
                 sleep(1)
                 shot("game-over-record-celebration")
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
-                XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 3), "a tap closes the celebration")
+                XCTAssertTrue(dismiss.waitForNonExistence(timeout: 3), "a tap closes the celebration")
+                XCTAssertTrue(app.buttons["HOME"].exists)
                 XCTAssertFalse(dismiss.waitForExistence(timeout: 3), "never shown twice for one round")
                 shot("game-over-after-celebration")
                 return
@@ -131,6 +132,17 @@ final class UXReviewScreenshotTests: XCTestCase {
             app.buttons["HOME"].tap()
         }
         XCTFail("no round beat an existing best in 4 rounds")
+    }
+
+    /// Next to the card, and in the status bar area that the dimming also covers.
+    func test_15_celebration_closes_on_tap_anywhere() {
+        for y in [0.15, 0.04] {
+            launch(["-PTUITestPresentationSample", "personalBest"])
+            let dismiss = app.buttons["celebration.dismiss"]
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 20))
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: y)).tap()
+            XCTAssertTrue(dismiss.waitForNonExistence(timeout: 3), "a tap at y=\(y) closes it")
+        }
     }
 
     /// The Revive modal as it ships, or with the heart preview (O4) when the art

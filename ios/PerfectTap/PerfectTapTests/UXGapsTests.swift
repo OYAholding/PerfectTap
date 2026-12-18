@@ -186,7 +186,8 @@ final class UXGapsTests: XCTestCase {
         let shown = try XCTUnwrap(request(round(570, previous: 455), stored: 570))
         guard case .celebration(let model) = shown.content else { return XCTFail("not a celebration") }
         XCTAssertEqual(model.value, "570")
-        XCTAssertEqual(model.countUpFrom, 455)
+        XCTAssertEqual(model.countUp?.lowerBound, 455)
+        XCTAssertEqual(model.countUp?.upperBound.formatted(), model.value, "the count ends on the shown value")
         XCTAssertEqual(model.highlight, "+115 over your previous best")
         XCTAssertTrue(model.particles)
         XCTAssertTrue(model.dismissOnTap)

@@ -391,7 +391,9 @@ struct PTCelebrationView: View {
 
     var body: some View {
         ZStack {
+            // Own tap: the stack's gesture ends at the safe area, the dimming does not.
             PTTokens.ColorToken.scrim.ignoresSafeArea().accessibilityHidden(true)
+                .onTapGesture { if model.dismissOnTap { onDismiss() } }
             // Scrolls only when the largest text sizes do not fit the screen.
             ViewThatFits(in: .vertical) {
                 card
@@ -405,9 +407,9 @@ struct PTCelebrationView: View {
             focused = true
             guard animates else { return }
             withAnimation(PTTokens.Motion.animation(PTTokens.Motion.celebrate, reduceMotion: false)) { artShown = true }
-            if let from = model.countUpFrom, let value = model.value, let target = Double(value) {
-                counted = Double(from)
-                withAnimation(.easeOut(duration: 0.9).delay(0.15)) { counted = target }
+            if let range = model.countUp {
+                counted = Double(range.lowerBound)
+                withAnimation(.easeOut(duration: 0.9).delay(0.15)) { counted = Double(range.upperBound) }
             }
         }
     }

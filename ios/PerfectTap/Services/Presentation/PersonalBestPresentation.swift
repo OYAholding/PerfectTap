@@ -81,7 +81,7 @@ enum PersonalBestPresentation {
             dismissTitle: "Continue",
             accessibilitySummary: "\(accessibilityLabel(mode: mode, storedBest: storedBest)). "
                 + "\(gain) more than your previous best of \(previousBest).",
-            countUpFrom: previousBest,
+            countUp: min(previousBest, storedBest)...storedBest,
             highlight: "+\(gain.formatted()) over your previous best",
             particles: true,
             dismissOnTap: true)
