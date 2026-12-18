@@ -51,21 +51,19 @@ final class MissingScreensScreenshotTests: XCTestCase {
 
     func test_02_friends_list() {
         openFriends()
-        for name in ["Maya", "Dana", "Tal", "Omer", "Lior"] {
-            waitVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ", level")).firstMatch)
-        }
-        shot("friends-list")
+        shot("friends-list", showing: ["Maya", "Dana", "Tal", "Omer", "Lior"].map {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", $0 + ", level")).firstMatch
+        })
     }
 
     /// Friend requests and duel invites share one tab and fit on one screen.
     func test_03_friends_requests_and_duel_invites() {
         openFriends(tab: "Requests")
-        waitVisible(app.buttons["Accept friend request from Noam"])
-        waitVisible(app.buttons["Cancel friend request to Adi"])
-        waitVisible(app.staticTexts["DUEL INVITES"])
-        waitVisible(app.buttons["Accept duel from Maya"])
-        waitVisible(app.buttons["Cancel duel invite to Dana"])
-        shot("friends-requests-and-duel-invites")
+        shot("friends-requests-and-duel-invites", showing: [
+            app.buttons["Accept friend request from Noam"], app.buttons["Cancel friend request to Adi"],
+            app.staticTexts["DUEL INVITES"], app.buttons["Accept duel from Maya"],
+            app.buttons["Cancel duel invite to Dana"],
+        ])
     }
 
     func test_04_friends_recent() {
@@ -225,10 +223,9 @@ final class MissingScreensScreenshotTests: XCTestCase {
     func test_25_season_pass() {
         launch(scene: "seasonPass")
         waitVisible(app.staticTexts["SEASON PASS"])
-        waitVisible(app.staticTexts["CLAIMED"])
-        waitVisible(app.buttons["CLAIM"])
-        waitVisible(app.staticTexts["LOCKED"].firstMatch)
-        shot("season-pass-claimed-claimable-locked")
+        shot("season-pass-claimed-claimable-locked", showing: [
+            app.staticTexts["CLAIMED"], app.buttons["CLAIM"], app.staticTexts["LOCKED"].firstMatch,
+        ])
     }
 
     // MARK: Mode select
@@ -305,6 +302,7 @@ final class MissingScreensScreenshotTests: XCTestCase {
             }
             if skip.exists { skip.tap(); return }
             if play.exists && play.isHittable { return }
+            if app.staticTexts["GAME OVER"].exists { return }   // a Game Over scene may open before Home is seen
             _ = play.waitForExistence(timeout: 0.5)
         }
         XCTFail("Home not reached")
@@ -335,6 +333,24 @@ final class MissingScreensScreenshotTests: XCTestCase {
         let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
         for _ in 0..<4 where !(button.exists && button.isHittable) { app.swipeUp() }
         tap(button)
+    }
+
+    /// Every element must be visible. On a small screen some are below the fold:
+    /// then the top is captured first and the rest after scrolling ("-scrolled").
+    private func shot(_ name: String, showing elements: [XCUIElement]) {
+        waitVisible(app.staticTexts.firstMatch)
+        func isVisible(_ element: XCUIElement, _ timeout: TimeInterval) -> Bool {
+            let visible = expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: element)
+            return XCTWaiter.wait(for: [visible], timeout: timeout) == .completed
+        }
+        let below = elements.enumerated().filter { !isVisible($0.element, $0.offset == 0 ? 10 : 2) }.map(\.element)
+        shot(name)
+        guard !below.isEmpty else { return }
+        for element in below {
+            for _ in 0..<4 where !(element.exists && element.isHittable) { app.swipeUp() }
+            waitVisible(element)
+        }
+        shot(name + "-scrolled")
     }
 
     private func shot(_ name: String) {

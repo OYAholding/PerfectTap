@@ -308,6 +308,7 @@ struct DuelResultsView: View {
                 .foregroundColor(isMe ? Color(red: 0.63, green: 0.45, blue: 0.98) : .white.opacity(0.5))
             Text("\(score)")
                 .font(.system(size: 40, weight: .black, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.5)   // "1,840" broke onto two lines on iPhone SE
                 .foregroundColor(isWinner ? Color(red: 0.98, green: 0.73, blue: 0.26) : .white)
             if hasWinner {   // both columns keep the trophy's space, so the scores stay level
                 ArtImage(.trophyGold, size: 20) { Image(systemName: "trophy.fill").font(.system(size: 16)).foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26)) }

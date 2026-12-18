@@ -57,7 +57,7 @@ struct TutorialView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .always))
-                .frame(height: 340)
+                .frame(height: 370)   // the longest page must clear the dots on iPhone SE
 
                 if currentPage == pages.count - 1 {
                     starterPicker
