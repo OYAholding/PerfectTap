@@ -391,9 +391,7 @@ struct PTCelebrationView: View {
 
     var body: some View {
         ZStack {
-            // Own tap: the stack's gesture ends at the safe area, the dimming does not.
             PTTokens.ColorToken.scrim.ignoresSafeArea().accessibilityHidden(true)
-                .onTapGesture { if model.dismissOnTap { onDismiss() } }
             // Scrolls only when the largest text sizes do not fit the screen.
             ViewThatFits(in: .vertical) {
                 card
@@ -401,7 +399,7 @@ struct PTCelebrationView: View {
             }
             if model.particles, animates { PTCelebrationBurst() }
         }
-        .contentShape(Rectangle())
+        // No contentShape: it would cut the tap area, scrim included, at the safe area.
         .onTapGesture { if model.dismissOnTap { onDismiss() } }
         .onAppear {
             focused = true
