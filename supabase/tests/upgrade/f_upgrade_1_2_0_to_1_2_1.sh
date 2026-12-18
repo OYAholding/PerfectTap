@@ -97,6 +97,17 @@ done
 c=$(code -X POST "$API/rest/v1/rpc/register_push_device" -H "apikey: $KEY" -H 'Content-Type: application/json' \
       -d "{\"p_token\":\"$(printf 'ab%.0s' $(seq 32))\",\"p_apns_env\":\"production\"}")
 case "$c" in 200) echo "not ok - anon can register a push device"; EXP_OK=fail;; *) echo "ok - anon cannot register ($c)";; esac
+# pg_net leaves its tables (they hold the dispatch secret until sent) readable by PUBLIC in SQL;
+# the API must not offer schema net to anon or authenticated (PGRST106, HTTP 406).
+for who in anon authenticated; do
+  AUTH=(-H "apikey: $KEY"); [ "$who" = authenticated ] && AUTH+=(-H "Authorization: Bearer $TOKEN")
+  for t in http_request_queue _http_response; do
+    r=$(curl -s -w ' %{http_code}' "$API/rest/v1/$t?select=*" "${AUTH[@]}" -H 'Accept-Profile: net')
+    case "$r" in *PGRST106*" 406") echo "ok - net.$t not reachable over REST as $who (406 PGRST106)";; *) echo "not ok - net.$t as $who: HTTP ${r##* }"; EXP_OK=fail;; esac
+  done
+  r=$(curl -s -w ' %{http_code}' -X POST "$API/rest/v1/rpc/http_post" "${AUTH[@]}" -H 'Content-Profile: net' -H 'Content-Type: application/json' -d '{"url":"http://127.0.0.1:9/"}')
+  case "$r" in *PGRST106*" 406") echo "ok - net.http_post not callable over REST as $who (406 PGRST106)";; *) echo "not ok - net.http_post as $who: HTTP ${r##* }"; EXP_OK=fail;; esac
+done
 g=$(curl -s "$API/graphql/v1" -H "apikey: $KEY" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
       -d '{"query":"{ __schema { types { name } queryType { fields { name } } } }"}' || true)
 if echo "$g" | grep -qi 'push\|apns'; then echo "not ok - GraphQL schema mentions push/apns"; EXP_OK=fail

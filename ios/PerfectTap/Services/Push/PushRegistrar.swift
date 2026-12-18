@@ -75,8 +75,6 @@ final class PushRegistrar: ObservableObject {
     /// app in iOS Settings. The opt-in and the server binding are kept as they
     /// are (no automatic unregister): turning it back on in iOS resumes push.
     @Published private(set) var isSystemAuthorized: Bool?
-    /// Opted in here AND not known to be blocked in iOS Settings (Settings UI).
-    var isEffectivelyOn: Bool { isOptedIn && isSystemAuthorized != false }
 
     private let isEnabled: () -> Bool
     private let backendProvider: () -> PushBackend?
@@ -149,7 +147,8 @@ final class PushRegistrar: ObservableObject {
         // flush sends only for the signed-in owner account.
         await flushPendingUnregisters()
         guard isOptedIn else { return }
-        guard await system.authorizationStatus() == .authorized else { return }
+        // Also records the result, so Settings normally opens with a known state.
+        guard await refreshAuthorization() else { return }
         system.registerForRemoteNotifications()   // → didRegister(deviceToken:)
     }
 

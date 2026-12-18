@@ -13,7 +13,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(33);
+select plan(45);
 
 -- ------------------------------------------------------------------ helpers
 create function pg_temp.has_net() returns boolean language sql as $$
@@ -82,21 +82,21 @@ select ok(true, 'environment: pg_net ' || case when pg_temp.has_net() then 'pres
 select ok((select bool_and(not p.prosecdef and p.proconfig @> array['search_path=""'])
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'private' and p.proname in
-             ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_schedule_cron')),
+             ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_daily_sweep', 'push_schedule_cron')),
   'wake helpers are SECURITY INVOKER with search_path=''''');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'private' and p.proname in
-             ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_schedule_cron')),
-  5, 'all five wake helpers exist');
+             ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_daily_sweep', 'push_schedule_cron')),
+  6, 'all six wake helpers exist');
 select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
                         unnest(array['anon', 'authenticated', 'service_role']) r(role)
                       where n.nspname = 'private' and p.proname in
-                        ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_schedule_cron')
+                        ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_daily_sweep', 'push_schedule_cron')
                         and (has_function_privilege(r.role, p.oid, 'EXECUTE') or array_to_string(p.proacl, ',') ~ '(^|,)=X')),
   'wake helpers are executable by no client role (and not by PUBLIC)');
 select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                       where n.nspname = 'private' and p.proname in
-                        ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_schedule_cron')
+                        ('push_vault_secret', 'push_dispatch_request', 'push_wake', 'push_dispatch_tick', 'push_daily_sweep', 'push_schedule_cron')
                         and p.prosrc ~* '(supabase\.co|https?://[a-z0-9])'),
   'no URL literal in any wake helper (configuration comes from Vault only)');
 
@@ -213,7 +213,7 @@ select case when exists (select 1 from pg_extension where extname = 'pg_cron')
   then is((select array_agg(jobname || ' ' || schedule || ' ' || command order by jobname)::text
              from cron.job where jobname like 'perfecttap-push-%'),
           array['perfecttap-push-dispatch * * * * * select private.push_dispatch_tick()',
-                'perfecttap-push-sweep 41 4 * * * select private.sweep_push()']::text,
+                'perfecttap-push-sweep 41 4 * * * select private.push_daily_sweep()']::text,
           'cron: dispatch every minute (tick) and a daily sweep, one job each')
   else skip('pg_cron absent: schedules not registered', 1) end;
 select is(private.push_schedule_cron(), case when exists (select 1 from pg_extension where extname = 'pg_cron') then 2 else 0 end,
@@ -222,6 +222,69 @@ select case when exists (select 1 from pg_extension where extname = 'pg_cron')
   then is((select count(*)::int from cron.job where jobname like 'perfecttap-push-%'), 2,
           'cron: re-scheduling is idempotent (still exactly two push jobs)')
   else skip('pg_cron absent', 1) end;
+
+-- ------------------------------------------------------------------ 8. daily sweep: runs without Vault, local only
+-- The Vault URL was deleted above (= kill switch): the tick is inert, but the
+-- sweep must still clear an expired plaintext nonce.
+insert into private.push_challenges (challenge_id, token, apns_env, nonce_hash, nonce_plain, expires_at)
+values ('f4300000-0000-0000-0000-00000000000a', repeat('4a', 32), 'production',
+        extensions.digest('pgtap-nonce', 'sha256'), repeat('0f', 16), now() - interval '1 minute');
+select pg_temp.queue_count() as q3 \gset
+select is(private.push_dispatch_tick(), null::bigint, 'kill switch: the tick queues nothing for an expired nonce');
+do $$
+begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron') then return; end if;
+  execute $i$insert into cron.job_run_details (jobid, runid, username, status, end_time)
+    select j.jobid, 900000000 + row_number() over (), current_user, 'succeeded', now() - v.age
+      from cron.job j, (values (interval '8 days'), (interval '1 day')) v(age)
+     where j.jobname in ('perfecttap-push-dispatch', 'perfecttap-daily-cleanup')$i$;
+end $$;
+select lives_ok($$ select private.push_daily_sweep() $$, 'daily sweep runs without any Vault entry');
+select is((select nonce_plain from private.push_challenges where challenge_id = 'f4300000-0000-0000-0000-00000000000a'), null,
+  'kill switch: the sweep still clears an expired plaintext nonce (why it is not tied to Vault)');
+select is(pg_temp.queue_count(), :q3::bigint, 'the sweep queues no network request');
+select case when exists (select 1 from pg_extension where extname = 'pg_cron')
+  then is((select array_agg(j.jobname || ' ' || date_part('day', now() - d.end_time) order by j.jobname, d.end_time desc)::text
+             from cron.job_run_details d join cron.job j using (jobid) where d.runid >= 900000000),
+          array['perfecttap-daily-cleanup 1', 'perfecttap-daily-cleanup 8', 'perfecttap-push-dispatch 1']::text,
+          'the sweep purges push job history older than 7 days, and no other job''s')
+  else skip('pg_cron absent', 1) end;
+
+-- ------------------------------------------------------------------ 9. who can read the pg_net tables (they hold the secret)
+-- Really reads as the role. 'denied' only on insufficient_privilege.
+create function pg_temp.read_as(p_role text, p_table text) returns text language plpgsql as $$
+declare v text := 'readable';
+begin
+  perform set_config('role', p_role, true);
+  begin
+    execute format('select 1 from %s limit 1', p_table);
+  exception when insufficient_privilege then v := 'denied';
+  end;
+  perform set_config('role', 'postgres', true);
+  return v;
+end $$;
+create function pg_temp.can_restrict(p_table text) returns boolean language sql as $$
+  select pg_has_role('postgres', relowner, 'USAGE') from pg_class where oid = to_regclass(p_table) $$;
+-- On Supabase the owner is supabase_admin and pg_net grants PUBLIC, so the real
+-- result is 'readable' and postgres cannot change it. The description carries
+-- the result; the assertion fails if the migration could have revoked and did not.
+select case when pg_temp.has_net()
+  then ok(pg_temp.read_as(r, t) = 'denied' or not pg_temp.can_restrict(t),
+          r || ' on ' || t || ': ' || pg_temp.read_as(r, t) || ' at SQL level'
+            || case when pg_temp.can_restrict(t) then '' else ' (owner is not postgres: not revocable here)' end)
+  else skip('pg_net absent', 1) end
+  from unnest(array['anon', 'authenticated']) r, unnest(array['net.http_request_queue', 'net._http_response']) t;
+-- So the boundary is reachability: no login, and nothing in an exposed schema leads there.
+select is((select count(*)::int from pg_roles where rolname in ('anon', 'authenticated') and not rolcanlogin), 2,
+  'anon and authenticated cannot log in to Postgres (API only)');
+select is((select string_agg(p.oid::regprocedure::text, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname in ('public', 'graphql_public') and p.prosrc ~* '\m(net|vault)\.'
+              and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))), null,
+  'no client-callable function in an exposed schema mentions net. or vault.');
+select is((select string_agg(c.oid::regclass::text, ', ') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname in ('public', 'graphql_public') and c.relkind in ('v', 'm')
+              and pg_get_viewdef(c.oid) ~* '\m(net|vault)\.'), null,
+  'no view in an exposed schema reads net or vault');
 
 select * from finish();
 rollback;

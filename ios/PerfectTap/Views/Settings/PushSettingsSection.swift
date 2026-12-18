@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 // MARK: - 1.2.1 push: NOTIFICATIONS section (GameSettingsView, flag on only)
@@ -6,19 +7,48 @@ import SwiftUI
 // appears only after that tap. Categories are per account (server, default
 // off); "Show names on Lock Screen" is per device (default off).
 
+/// What the main switch may show. Pure, unit-tested.
+enum PushToggleState: Equatable {
+    /// iOS permission not known yet: no switch position is drawn (never a guess).
+    case checking
+    case on, off
+
+    /// - requested: the change the player just asked for, while it is running.
+    ///   Off shows at once (releasing the binding may take seconds); on waits
+    ///   for the iOS permission answer.
+    static func resolve(optedIn: Bool, systemAuthorized: Bool?, requested: Bool?) -> PushToggleState {
+        if let requested { return requested ? .checking : .off }
+        guard optedIn else { return .off }
+        guard let systemAuthorized else { return .checking }
+        return systemAuthorized ? .on : .off
+    }
+}
+
 @MainActor
 final class PushSettingsModel: ObservableObject {
     @Published var preferences = PushPreferences.off
-    @Published private(set) var isBusy = false
+    /// Running switch change (PushToggleState.resolve), nil when idle.
+    @Published private var requested: Bool?
     @Published var message: String?
 
     private let registrar: PushRegistrar
-    init(registrar: PushRegistrar = .shared) { self.registrar = registrar }
+    private var registrarChanges: AnyCancellable?
+
+    init(registrar: PushRegistrar = .shared) {
+        self.registrar = registrar
+        // The binding arrives after opt-in (APNs token → server): re-render, so
+        // "Show names on Lock Screen" becomes available without leaving Settings.
+        registrarChanges = registrar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+    }
 
     static let blockedInIOSMessage = "Notifications are off for PerfectTap in iOS Settings."
 
-    /// Off when the player never turned push on here OR iOS Settings blocks it.
-    var isOptedIn: Bool { registrar.isEffectivelyOn }
+    var isBusy: Bool { requested != nil }
+    var toggle: PushToggleState {
+        .resolve(optedIn: registrar.isOptedIn, systemAuthorized: registrar.isSystemAuthorized, requested: requested)
+    }
+    /// On here AND confirmed allowed by iOS.
+    var isOptedIn: Bool { toggle == .on }
     var canSetNames: Bool { isOptedIn && registrar.bindingID(for: AccountSession.shared.currentAccountID) != nil }
 
     /// Settings appeared or the app became active: re-check iOS permission.
@@ -31,7 +61,6 @@ final class PushSettingsModel: ObservableObject {
         } else if message == Self.blockedInIOSMessage {
             message = nil
         }
-        objectWillChange.send()
     }
 
     func load() async {
@@ -41,32 +70,38 @@ final class PushSettingsModel: ObservableObject {
     }
 
     func setEnabled(_ on: Bool) async {
-        isBusy = true
-        defer { isBusy = false }
+        guard requested == nil else { return }
+        requested = on
         message = nil
         if on {
-            guard await registrar.optIn() else {
+            let granted = await registrar.optIn()
+            requested = nil
+            guard granted else {
                 message = Self.blockedInIOSMessage
                 return
             }
             await load()
         } else {
             await registrar.optOut()
+            requested = nil
         }
-        objectWillChange.send()
     }
 
     func save(_ updated: PushPreferences) async {
-        let previous = preferences
+        var confirmed = preferences   // what the server is known to hold
         preferences = updated
         do {
-            if updated.lockScreenNames != previous.lockScreenNames {
-                _ = try await registrar.setLockScreenNames(updated.lockScreenNames)
+            if updated.lockScreenNames != confirmed.lockScreenNames {
+                // false = the server has no such binding any more: not saved.
+                guard try await registrar.setLockScreenNames(updated.lockScreenNames) else {
+                    throw PushBackendError.invalidResponse
+                }
+                confirmed.lockScreenNames = updated.lockScreenNames
             }
-            preferences = try await registrar.savePreferences(updated)
+            if updated != confirmed { preferences = try await registrar.savePreferences(updated) }
             message = nil
         } catch {
-            preferences = previous
+            preferences = confirmed
             message = "Could not save. Check your connection and try again."
         }
     }
@@ -82,8 +117,9 @@ struct PushSettingsSection: View {
         VStack(spacing: 0) {
             row("Push Notifications", icon: "bell.fill", isOn: Binding(
                 get: { model.isOptedIn },
-                set: { on in Task { await model.setEnabled(on) } }))
-                .disabled(model.isBusy)
+                set: { on in Task { await model.setEnabled(on) } }),
+                isKnown: model.toggle != .checking)
+                .disabled(model.isBusy || model.toggle == .checking)
                 .accessibilityIdentifier("settings.push.enabled")
 
             if model.isOptedIn {
@@ -134,13 +170,17 @@ struct PushSettingsSection: View {
             }))
     }
 
-    private func row(_ label: String, icon: String, isOn: Binding<Bool>) -> some View {
+    private func row(_ label: String, icon: String, isOn: Binding<Bool>, isKnown: Bool = true) -> some View {
         HStack {
             Image(systemName: icon).font(.body).foregroundColor(accent).frame(minWidth: 28)
                 .accessibilityHidden(true)
             Text(label).font(.subheadline.weight(.medium)).foregroundColor(.white)
             Spacer()
+            // Unknown: keep the switch's space but draw no position.
             Toggle(label, isOn: isOn).labelsHidden().tint(accent)
+                .opacity(isKnown ? 1 : 0)
+                .accessibilityHidden(!isKnown)
+                .animation(nil, value: isKnown)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
     }

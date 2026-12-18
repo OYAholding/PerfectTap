@@ -1,6 +1,6 @@
 # PerfectTap 1.2.1: APNs push (D2), LOCAL implementation
 
-Status (2026-12-10, branch `g/push-on`, local only): **owner decision: push ships ON in 1.2.1. Flag ON in Release / Release-IAP, entitlements, background mode, guards and the pg_net wake-up are prepared; nothing is deployed.** Nothing in this branch reaches Production, Apple Developer, or a real APNs key. Enabling = owner steps of gate **O7** (see §6) + a reviewed merge of `g/push-on`; owner runbook: `docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md`.
+Status (2026-12-18: merged into the local branch `g/integration`, last closures on `g/push-final`; nothing pushed or deployed): **owner decision: push ships ON in 1.2.1. Flag ON in Release / Release-IAP, entitlements, background mode, guards and the pg_net wake-up are prepared; nothing is deployed.** Nothing in this branch reaches Production, Apple Developer, or a real APNs key. Enabling = owner steps of gate **O7** (see §6) + a reviewed merge of `g/integration`; owner runbook: `docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md`.
 
 Previous status (2026-12-09, D2): implemented locally, not deployed, flag OFF.
 
@@ -19,7 +19,7 @@ Governing documents:
 |---|---|
 | Migration (tables, RPCs, triggers, dispatcher SQL) | `supabase/migrations/20261212100000_push_notifications.sql` |
 | Migration (O7 steps 9–10: pg_net wake-up from Vault, pg_cron schedules) | `supabase/migrations/20261213100000_push_wake_pg_net.sql` |
-| pgTAP | `supabase/tests/database/push_notifications.test.sql` (157), `push_hardening.test.sql` (33), `push_wake.test.sql` (33) |
+| pgTAP | `supabase/tests/database/push_notifications.test.sql` (157), `push_hardening.test.sql` (33), `push_wake.test.sql` (45), `push_acceptance.test.sql` (20) |
 | Edge function, **not deployed** | `supabase/functions/push-dispatch/` (`index.ts`, `dispatcher.ts`, `apns.ts`, `apns_jwt.ts`, `store.ts`, `token_cache.ts`) |
 | Deno tests | `apns.test.ts`, `apns_jwt.test.ts`, `dispatcher.test.ts`, `integration.test.ts` (runs only when env-gated) |
 | iOS | `ios/PerfectTap/Services/Push/` (`PushModels`, `PushCredentialStore`, `PushBackend`, `PushRegistrar`, `NotificationRouter`), `Views/Settings/PushSettingsSection.swift` |
@@ -109,6 +109,8 @@ Governing documents:
 8. **Push-open after an in-app "Later".** The PresentationCenter does not show a key twice in one session epoch. Tapping a notification for a card already dismissed with "Later" shows nothing new. The row stays in the Friends lists.
 9. **`log_statement`.** RPC parameters (installation secret, nonce) would appear in Postgres statement logs if `log_statement=all` were enabled. O7 must keep the hosted default (`none`/`ddl`).
 
+11. **pg_net tables are readable by PUBLIC at SQL level.** A queued wake holds the dispatch secret in `net.http_request_queue` until the worker sends it. pg_net grants its tables to PUBLIC and, in the local Supabase image, `supabase_admin` owns them, so the migration role cannot revoke that (tested: `anon` and `authenticated` really can `select` there; a REVOKE by `postgres` is a no-op). The migration revokes only where its role owns the tables. The boundary is reachability: both roles are NOLOGIN, nothing client-callable in an exposed schema refers to `net` or `vault` (pgTAP `push_wake`), and the API answers 406 `PGRST106` for schema `net` (upgrade test; owner check in runbook §3.5). Impact if leaked: the secret can only trigger a dispatch or sweep run. Not putting the secret in the queue at all would need a signed, expiring header; that protocol change was not made.
+
 ## 5. R22: D0 relabels and measurement gaps
 
 - **Inferred, not observed (relabelled):**
@@ -122,7 +124,7 @@ Governing documents:
 
 ## 6. O7 checklist (owner-gated)
 
-Each step is a separate owner decision. Steps marked **[prepared]** are implemented in branch `g/push-on` (local, reviewed merge); everything else is an owner action, with exact commands in `docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md`. Nothing was deployed and no Apple or Supabase cloud action was taken by an agent.
+Each step is a separate owner decision. Steps marked **[prepared]** are implemented in `g/integration` (local, needs a reviewed merge); everything else is an owner action, with exact commands in `docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md`. Nothing was deployed and no Apple or Supabase cloud action was taken by an agent.
 
 **Stage 1 (no Apple key)**
 1. Deploy a temporary probe function (D0 `probe.ts`, sandbox host only), record hosted h2 + WebCrypto + `hasCreateHttpClient`, then delete it.
@@ -139,8 +141,9 @@ Each step is a separate owner decision. Steps marked **[prepared]** are implemen
 6. Apply migrations `20261212100000_push_notifications.sql` and `20261213100000_push_wake_pg_net.sql` (`supabase db push --linked`, dry run first).
 7. Set function secrets: `APNS_KEY_P8` (the .p8 contents, armor optional), `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC=com.perfecttap.app`, `PUSH_DISPATCH_SECRET` (≥ 32 random characters).
 8. Deploy `push-dispatch`.
-9. **[prepared]** `20261213100000_push_wake_pg_net.sql` enables `pg_net` and wires `private.push_wake()` to `net.http_post` (function URL, `x-push-dispatch-secret`, optional gateway bearer), reading everything from Supabase Vault by name (`perfecttap_push_dispatch_url`, `perfecttap_push_dispatch_secret`, `perfecttap_push_dispatch_bearer`). Without the URL + secret it stays on `pg_notify`. **Owner:** create the Vault entries (the actual switch) and verify through `net._http_response` (runbook §3.5–3.6). Kill switch: delete the URL entry.
-10. **[prepared]** pg_cron jobs `perfecttap-push-dispatch` (every minute, calls the function only when a delivery is due, a lease expired or an expired nonce is still held) and `perfecttap-push-sweep` (daily 04:41 UTC, plain SQL `private.sweep_push()`), registered idempotently by `private.push_schedule_cron()`.
+9. **[prepared]** `20261213100000_push_wake_pg_net.sql` enables `pg_net` and wires `private.push_wake()` to `net.http_post` (function URL, `x-push-dispatch-secret`, optional gateway bearer), reading everything from Supabase Vault by name (`perfecttap_push_dispatch_url`, `perfecttap_push_dispatch_secret`, `perfecttap_push_dispatch_bearer`). Without the URL + secret it stays on `pg_notify`. **Owner:** create the Vault entries (the actual switch) and verify through `net._http_response` (runbook §3.6–3.7), after the REST exposure check (§3.5). Kill switch: delete the URL entry.
+10. **[prepared]** pg_cron jobs `perfecttap-push-dispatch` (every minute, calls the function only when a delivery is due, a lease expired or an expired nonce is still held) and `perfecttap-push-sweep` (daily 04:41 UTC, plain SQL `private.push_daily_sweep()`: `sweep_push()` plus this feature's own pg_cron run history older than 7 days), registered idempotently by `private.push_schedule_cron()`.
+    The sweep is deliberately **not** tied to Vault: it is local cleanup with no network call, works on empty tables before the first registration, and must keep clearing expired plaintext nonces (R4) and applying the 180-day retention (R17) after the kill switch is used. The minute tick is inert without Vault.
 11. Confirm `log_statement` is not `all` (residual 9).
 
 **Stage 2 (real device, sandbox)**
@@ -221,3 +224,17 @@ Case-by-case mapping, findings and the two-device script: `docs/push/PUSH_LOCAL_
 | `scripts/qa/test-assert-built-flags.sh` | **27/27** | `guard_selftest.log` |
 | Fix: Settings toggle reflects iOS permission (re-check on appear / scene active; no automatic unregister). Full PerfectTapTests, Debug, `PT-PUSH-17` | **625 executed / 3 skipped / 0 failed**; push/social suites 113 (PushRegistrar 37 incl. 2 new) / 1 skipped / 0 failed | `swift_fix1.log` |
 | Not run | real APNs delivery (needs the owner's capability, `.p8` and secrets, two physical devices), signed builds / IPA, UI tests | |
+
+### 8.5 Last local closures (branch `g/push-final`, 2026-12-18)
+
+Logs: `g-1.2.1/push/logs/` (outside the repo).
+
+| Run | Result | Log |
+|---|---|---|
+| Full pgTAP, isolated stack `perfecttap-121` (558xx) | Files=20, Tests=1217, **PASS** (`push_wake` 33 → 45). Run 1 failed only on a wrong `plan()` count in `push_wake` | `final_db_run2.log` (`final_db_run1.log`) |
+| pg_net ACL block with the tables owned by the migration role (simulated, rolled back) | `anon` / `authenticated`: permission denied on both tables | `final_db_run2.log` §3 |
+| Upgrade 1.2.0 → 1.2.1 | 52/52 + 17/17, exposure ok incl. 6 new probes of schema `net` (406 `PGRST106`), 1.2.0 decoder ok | `final_db_run2.log` §4 |
+| Deno integration / Deno unit | **7/7** / **35/35** (fmt, lint, check clean) | `final_db_run2.log`, `final_deno_unit.log` |
+| PerfectTapTests subset (same six suites as §8.4), Debug, `PT-PUSH-17` | **127 executed / 1 skipped (Keychain in test host) / 0 failed**; PushRegistrar 43 (6 new) | `swift_final1.log` |
+| `scripts/qa/test-assert-built-flags.sh` | ALL PASS | `final_guard.log` |
+| Not run | full PerfectTapTests, UI tests, Release build, real APNs delivery, signed build | |
