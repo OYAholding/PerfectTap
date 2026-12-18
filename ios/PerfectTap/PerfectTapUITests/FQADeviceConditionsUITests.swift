@@ -200,7 +200,7 @@ final class FQADeviceConditionsUITests: XCTestCase {
             guard tap.exists else { break }
             tap.tap()
         }
-        return app.buttons["HOME"].waitForExistence(timeout: 12)
+        return app.waitForGameOver(timeout: 12)
     }
 
     private func completeOnboardingIfNeeded() {

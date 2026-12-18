@@ -86,7 +86,7 @@ final class DesignBaselineScreenshotTests: XCTestCase {
             _ = XCTWaiter.wait(for: [expectation(for: enabled, evaluatedWith: giveUp)], timeout: 8)
             giveUp.tap()
         }
-        XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.waitForGameOver(timeout: 10))
         sleep(2)
         shot("game-over-top")
         app.swipeUp()

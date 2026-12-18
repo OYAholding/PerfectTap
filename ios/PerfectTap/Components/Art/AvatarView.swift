@@ -83,6 +83,7 @@ struct AvatarView: View {
     }
 
     private static let gold = Color(red: 0.98, green: 0.73, blue: 0.26) // #FABA42
+    static let lockedDimming = 0.24
 
     var body: some View {
         let content = Self.resolve(id: id)
@@ -101,11 +102,11 @@ struct AvatarView: View {
                     .font(.system(size: side * 0.6))
                     .minimumScaleFactor(0.5)
             }
+            // Locked (REVISE 2026-12-18): full colour and detail, gently dimmed.
+            if state == .locked { Circle().fill(Color.black.opacity(Self.lockedDimming)) }
             Circle().strokeBorder(ringColor, lineWidth: ringWidth)
         }
         .frame(width: side, height: side)
-        .saturation(state == .locked ? 0 : 1)
-        .opacity(state == .locked ? 0.55 : 1)
         .overlay(alignment: .bottomTrailing) { badge }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(for: content, state: state))
@@ -115,7 +116,8 @@ struct AvatarView: View {
     private var ringColor: Color {
         switch state {
         case .selected, .equipped: return Self.gold
-        case .unselected, .locked: return Color.white.opacity(0.15)
+        case .unselected: return Color.white.opacity(0.15)
+        case .locked: return Self.gold.opacity(0.45)
         }
     }
 
@@ -127,11 +129,15 @@ struct AvatarView: View {
         if size != .xs {
             switch state {
             case .locked:
+                // Gold-rimmed lock just outside the circle, so it clears the face.
                 Image(systemName: "lock.fill")
-                    .font(.system(size: badgeSide * 0.55, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: badgeSide * 0.5, weight: .bold))
+                    .foregroundStyle(PTTokens.ColorToken.goldOrangeGradient)
                     .frame(width: badgeSide, height: badgeSide)
-                    .background(Circle().fill(Color.black.opacity(0.75)))
+                    .background(Circle().fill(Color(red: 0.08, green: 0.07, blue: 0.11)))
+                    .overlay(Circle().strokeBorder(PTTokens.ColorToken.goldOrangeGradient, lineWidth: max(1, badgeSide * 0.09)))
+                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                    .offset(x: badgeSide * 0.2, y: badgeSide * 0.2)
             case .equipped:
                 Image(systemName: "checkmark")
                     .font(.system(size: badgeSide * 0.55, weight: .bold))

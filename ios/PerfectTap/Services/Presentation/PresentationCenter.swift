@@ -310,7 +310,8 @@ final class PresentationCenter: ObservableObject {
         // pump() never shows while protected; both checks stay explicit.
         if !safety.isProtected {
             if let event = request.feedback { feedback.play(event) }
-            if request.kind != .modal { announcer.announce(request.content.announcement) }
+            // Modals and celebrations move VoiceOver focus to the same text themselves.
+            if request.kind != .modal, request.kind != .celebration { announcer.announce(request.content.announcement) }
         }
         onPresent?(request)
         scheduleTimer(for: request)

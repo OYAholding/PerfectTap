@@ -303,11 +303,12 @@ Reference board (`reference/board.webp`) and `reference/Logo.png` were used for 
 - Group / subgroup: A / A5
 - Kind: raster
 - Status: master-received (not approved)
-- Tool: ChatGPT Image Generation
-- Generated: 2026-12-16
-- Prompt: A single square transparent PNG sprite for PerfectTap iOS game. A balanced pair of interlocking identical cobalt and orange rings with a silver equals sign across the front. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.
+- Tool: Procedural 3D render (SceneKit script)
+- Generated: 2026-12-18 by the PerfectTap art agent (Claude), for owner review
+- Prompt: n/a (code). Source: design/art/source/render_result_draw.swift. Owner request 2026-12-18 (REVISE): a clear, premium, three-dimensional equals sign that matches the new graphic language; replaces the interlocked rings delivered 2026-12-16 (sha256 c3ee2f4ca9a1d668e8121a3b79ecca8ddba2196ada7fe3476da52d5e5258cdd1)
 - Reference: None
-- Master: `design/art/masters/result_draw.png` sha256 `c3ee2f4ca9a1d668e8121a3b79ecca8ddba2196ada7fe3476da52d5e5258cdd1`
+- Rights: original geometry and lighting made for PerfectTap; no third-party models, images or fonts
+- Master: `design/art/masters/result_draw.png` sha256 `d05059d1bdbfb6392e42d43ce0e0cb2f5dea39d837494dc30555a327bdf3d155`
 
 ### duel_invite_swords
 - Group / subgroup: A / A5

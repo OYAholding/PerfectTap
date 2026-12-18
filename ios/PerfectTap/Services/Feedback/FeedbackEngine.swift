@@ -14,7 +14,7 @@ import UIKit
 //   - EffectsLevel `.off` mutes the UI stings (haptics follow their own toggle).
 
 enum FeedbackEvent: String, CaseIterable {
-    case invitation, success, cancel, confirm, warning, error, achievement, reward, selection
+    case invitation, success, cancel, confirm, warning, error, achievement, reward, selection, personalBest
 }
 
 @MainActor
@@ -75,7 +75,7 @@ final class FeedbackEngine: FeedbackPlaying {
         case .invitation:          return .impact(.medium)
         case .cancel:              return .impact(.light)
         case .confirm:             return .impact(.rigid)
-        case .reward:              return .impact(.soft)
+        case .reward, .personalBest: return .impact(.soft)
         case .success, .achievement: return .notification(.success)
         case .warning:             return .notification(.warning)
         case .error:               return .notification(.error)
@@ -87,7 +87,7 @@ final class FeedbackEngine: FeedbackPlaying {
     static func sound(for event: FeedbackEvent) -> SoundType? {
         switch event {
         case .reward:      return .dailyReward
-        case .achievement: return .challengeComplete
+        case .achievement, .personalBest: return .challengeComplete
         default:           return nil
         }
     }

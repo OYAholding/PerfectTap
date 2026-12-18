@@ -11,13 +11,13 @@ import Foundation
 // views). Buttons do nothing but dismiss. Without the launch argument (and in
 // every Release build) this file does nothing.
 //
-// Samples: invite, playNow, personalBest, rewardToast, offlineError.
+// Samples: invite, playNow, personalBest, collectionComplete, rewardToast, offlineError.
 
 @MainActor
 enum PresentationReviewSamples {
 
     enum Sample: String, CaseIterable {
-        case invite, playNow, personalBest, rewardToast, offlineError
+        case invite, playNow, personalBest, collectionComplete, rewardToast, offlineError
     }
 
     static let launchArgument = "-PTUITestPresentationSample"
@@ -77,8 +77,10 @@ enum PresentationReviewSamples {
                                        feedback: .success, dwell: reviewDwell)
         case .personalBest:
             return PresentationRequest(
-                key: key, content: .celebration(PersonalBestPresentation.celebration(mode: .classic, storedBest: 4070)),
-                stamp: stamp, feedback: .achievement)
+                key: key, content: .celebration(PersonalBestPresentation.celebration(mode: .classic, storedBest: 4070, previousBest: 3955)),
+                stamp: stamp, feedback: .personalBest)
+        case .collectionComplete:
+            return CollectionCelebration.request(for: CosmeticCatalog.collections[1], stamp: stamp, persistent: false)
         case .rewardToast:
             var request = EconomyNotices.rewardConfirmed(eventKey: UUID(), coins: 50, stamp: stamp)
             request.dwell = reviewDwell

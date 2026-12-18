@@ -64,7 +64,7 @@ struct SocialPlayerRow<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            AvatarView.orLegacy(id: avatar, size: .s, state: dimmed ? .locked : .unselected) {
+            AvatarView.orLegacy(id: avatar, size: .s) {   // a dimmed player is not a locked item
                 Text(avatar.map { ShopItem.avatarEmoji(for: $0) } ?? "👤").font(.system(size: 24))
             }
                 .opacity(dimmed ? 0.5 : 1)

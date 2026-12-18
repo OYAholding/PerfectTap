@@ -149,14 +149,17 @@ struct HomeView: View {
             // Cloud refresh in background; also retry unsent duel scores and
             // count results of duels the opponent finished meanwhile.
             cloudRefreshTask?.cancel()
+            let bestsTask = Task { await KnownServerBests.refresh() }   // survives leaving Home
             cloudRefreshTask = Task {
                 await DuelSettlement.settle()
                 let fetchGeneration = Backend.shared.currentUID
                     .map { EconomyManager.shared.studioPurchaseGeneration(uid: $0) } ?? 0
                 let uidNow = Backend.shared.currentUID
                 if bestsUID != uidNow { bests = nil; bestsUID = uidNow }   // never another account's bests
-                if let loaded = await Backend.shared.loadMyBests(), !Task.isCancelled,
-                   Backend.shared.currentUID == uidNow { bests = loaded }
+                if let loaded = await bestsTask.value, !Task.isCancelled,
+                   Backend.shared.currentUID == uidNow {
+                    bests = loaded
+                }
                 let updated = await Backend.shared.loadProfile()
                 // Home may already be covered by a game: changing the shared
                 // theme then re-rendered the whole game screen mid-round.
@@ -186,14 +189,7 @@ struct HomeView: View {
     // MARK: - Logo section
     private var logoSection: some View {
         VStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(
-                    LinearGradient(colors: [Color(red: 0.59, green: 0.28, blue: 0.98), Color(red: 0.22, green: 0.82, blue: 0.98)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-                .frame(width: 80, height: 80)
-                .overlay(ArtImage(.brandLogoMark, size: 56) { Text("🎯").font(.system(size: 36)) })
-                .shadow(color: Color(red: 0.59, green: 0.28, blue: 0.98).opacity(0.3), radius: 20)
+            logoTile
                 .padding(.bottom, 8)
 
             Text("PERFECT")
@@ -215,6 +211,36 @@ struct HomeView: View {
             }
         }
         .padding(.bottom, 24)
+    }
+
+    /// The brand mark on its own dark plate with a bright rim (REVISE 2026-12-18):
+    /// the mark's dark red / green sides keep their contrast whatever theme is
+    /// equipped. The plate is as tall as the old tile, so nothing below moves.
+    /// Until the mark is approved the previous tile is drawn, unchanged.
+    @ViewBuilder private var logoTile: some View {
+        let brand = [Color(red: 0.59, green: 0.28, blue: 0.98), Color(red: 0.22, green: 0.82, blue: 0.98)]
+        if ArtResolver.imageName(.brandLogoMark) != nil {
+            let plate = RoundedRectangle(cornerRadius: 20)
+            plate
+                .fill(Color(red: 0.075, green: 0.07, blue: 0.12))
+                .frame(width: 132, height: 80)
+                .overlay(
+                    ArtImage(.brandLogoMark, size: 138) { EmptyView() }
+                        .brightness(0.06).saturation(1.15)
+                        .shadow(color: .white.opacity(0.75), radius: 0.8)
+                )
+                .clipShape(plate)
+                .overlay(plate.strokeBorder(
+                    LinearGradient(colors: brand, startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.5))
+                .shadow(color: brand[0].opacity(0.55), radius: 18)
+                .shadow(color: Color(red: 0.98, green: 0.54, blue: 0.12).opacity(0.35), radius: 10)
+        } else {
+            RoundedRectangle(cornerRadius: 20)
+                .fill(LinearGradient(colors: brand, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 80, height: 80)
+                .overlay(ArtImage(.brandLogoMark, size: 56) { Text("🎯").font(.system(size: 36)) })
+                .shadow(color: brand[0].opacity(0.3), radius: 20)
+        }
     }
 
     // MARK: - Stats badges

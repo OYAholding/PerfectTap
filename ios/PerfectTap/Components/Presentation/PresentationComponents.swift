@@ -382,52 +382,85 @@ struct PTCelebrationView: View {
     let model: CelebrationModel
     var onDismiss: () -> Void = {}
     @AccessibilityFocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectsLevel) private var effects
+    @State private var counted: Double?
+    @State private var artShown = false
+
+    private var animates: Bool { effects.animatesFeedback && !reduceMotion }
 
     var body: some View {
         ZStack {
             PTTokens.ColorToken.scrim.ignoresSafeArea().accessibilityHidden(true)
-            VStack(spacing: PTTokens.Spacing.m) {
-                art
-                VStack(spacing: PTTokens.Spacing.xs) {
-                    if let eyebrow = model.eyebrow {
-                        PTTokens.Typography.caption2.apply(Text(eyebrow.uppercased()))
-                            .foregroundColor(PTTokens.ColorToken.gold)
-                    }
-                    Text(model.title)
-                        .font(PTTokens.Typography.title2.font)
-                        .foregroundColor(PTTokens.ColorToken.textPrimary)
-                    if let value = model.value {
-                        Text(value)
-                            .font(PTTokens.Typography.display.font.monospacedDigit())
-                            .foregroundStyle(PTTokens.ColorToken.goldOrangeGradient)
-                            .minimumScaleFactor(0.5)
-                            .lineLimit(1)
-                    }
-                    if let detail = model.detail {
-                        Text(detail)
-                            .font(PTTokens.Typography.body.font)
-                            .foregroundColor(PTTokens.ColorToken.textSecondary)
-                    }
-                }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(PresentationContent.celebration(model).announcement)
-                .accessibilityFocused($focused)
-                Button(model.dismissTitle, action: onDismiss)
-                    .buttonStyle(PTButtonStyle(role: .primary))
+            // Scrolls only when the largest text sizes do not fit the screen.
+            ViewThatFits(in: .vertical) {
+                card
+                ScrollView(showsIndicators: false) { card }
             }
-            .padding(PTTokens.Spacing.xl)
-            .background(RoundedRectangle(cornerRadius: PTTokens.Radius.xl).fill(PTTokens.ColorToken.surface2))
-            .overlay(RoundedRectangle(cornerRadius: PTTokens.Radius.xl).stroke(PTTokens.ColorToken.borderBrand, lineWidth: 1))
-            .shadow(color: PTTokens.Elevation.glowGold.color, radius: PTTokens.Elevation.glowGold.radius, y: PTTokens.Elevation.glowGold.y)
-            .frame(maxWidth: PTTokens.Size.iPadMaxContentWidth)
-            .padding(.horizontal, PTTokens.Spacing.l)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
-            .accessibilityAction(.escape, onDismiss)
+            if model.particles, animates { PTCelebrationBurst() }
         }
-        .onAppear { focused = true }
+        .contentShape(Rectangle())
+        .onTapGesture { if model.dismissOnTap { onDismiss() } }
+        .onAppear {
+            focused = true
+            guard animates else { return }
+            withAnimation(PTTokens.Motion.animation(PTTokens.Motion.celebrate, reduceMotion: false)) { artShown = true }
+            if let from = model.countUpFrom, let value = model.value, let target = Double(value) {
+                counted = Double(from)
+                withAnimation(.easeOut(duration: 0.9).delay(0.15)) { counted = target }
+            }
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: PTTokens.Spacing.m) {
+            art.scaleEffect(artShown || !animates ? 1 : 0.6)
+            VStack(spacing: PTTokens.Spacing.xs) {
+                if let eyebrow = model.eyebrow {
+                    PTTokens.Typography.caption2.apply(Text(eyebrow.uppercased()))
+                        .foregroundColor(PTTokens.ColorToken.gold)
+                }
+                Text(model.title)
+                    .font(PTTokens.Typography.title2.font)
+                    .foregroundColor(PTTokens.ColorToken.textPrimary)
+                if let value = model.value {
+                    Group {
+                        if let counted { PTCountingText(value: counted) } else { Text(value) }
+                    }
+                    .font(PTTokens.Typography.display.font.monospacedDigit())
+                    .foregroundStyle(PTTokens.ColorToken.goldOrangeGradient)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                }
+                if let highlight = model.highlight {
+                    Label(highlight, systemImage: "arrow.up.circle.fill")
+                        .font(PTTokens.Typography.headline.font)
+                        .foregroundColor(PTTokens.ColorToken.success)
+                }
+                if let detail = model.detail {
+                    Text(detail)
+                        .font(PTTokens.Typography.body.font)
+                        .foregroundColor(PTTokens.ColorToken.textSecondary)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(PresentationContent.celebration(model).announcement)
+            .accessibilityFocused($focused)
+            Button(model.dismissTitle, action: onDismiss)
+                .buttonStyle(PTButtonStyle(role: .primary))
+                .accessibilityIdentifier("celebration.dismiss")
+        }
+        .padding(PTTokens.Spacing.xl)
+        .background(RoundedRectangle(cornerRadius: PTTokens.Radius.xl).fill(PTTokens.ColorToken.surface2))
+        .overlay(RoundedRectangle(cornerRadius: PTTokens.Radius.xl).stroke(PTTokens.ColorToken.borderBrand, lineWidth: 1))
+        .shadow(color: PTTokens.Elevation.glowGold.color, radius: PTTokens.Elevation.glowGold.radius, y: PTTokens.Elevation.glowGold.y)
+        .frame(maxWidth: PTTokens.Size.iPadMaxContentWidth)
+        .padding(.horizontal, PTTokens.Spacing.l)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onDismiss)
     }
 
     @ViewBuilder private var art: some View {
@@ -446,6 +479,66 @@ struct PTCelebrationView: View {
                 .foregroundStyle(PTTokens.ColorToken.goldOrangeGradient)
                 .frame(width: PTTokens.Size.avatarXL, height: PTTokens.Size.avatarXL)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Whole number that counts while its value animates.
+private struct PTCountingText: View, Animatable {
+    var value: Double
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+    var body: some View { Text(String(Int(value.rounded()))) }
+}
+
+/// One burst of confetti and stars (about 1.8 s), then nothing is drawn or
+/// scheduled. Never interactive, hidden from VoiceOver.
+private struct PTCelebrationBurst: View {
+    private static let duration: TimeInterval = 1.8
+    private static let colors: [Color] = [PTTokens.ColorToken.gold, PTTokens.ColorToken.orange, .white,
+                                          PTTokens.ColorToken.info, PTTokens.ColorToken.success]
+    @State private var start = Date()
+    @State private var finished = false
+
+    var body: some View {
+        Group {
+            if !finished {
+                TimelineView(.animation) { timeline in
+                    Canvas { context, size in
+                        Self.draw(in: &context, size: size, time: timeline.date.timeIntervalSince(start))
+                    }
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task {
+            try? await Task.sleep(nanoseconds: UInt64(Self.duration * 1_000_000_000))
+            finished = true
+        }
+    }
+
+    private static func draw(in context: inout GraphicsContext, size: CGSize, time: TimeInterval) {
+        guard time >= 0, time < duration else { return }
+        let origin = CGPoint(x: size.width / 2, y: size.height * 0.34)
+        context.opacity = min(1, (duration - time) / 0.6)
+        for index in 0..<44 {
+            // Fixed pseudo-random spread: the same burst every time, no allocation per frame.
+            let spread = Double((index * 73) % 97) / 97
+            let angle = Double(index) / 44 * 2 * .pi + spread * 0.5
+            let speed = 130 + 210 * Double((index * 41) % 53) / 53
+            let travel = 1 - exp(-2.2 * time)
+            let x = origin.x + cos(angle) * speed * travel
+            let y = origin.y + sin(angle) * speed * travel + 110 * time * time
+            let side = 5 + 5 * spread
+            var piece = context
+            piece.translateBy(x: x, y: y)
+            piece.rotate(by: .radians(angle + time * (2 + 4 * spread)))
+            let rect = CGRect(x: -side / 2, y: -side / 4, width: side, height: index % 3 == 0 ? side : side / 2)
+            piece.fill(index % 3 == 0 ? Path(ellipseIn: rect) : Path(rect), with: .color(colors[index % colors.count]))
         }
     }
 }

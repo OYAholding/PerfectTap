@@ -85,7 +85,7 @@ final class UXReviewScreenshotTests: XCTestCase {
             guard tap.exists else { break }
             tap.tap()
         }
-        XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.waitForGameOver(timeout: 10))
         sleep(2)
         // The badge exists only when this round beat the stored best.
         if app.otherElements["gameOver.personalBest"].exists || app.staticTexts.matching(
@@ -94,6 +94,44 @@ final class UXReviewScreenshotTests: XCTestCase {
         } else {
             shot("game-over-no-new-best")
         }
+    }
+
+    func test_12_popup_collection_complete() {
+        sample("collectionComplete", waitFor: app_button("Continue"), shot: "popup-collection-complete")
+    }
+
+    /// REVISE 2026-12-18: the celebration in the REAL flow. A round that beats an
+    /// existing best opens it once; a tap outside the card closes it at once.
+    func test_13_real_record_celebrates_once_and_closes_on_tap() {
+        launch()
+        for round in 1...7 {
+            XCTAssertTrue(openMode("TIMED"), "round \(round)")
+            let tap = app.buttons["TAP!"]
+            XCTAssertTrue(tap.waitForExistence(timeout: 10))
+            sleep(4)
+            // Timed: a miss never ends the round, so more taps reliably score more.
+            for _ in 0..<(round * 20) {
+                guard tap.exists else { break }
+                tap.tap()
+            }
+            if app.buttons["QUIT"].exists {
+                app.buttons["QUIT"].tap()
+                if app.alerts.buttons["Quit"].waitForExistence(timeout: 4) { app.alerts.buttons["Quit"].tap() }
+            }
+            let dismiss = app.buttons["celebration.dismiss"]
+            if dismiss.waitForExistence(timeout: 4) {
+                sleep(1)
+                shot("game-over-record-celebration")
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+                XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 3), "a tap closes the celebration")
+                XCTAssertFalse(dismiss.waitForExistence(timeout: 3), "never shown twice for one round")
+                shot("game-over-after-celebration")
+                return
+            }
+            XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 10))
+            app.buttons["HOME"].tap()
+        }
+        XCTFail("no round beat an existing best in 7 rounds")
     }
 
     func test_09_profile_and_friends_avatars() {

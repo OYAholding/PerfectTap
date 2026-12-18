@@ -153,10 +153,10 @@ final class UXGapsTests: XCTestCase {
         XCTAssertEqual(PersonalBestPresentation.accessibilityLabel(mode: .classic, storedBest: 4070),
                        "New personal best in \(GameMode.classic.displayName): 4070")
 
-        let model = PersonalBestPresentation.celebration(mode: .endless, storedBest: 455)
+        let model = PersonalBestPresentation.celebration(mode: .endless, storedBest: 455, previousBest: 340)
         XCTAssertEqual(model.value, "455")
         XCTAssertTrue(model.title.contains(GameMode.endless.displayName))
-        XCTAssertEqual(model.systemImage, "trophy.fill", "fallback while crown art is unapproved")
+        XCTAssertEqual(model.systemImage, "crown.fill", "fallback while crown art is unapproved")
         XCTAssertNil(model.artImageName, "no crown art until approved")
     }
 
@@ -168,6 +168,116 @@ final class UXGapsTests: XCTestCase {
         XCTAssertEqual(PersonalBestPresentation.valueText(profile.bestScore(for: .endless)), "455",
                        "each mode shows its own stored best")
         XCTAssertNotEqual(PersonalBestPresentation.key(resultID: UUID()), PersonalBestPresentation.key(resultID: UUID()))
+    }
+
+    // MARK: Personal-best celebration (REVISE 2026-12-18)
+
+    private func round(_ score: Int, previous: Int, isNewBest: Bool = true, mode: GameMode = .classic) -> GameResult {
+        GameResult(score: score, maxCombo: 0, mode: mode, coinsEarned: 0, xpEarned: 0, leveledUp: nil,
+                   newAchievements: [], isNewBest: isNewBest, previousBest: previous)
+    }
+
+    @MainActor
+    func testCelebrationOnlyForARealRecord() throws {
+        let stamp = AccountStamp(accountID: "user-a", epoch: 1)
+        func request(_ result: GameResult, stored: Int) -> PresentationRequest? {
+            PersonalBestPresentation.request(for: result, storedBest: stored, stamp: stamp)
+        }
+        let shown = try XCTUnwrap(request(round(570, previous: 455), stored: 570))
+        guard case .celebration(let model) = shown.content else { return XCTFail("not a celebration") }
+        XCTAssertEqual(model.value, "570")
+        XCTAssertEqual(model.countUpFrom, 455)
+        XCTAssertEqual(model.highlight, "+115 over your previous best")
+        XCTAssertTrue(model.particles)
+        XCTAssertTrue(model.dismissOnTap)
+        XCTAssertEqual(shown.feedback, .personalBest)
+
+        XCTAssertNil(request(round(570, previous: 0), stored: 570), "first score ever: badge only")
+        XCTAssertNil(request(round(455, previous: 455, isNewBest: false), stored: 455), "equal is not a record")
+        XCTAssertNil(request(round(300, previous: 900), stored: 300), "below the server copy of the best")
+        XCTAssertNil(request(round(570, previous: 455, mode: .zen), stored: 570), "no-score mode")
+    }
+
+    @MainActor
+    func testCelebrationIsShownOncePerRound() throws {
+        let safety = GameplaySafety(), session = AccountSession()
+        var shown = 0
+        let center = PresentationCenter(safety: safety, session: session)
+        center.onPresent = { _ in shown += 1 }
+        let result = round(570, previous: 455)
+        for _ in 0..<3 {
+            center.enqueue(try XCTUnwrap(PersonalBestPresentation.request(for: result, storedBest: 570, stamp: session.stamp)))
+        }
+        center.dismissCurrent()
+        center.enqueue(try XCTUnwrap(PersonalBestPresentation.request(for: result, storedBest: 570, stamp: session.stamp)))
+        XCTAssertEqual(shown, 1)
+        XCTAssertNil(center.current)
+    }
+
+    @MainActor
+    func testPreviousBestUsesTheHigherServerCopyOfTheSameAccountOnly() {
+        let suite = "pt-known-bests-tests"
+        KnownServerBests.defaults = UserDefaults(suiteName: suite)!
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+            KnownServerBests.defaults = .standard
+        }
+        func best(_ local: Int, _ uid: String?) -> Int { KnownServerBests.bestToBeat(for: .classic, local: local, uid: uid) }
+        XCTAssertEqual(best(100, "user-a"), 0, "reinstall before the first load: the record is unknown")
+        let key = GameMode.classic.bestScoreKey
+        KnownServerBests.record(PlayerBests(personal: [key: 400], verified: [key: 900], legacy: [key: 20]), uid: "user-a")
+        XCTAssertEqual(best(100, "user-a"), 900)
+        XCTAssertEqual(best(950, "user-a"), 950)
+        XCTAssertEqual(best(100, "user-b"), 0, "never another account's record")
+        XCTAssertEqual(best(100, nil), 100)
+    }
+
+    @MainActor
+    func testPersonalBestFeedbackIsGentleAndHonoursSettings() {
+        XCTAssertEqual(FeedbackEngine.haptic(for: .personalBest), .impact(.soft))
+        func played(haptics hapticsOn: Bool, effects: EffectsLevel, protected: Bool = false) -> [Int] {
+            var haptics = 0, sounds = 0
+            FeedbackEngine(isProtected: { protected }, effectsLevel: { effects }, hapticsEnabled: { hapticsOn },
+                           playHaptic: { _ in haptics += 1 }, playSound: { _ in sounds += 1 }).play(.personalBest)
+            return [haptics, sounds]
+        }
+        XCTAssertEqual(played(haptics: true, effects: .full), [1, 1])
+        XCTAssertEqual(played(haptics: false, effects: .full), [0, 1])
+        XCTAssertEqual(played(haptics: true, effects: .off), [1, 0])
+        XCTAssertEqual(played(haptics: true, effects: .full, protected: true), [0, 0])
+    }
+
+    // MARK: Collection complete
+
+    @MainActor
+    func testCollectionCelebrationNeedsTheLastMissingItem() throws {
+        let bundle = try XCTUnwrap(CosmeticCatalog.bundles.first)
+        let last = try XCTUnwrap(bundle.itemIDs.last)
+        func completed(before: [String], now: [String]) -> [String] {
+            CollectionCelebration.completed(isOwnedBefore: before.contains, isOwnedNow: now.contains).map { "\($0.id)" }
+        }
+        let all = bundle.itemIDs, rest = all.filter { $0 != last }
+        XCTAssertEqual(completed(before: rest, now: all), ["\(bundle.collectionID)"])
+        XCTAssertEqual(completed(before: [], now: all), ["\(bundle.collectionID)"])
+        XCTAssertEqual(completed(before: [], now: rest), [], "one item still missing")
+        XCTAssertEqual(completed(before: all, now: all), [], "already complete")
+
+        let collection = try XCTUnwrap(CosmeticCatalog.collection(id: bundle.collectionID))
+        let request = CollectionCelebration.request(for: collection, stamp: AccountStamp(accountID: "user-a", epoch: 1))
+        XCTAssertEqual(request.persistentKey, "collection-complete:\(bundle.collectionID)")
+        guard case .celebration(let model) = request.content else { return XCTFail("not a celebration") }
+        XCTAssertNil(model.value, "no reward is claimed")
+        XCTAssertNil(model.artImageName, "no art until approved")
+    }
+
+    // MARK: Revive stays as it is until O4
+
+    func testReviveHeartIsOffWithoutTheSeparateScreenApproval() {
+        XCTAssertFalse(ReviveHeart.isScreenApproved)
+        XCTAssertFalse(ReviveHeart.isShown)
+        XCTAssertFalse(ReviveHeart.isShown(hasArt: true, arguments: []), "art approval alone is not enough")
+        XCTAssertFalse(ReviveHeart.isShown(hasArt: true, arguments: ["-PTUITestReviveHeart"]))
+        XCTAssertTrue(ReviveHeart.isShown(hasArt: true, arguments: ["-PTUITestOfflineBackend", "-PTUITestReviveHeart"]))
     }
 
     // MARK: DEBUG review samples (owner screenshots, offline)
@@ -198,6 +308,8 @@ final class UXGapsTests: XCTestCase {
                 XCTAssertEqual(card.primary.title, "Play Now")
             case (.personalBest, .celebration(let model)):
                 XCTAssertEqual(model.value, "4070")
+            case (.collectionComplete, .celebration(let model)):
+                XCTAssertEqual(model.eyebrow, "Collection complete")
             case (.rewardToast, .toast(let toast)):
                 XCTAssertEqual(toast.tone, .success)
             case (.offlineError, .banner(let banner)):

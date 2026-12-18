@@ -19,8 +19,12 @@ struct ReviveModalView: View {
             Color.black.opacity(0.7).ignoresSafeArea()
 
             VStack(spacing: 24) {
-                Text("💀")
-                    .font(.system(size: 64))
+                if ReviveHeart.isShown {
+                    ReviveHeart()
+                } else {
+                    Text("💀")
+                        .font(.system(size: 64))
+                }
 
                 VStack(spacing: 8) {
                     Text("CONTINUE?")
@@ -138,5 +142,45 @@ struct ReviveModalView: View {
             let lives = mode.initialLives ?? 3
             return "Restore \(lives) lives and keep your score."
         }
+    }
+}
+
+// MARK: - Revive heart (PREVIEW ONLY until the owner approves this screen, O4)
+
+/// Red heart with a gentle heartbeat, in the place of the skull. Same height as
+/// the skull, so no button moves. Art approval (O3) alone does not turn it on:
+/// `isScreenApproved` changes only with the owner's separate approval of the
+/// game screen. Previews use `-PTUITestReviveHeart` (DEBUG, offline backend).
+struct ReviveHeart: View {
+    static let isScreenApproved = false
+
+    static var isShown: Bool { isShown(hasArt: ArtResolver.imageName(.reviveSecondChance) != nil) }
+
+    static func isShown(hasArt: Bool, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        guard hasArt else { return false }
+        #if DEBUG
+        if arguments.contains("-PTUITestOfflineBackend"), arguments.contains("-PTUITestReviveHeart") { return true }
+        #endif
+        return isScreenApproved
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectsLevel) private var effects
+    @State private var arrived = false
+    @State private var beating = false
+
+    private var animates: Bool { effects.animatesFeedback && !reduceMotion }
+
+    var body: some View {
+        ArtImage(.reviveSecondChance, size: 76, decorative: true) { EmptyView() }
+            .scaleEffect(beating ? 1.07 : 1)
+            .shadow(color: .red.opacity(effects.showsGlow ? (beating ? 0.6 : 0.25) : 0), radius: beating ? 18 : 10)
+            .scaleEffect(arrived || !animates ? 1 : 0.7)
+            .opacity(arrived || !animates ? 1 : 0)
+            .onAppear {
+                guard animates else { return }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.65)) { arrived = true }
+                withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true).delay(0.5)) { beating = true }
+            }
     }
 }

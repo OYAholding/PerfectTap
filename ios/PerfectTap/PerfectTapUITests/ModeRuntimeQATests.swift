@@ -266,7 +266,7 @@ final class ModeRuntimeQATests: XCTestCase {
         var sawRevive = false
         for _ in 0..<260 {
             if app.staticTexts["CONTINUE?"].exists { sawRevive = true; break }
-            if app.buttons["HOME"].exists { break }
+            guard app.buttons["TAP!"].exists else { break }
             app.buttons["TAP!"].tap()
         }
 
@@ -275,7 +275,7 @@ final class ModeRuntimeQATests: XCTestCase {
             if !waitForGameOver(timeout: 8) {
                 failures.append("did_not_reach_game_over_after_decline_revive")
             }
-        } else if !app.buttons["HOME"].exists {
+        } else if !waitForGameOver(timeout: 5) {
             failures.append("could_not_reach_terminal_state_for_life_mode")
         }
     }
@@ -346,7 +346,7 @@ final class ModeRuntimeQATests: XCTestCase {
     }
 
     private func waitForGameOver(timeout: TimeInterval) -> Bool {
-        return app.buttons["HOME"].waitForExistence(timeout: timeout)
+        return app.waitForGameOver(timeout: timeout)
     }
 
     private func exitPressureFreeMode() -> Bool {
@@ -394,5 +394,24 @@ final class ModeRuntimeQATests: XCTestCase {
         if !pass {
             XCTFail("Mode runtime QA failed for \(mode): \(detail)")
         }
+    }
+}
+
+// MARK: - Game Over helper (all UI tests)
+
+extension XCUIApplication {
+    /// Waits for Game Over. A round that beats an existing best also opens the
+    /// personal-best celebration about 0.6 s later, over HOME / PLAY AGAIN:
+    /// close it the way a player does.
+    func waitForGameOver(timeout: TimeInterval) -> Bool {
+        let home = buttons["HOME"]
+        let celebration = buttons["celebration.dismiss"]
+        let end = Date().addingTimeInterval(timeout)
+        while !home.exists, !celebration.exists {
+            guard Date() < end else { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        if celebration.waitForExistence(timeout: 1.5) { celebration.tap() }
+        return home.waitForExistence(timeout: 5)
     }
 }

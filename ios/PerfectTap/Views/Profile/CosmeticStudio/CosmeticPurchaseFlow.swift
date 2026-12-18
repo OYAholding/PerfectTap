@@ -72,6 +72,9 @@ final class CosmeticPurchaseFlow: ObservableObject {
     private(set) var resultStamp: AccountStamp?
 
     private let economy: EconomyManager
+    /// Shows the "collection complete" celebration (tests replace it).
+    var presentCelebration: @MainActor (PresentationRequest) -> Void = { PresentationCenter.shared.enqueue($0) }
+    private var pendingCelebrations: [PresentationRequest] = []
     /// Called after any state change the host should re-read (profile, loadout).
     var onChange: () -> Void = {}
 
@@ -131,6 +134,8 @@ final class CosmeticPurchaseFlow: ObservableObject {
         isPurchasing = true
         defer { isPurchasing = false; onChange() }
         lastGranted = []
+        let before = economy.currentProfile()
+        defer { noteCompletedCollections(request, ownedBefore: before) }
 
         switch request {
         case .item(let item, let price):
@@ -156,6 +161,33 @@ final class CosmeticPurchaseFlow: ObservableObject {
                 message = "\(batch.granted.count) item\(batch.granted.count == 1 ? "" : "s") unlocked."
             }
         }
+    }
+
+    /// Only items the server just granted can complete a collection here, so a
+    /// replay, a restore or an already complete collection shows nothing.
+    private func noteCompletedCollections(_ request: Request, ownedBefore before: PlayerProfile) {
+        guard !lastGranted.isEmpty else { return }
+        var owned = Set(lastGranted)
+        // A granted bundle is complete even if the device did not know that the
+        // server already owned one of its items.
+        if case .bundle(let quote, _) = request,
+           let bundle = CosmeticCatalog.bundles.first(where: { $0.id == quote.bundleID }) {
+            owned.formUnion(bundle.itemIDs)
+        }
+        let now = economy.currentProfile()
+        let stamp = resultStamp ?? AccountSession.shared.stamp
+        pendingCelebrations = CollectionCelebration.completed(
+            isOwnedBefore: { EconomyManager.isCosmeticOwned(id: $0, in: before) },
+            isOwnedNow: { owned.contains($0) || EconomyManager.isCosmeticOwned(id: $0, in: now) })
+            .map { CollectionCelebration.request(for: $0, stamp: stamp) }
+    }
+
+    /// Called once the purchase result is on its way to the screen, so "Equip
+    /// now" comes first and the celebration follows it.
+    func presentPendingCelebrations() {
+        let requests = pendingCelebrations
+        pendingCelebrations = []
+        requests.forEach(presentCelebration)
     }
 
     /// Equip what the last purchase granted (explicit player action).
@@ -210,6 +242,36 @@ final class CosmeticPurchaseFlow: ObservableObject {
     }
 }
 
+// MARK: - Collection complete (plan §10: celebration without a reward)
+
+@MainActor
+enum CollectionCelebration {
+
+    /// Purchasable collections that were incomplete before and are complete now.
+    static func completed(isOwnedBefore: (String) -> Bool, isOwnedNow: (String) -> Bool) -> [CosmeticCollection] {
+        CosmeticCatalog.bundles.compactMap { bundle in
+            guard !bundle.itemIDs.allSatisfy(isOwnedBefore), bundle.itemIDs.allSatisfy(isOwnedNow) else { return nil }
+            return CosmeticCatalog.collection(id: bundle.collectionID)
+        }
+    }
+
+    /// `persistent`: at most once per account and collection, also across launches.
+    static func request(for collection: CosmeticCollection, stamp: AccountStamp, persistent: Bool = true) -> PresentationRequest {
+        let key = "collection-complete:\(collection.id)"
+        return PresentationRequest(
+            key: key,
+            content: .celebration(CelebrationModel(
+                eyebrow: "Collection complete",
+                title: "\(collection.name) is all yours!",
+                detail: "You own all \(collection.itemIDs.count) items in this collection.",
+                artImageName: ArtResolver.imageName(.celebrateCollection),   // nil until approved (O3)
+                systemImage: "checkmark.seal.fill",
+                particles: true,
+                dismissOnTap: true)),
+            stamp: stamp, priority: .low, feedback: .achievement, persistentKey: persistent ? key : nil)
+    }
+}
+
 // MARK: - Presentation
 
 extension View {
@@ -259,6 +321,7 @@ private struct CosmeticPurchaseFlowHostModifier: ViewModifier {
                         cancel: PresentationButton(title: "Later", role: .cancel) { flow.clearGranted() })),
                         stamp: stamp, feedback: .reward)
                 }
+                flow.presentPendingCelebrations()
             }
     }
 }
@@ -278,6 +341,8 @@ private struct CosmeticPurchaseFlowModifier: ViewModifier {
             } message: { request in
                 Text(request.detail)
             }
+            // Waits in the queue until this sheet closes (`gameplayBusy`).
+            .onChange(of: flow.message) { if $0 != nil { flow.presentPendingCelebrations() } }
             .alert(
                 flow.message ?? "",
                 isPresented: Binding(get: { flow.message != nil && flow.pending == nil },

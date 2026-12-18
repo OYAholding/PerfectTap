@@ -121,6 +121,10 @@ def provenance_entry(a: dict, approver: str, date: str, message: str, notes: str
                   "(owner: note any change to it here)")
         by = generated_by or f"{approver} (owner)"
         rights = "Generated in the owner's ChatGPT account under OpenAI's terms; no third-party characters or IP requested"
+        if "ChatGPT" not in prov.get("tool", "ChatGPT"):   # made another way: keep what the manifest recorded
+            tool, prompt = prov["tool"], prov.get("prompt") or "n/a"
+            by = generated_by or "PerfectTap art agent (Claude), for owner review"
+            rights = "Original work made for PerfectTap; no third-party models, images or fonts"
     else:
         tool = "original vector (hand-written SVG geometry)"
         prompt = "n/a (vector). Source: design/art/source/build_vector_candidates.py"

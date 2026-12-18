@@ -31,11 +31,15 @@ struct GameOverView: View {
     /// Cosmetics with a themed Game Over effect (nil = default / none: nothing mounted).
     @State private var gameOverCosmetics: ResolvedCosmetics? = nil
     @State private var gameOverTrigger: CosmeticEffectTrigger? = nil
+    /// Opens the personal-best celebration shortly after this screen settles.
+    @State private var personalBestTask: Task<Void, Never>? = nil
+    @State private var personalBestShown = false
 
     @MainActor
     private func navigateWithPostGameInterstitial(_ navigation: @escaping () -> Void) {
         guard !isNavigating else { return }
         isNavigating = true
+        withdrawPersonalBest()
         gameOverAdFlowLog(
             "navigateWithPostGameInterstitial called: mode=\(result.mode.rawValue), isDuelSession=\(result.isDuelSession)"
         )
@@ -103,6 +107,7 @@ struct GameOverView: View {
         .onAppear {
             PerfRoundEnd.complete()
             prepareGameOverEffect()
+            schedulePersonalBest()
             if Perf.probeEnabled { FrameMonitor.shared.context = "gameOver" }
             let target = profile.xp > 0 ? Double(profile.xp) / Double(GameConfig.xpForLevel(profile.level)) : 0
             if reduceMotion {
@@ -111,6 +116,37 @@ struct GameOverView: View {
                 withAnimation(.easeOut(duration: 0.8).delay(0.4)) { xpBarProgress = target }
             }
         }
+        .onDisappear { withdrawPersonalBest() }
+    }
+
+    /// One celebration per finished round, only for a real record. The short
+    /// wait lets the transition finish and the last gameplay taps land first.
+    private func schedulePersonalBest() {
+        guard personalBestTask == nil, !personalBestShown, !isNavigating,
+              var request = PersonalBestPresentation.request(
+                for: result, storedBest: profile.bestScore(for: result.mode),
+                stamp: AccountSession.shared.stamp) else { return }
+        // Runs right before display: a "Play Now" tap on a card shown first may be
+        // leaving this screen, and then the pending request is withdrawn unseen.
+        request.revalidate = {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            return !Task.isCancelled
+        }
+        personalBestTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            // A rewarded ad is starting: wait, or the ad would cut the celebration.
+            while isWatchingAd, !Task.isCancelled { try? await Task.sleep(nanoseconds: 300_000_000) }
+            guard !Task.isCancelled else { return }
+            personalBestShown = true
+            PresentationCenter.shared.enqueue(request)
+        }
+    }
+
+    private func withdrawPersonalBest() {
+        guard let personalBestTask else { return }
+        personalBestTask.cancel()
+        self.personalBestTask = nil   // onAppear may schedule it again if it was never shown
+        PresentationCenter.shared.withdraw(key: PersonalBestPresentation.key(resultID: result.id))
     }
 
     /// Arms the equipped Game Over effect once. The default item (style
@@ -138,7 +174,7 @@ struct GameOverView: View {
                 .foregroundColor(.white.opacity(0.4))
 
             let storedBest = profile.bestScore(for: result.mode)
-            if PersonalBestPresentation.shouldShow(isNewBest: result.isNewBest, mode: result.mode, storedBest: storedBest) {
+            if PersonalBestPresentation.shouldShow(isNewBest: result.isNewBest && result.score > result.previousBest, mode: result.mode, storedBest: storedBest) {
                 HStack(spacing: 6) {
                     ArtImage(.crownBest, size: 16) {
                         Image(systemName: "trophy.fill")

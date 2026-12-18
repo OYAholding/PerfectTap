@@ -448,13 +448,15 @@ private struct TierCard: View {
                 VStack(spacing: 3) {
                     Group {
                         if let avatarID = reward.avatarID {
-                            AvatarView.orLegacy(id: avatarID, size: unlocked ? .s : .xs) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
+                            AvatarView.orLegacy(id: avatarID, size: .s, state: unlocked ? .unselected : .locked) {
+                                Text(reward.icon).font(.system(size: unlocked ? 24 : 18)).opacity(unlocked ? 1 : 0.3)
+                            }
                         } else if let theme = reward.themeItem {
                             ShopItemIcon(item: theme, size: unlocked ? 26 : 20)
                         } else {
                             ArtImage(reward.artID, size: unlocked ? 28 : 22) { Text(reward.icon).font(.system(size: unlocked ? 24 : 18)) }
                         }
-                    }.opacity(unlocked ? 1 : 0.3)
+                    }.opacity(unlocked || reward.avatarID != nil ? 1 : 0.3)   // locked avatars dim themselves
                     Text(reward.label).font(.system(size: 8, weight: .bold)).foregroundColor(.white.opacity(unlocked ? 0.6 : 0.2)).lineLimit(1)
                         .minimumScaleFactor(0.7).padding(.horizontal, 4)
                 }
