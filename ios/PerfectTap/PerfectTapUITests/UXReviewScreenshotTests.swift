@@ -104,21 +104,20 @@ final class UXReviewScreenshotTests: XCTestCase {
     /// existing best opens it once; a tap outside the card closes it at once.
     func test_13_real_record_celebrates_once_and_closes_on_tap() {
         launch()
-        for round in 1...7 {
+        for round in 1...4 {
             XCTAssertTrue(openMode("TIMED"), "round \(round)")
             let tap = app.buttons["TAP!"]
             XCTAssertTrue(tap.waitForExistence(timeout: 10))
             sleep(4)
             // Timed: a miss never ends the round, so more taps reliably score more.
-            for _ in 0..<(round * 20) {
+            for _ in 0..<(round * 25 - 15) {
                 guard tap.exists else { break }
                 tap.tap()
             }
-            if app.buttons["QUIT"].exists {
-                app.buttons["QUIT"].tap()
-                if app.alerts.buttons["Quit"].waitForExistence(timeout: 4) { app.alerts.buttons["Quit"].tap() }
-            }
+            // The round ends only when its 60-second timer does.
             let dismiss = app.buttons["celebration.dismiss"]
+            let ended = NSPredicate { _, _ in self.app.buttons["HOME"].exists || dismiss.exists }
+            wait(for: [expectation(for: ended, evaluatedWith: nil)], timeout: 75)
             if dismiss.waitForExistence(timeout: 4) {
                 sleep(1)
                 shot("game-over-record-celebration")
@@ -131,7 +130,7 @@ final class UXReviewScreenshotTests: XCTestCase {
             XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 10))
             app.buttons["HOME"].tap()
         }
-        XCTFail("no round beat an existing best in 7 rounds")
+        XCTFail("no round beat an existing best in 4 rounds")
     }
 
     /// The Revive modal as it ships, or with the heart preview (O4) when the art
