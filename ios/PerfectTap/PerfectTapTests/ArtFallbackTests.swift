@@ -9,12 +9,11 @@ final class ArtFallbackTests: XCTestCase {
     private let allImages: ArtCatalog.ImageLookup = { _ in true }
     private let noImages: ArtCatalog.ImageLookup = { _ in false }
 
-    /// The real table, with `approved` forced for the given ids (simulates O3).
+    /// The real table, with exactly the given ids approved (everything else only delivered).
     private func approving(_ ids: Set<ArtID>) -> ArtCatalog.EntryLookup {
         { id in
             guard let e = ArtCatalog.entry(id) else { return nil }
-            guard ids.contains(id) else { return e }
-            return ArtEntry(e.id, e.group, e.subgroup, e.kind, .approved, e.accessibilityLabel)
+            return ArtEntry(e.id, e.group, e.subgroup, e.kind, ids.contains(id) ? .approved : .masterReceived, e.accessibilityLabel)
         }
     }
 
@@ -36,9 +35,8 @@ final class ArtFallbackTests: XCTestCase {
     }
 
     func testUnapprovedFallsBackEvenWithImage() {
-        // Real catalog: nothing is approved today (O3 open); some entries may be master-received.
         for entry in ArtCatalog.entries {
-            XCTAssertNil(ArtResolver.imageName(entry.id, imageExists: allImages), entry.id.rawValue)
+            XCTAssertNil(ArtResolver.imageName(entry.id, imageExists: allImages, entryFor: approving([])), entry.id.rawValue)
         }
         for status in [ArtStatus.notStarted, .conceptOnly, .masterReceived] {
             let lookup: ArtCatalog.EntryLookup = { id in
@@ -64,10 +62,13 @@ final class ArtFallbackTests: XCTestCase {
         XCTAssertNil(ArtResolver.imageName(rawID: "avatar_knight", imageExists: allImages))
     }
 
-    func testNoReleaseOverrideTodayEverythingFallsBack() {
-        // B3-02 / C-16: with the shipped table nothing resolves, whatever the bundle holds.
-        XCTAssertTrue(ArtCatalog.entries.allSatisfy { !$0.status.isApproved })
-        XCTAssertTrue(ArtID.allCases.allSatisfy { ArtResolver.imageName($0, imageExists: allImages) == nil })
+    func testShippedTableResolvesOnlyApprovedArt() {
+        // B3-02 / C-16: whatever the bundle holds, only owner-approved art resolves.
+        for entry in ArtCatalog.entries {
+            XCTAssertEqual(ArtResolver.imageName(entry.id, imageExists: allImages) != nil,
+                           entry.status.isApproved, entry.id.rawValue)
+        }
+        XCTAssertNil(ArtResolver.imageName(.reviveSecondChance, imageExists: allImages), "waits for O4")
     }
 
     // MARK: AvatarView (avatars → AvatarView.orLegacy)
@@ -85,7 +86,7 @@ final class ArtFallbackTests: XCTestCase {
     }
 
     func testAvatarNothingApprovedKeepsTodaysEmoji() {
-        XCTAssertEqual(AvatarView.resolve(id: "avatar_ninja", imageExists: allImages),
+        XCTAssertEqual(AvatarView.resolve(id: "avatar_ninja", imageExists: allImages, entryFor: approving([])),
                        .emoji(ShopItem.avatarEmoji(for: "avatar_ninja"), label: "Ninja avatar"))
     }
 

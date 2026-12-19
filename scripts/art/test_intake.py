@@ -56,6 +56,7 @@ class Fixture:
     def reset_statuses(self) -> None:
         """Start every case from a clean baseline (all not-started, no provenance), whatever
         the real repository's statuses are, because the drop folders start empty."""
+        shutil.rmtree(self.path(os.path.join(vm.XCASSETS, "Art", "A")), ignore_errors=True)  # exported approved art
         m = self.manifest()
         swift = self.read(vm.CATALOG_SWIFT)
         for a in m["assets"]:

@@ -61,25 +61,32 @@ final class ArtCatalogTests: XCTestCase {
         XCTAssertEqual(groupA.filter { $0.kind == .vector }.count, 46)
     }
 
-    func testNothingIsApprovedYet() {
-        // Masters may be delivered (`master-received`, via scripts/art/intake.py) but
-        // nothing is approved yet (plan §6). Changing this test is part of approving an
-        // asset (scripts/art/approve.py, after the owner's explicit approval), together
-        // with docs/art/ART_PROVENANCE.md.
-        XCTAssertTrue(ArtCatalog.entries.allSatisfy { !$0.status.isApproved })
-        XCTAssertTrue(ArtCatalog.entries.allSatisfy {
-            [.notStarted, .conceptOnly, .masterReceived].contains($0.status)
-        })
-        XCTAssertTrue(ArtID.allCases.allSatisfy { !ArtCatalog.isDisplayable($0) })
+    func testOnlyTheOwnerApprovedAssetsAreApproved() {
+        // Owner approval of 2026-12-19 (docs/art/ART_PROVENANCE.md): all of group A except
+        // the Revive heart, which waits for its own game-screen approval (O4).
+        let approved = Set(ArtCatalog.entries.filter { $0.status.isApproved }.map(\.id))
+        let groupA = Set(ArtCatalog.entries.filter { $0.group == .a }.map(\.id))
+        XCTAssertEqual(approved, groupA.subtracting([.reviveSecondChance]))
+        XCTAssertEqual(approved.count, 88)
+        XCTAssertEqual(ArtCatalog.entry(.reviveSecondChance)?.status, .masterReceived)
+    }
+
+    func testEveryApprovedAssetIsInTheBundle() {
+        for entry in ArtCatalog.entries where entry.status.isApproved {
+            XCTAssertTrue(ArtCatalog.isDisplayable(entry.id), "\(entry.id.rawValue) is approved but has no image")
+        }
+        XCTAssertFalse(ArtCatalog.isDisplayable(.reviveSecondChance))
     }
 
     func testDisplayableRequiresApprovalAndImage() {
         let always: ArtCatalog.ImageLookup = { _ in true }
         let never: ArtCatalog.ImageLookup = { _ in false }
         // Not approved: an image in the bundle is not enough.
-        XCTAssertFalse(ArtCatalog.isDisplayable(.trophyGold, imageExists: always))
+        XCTAssertFalse(ArtCatalog.isDisplayable(.reviveSecondChance, imageExists: always))
+        XCTAssertNil(ArtCatalog.displayableImageName(.reviveSecondChance, imageExists: always))
+        // Approved: the image must also be there.
+        XCTAssertTrue(ArtCatalog.isDisplayable(.trophyGold, imageExists: always))
         XCTAssertFalse(ArtCatalog.isDisplayable(.trophyGold, imageExists: never))
-        XCTAssertNil(ArtCatalog.displayableImageName(.trophyGold, imageExists: always))
         XCTAssertEqual(ArtCatalog.imageName(.trophyGold), "trophy_gold")
     }
 

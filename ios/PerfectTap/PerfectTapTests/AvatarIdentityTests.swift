@@ -33,17 +33,23 @@ final class AvatarIdentityTests: XCTestCase {
     }
 
     func testNoDisplayableArtKeepsTodaysEmoji() {
-        // Today nothing is approved, so even with every image present the view
-        // must render exactly what ShopItem.avatarEmoji(for:) renders.
-        for lookup in [{ (_: String) in true }, { (_: String) in false }] as [ArtCatalog.ImageLookup] {
+        // Without approval, or without images, the view must render exactly what
+        // ShopItem.avatarEmoji(for:) renders.
+        let unapproved: ArtCatalog.EntryLookup = { id in
+            ArtCatalog.entry(id).map { ArtEntry($0.id, $0.group, $0.subgroup, $0.kind, .masterReceived, $0.accessibilityLabel) }
+        }
+        let cases: [(ArtCatalog.ImageLookup, ArtCatalog.EntryLookup)] = [
+            ({ _ in true }, unapproved), ({ _ in false }, unapproved), ({ _ in false }, { ArtCatalog.entry($0) })
+        ]
+        for (lookup, entries) in cases {
             for id in existingIDs + ["avatar_knight", "avatar_unknown", ""] {
-                guard case .emoji(let emoji, _) = AvatarView.resolve(id: id, imageExists: lookup) else {
-                    return XCTFail("\(id) should render emoji while nothing is approved")
+                guard case .emoji(let emoji, _) = AvatarView.resolve(id: id, imageExists: lookup, entryFor: entries) else {
+                    return XCTFail("\(id) should render emoji without displayable art")
                 }
                 XCTAssertEqual(emoji, ShopItem.avatarEmoji(for: id), id)
             }
         }
-        XCTAssertEqual(AvatarView.resolve(id: nil, imageExists: { _ in true }),
+        XCTAssertEqual(AvatarView.resolve(id: nil, imageExists: { _ in true }, entryFor: unapproved),
                        .emoji(ShopItem.avatarEmoji(for: nil), label: "PerfectTap Rookie avatar"))
     }
 

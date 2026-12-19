@@ -24,6 +24,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
+import intake  # noqa: E402
 import validate_manifest as vm  # noqa: E402
 
 PROV = {"approved_by": "fixture", "approved_on": "2026-01-01"}
@@ -37,6 +38,22 @@ class Fixture:
         shutil.copytree(os.path.join(ROOT, "docs/art"), os.path.join(self.root, "docs/art"))
         shutil.copytree(os.path.join(ROOT, vm.APP), os.path.join(self.root, vm.APP),
                         ignore=shutil.ignore_patterns("*.xcodeproj", "build", "DerivedData", "*.png", "*.pdf"))
+        self.reset_approvals()
+
+    def reset_approvals(self) -> None:
+        """Every case starts with all group A art delivered but unapproved, whatever the
+        owner has approved in the real repository since."""
+        shutil.rmtree(self.path(os.path.join(vm.XCASSETS, "Art", "A")), ignore_errors=True)
+        m = self.manifest()
+        swift = self.read(vm.CATALOG_SWIFT)
+        for a in m["assets"]:
+            if a["status"] in ("approved", "active"):
+                a["status"] = "master-received"
+                for key in ("approved_by", "approved_on", "approval_message"):
+                    a["provenance"].pop(key, None)
+                swift = intake.set_swift_status(swift, a["id"], "master-received")
+        self.write(vm.CATALOG_SWIFT, swift)
+        self.save_manifest(m)
 
     def path(self, rel: str) -> str:
         return os.path.join(self.root, rel)

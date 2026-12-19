@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path d="M9 25a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM12.78 25a5.22 5.22 0 1 0 10.44 0a5.22 5.22 0 1 0 -10.44 0Z" fill="#FABA42" fill-rule="evenodd"/>
+<circle cx="18" cy="25" r="5.22" fill="#FF8A1F"/>
+<path d="M36 23a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM39.78 23a5.22 5.22 0 1 0 10.44 0a5.22 5.22 0 1 0 -10.44 0Z" fill="#FABA42" fill-rule="evenodd"/>
+<circle cx="45" cy="23" r="5.22" fill="#FF8A1F"/>
+<path d="M21 49a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM24.78 49a5.22 5.22 0 1 0 10.44 0a5.22 5.22 0 1 0 -10.44 0Z" fill="#FABA42" fill-rule="evenodd"/>
+<circle cx="30" cy="49" r="5.22" fill="#FF8A1F"/>
+<path d="M14 4L14 9" fill="none" stroke="#FABA42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 4L22 9" fill="none" stroke="#FABA42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M41 2L41 7" fill="none" stroke="#FABA42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M49 2L49 7" fill="none" stroke="#FABA42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M26 28L26 33" fill="none" stroke="#FABA42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M34 28L34 33" fill="none" stroke="#FABA42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

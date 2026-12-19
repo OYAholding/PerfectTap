@@ -45,10 +45,11 @@ final class UXGapsTests: XCTestCase {
         }
     }
 
-    func testCosmeticIconsDrawNoArtWhileNothingIsApproved() {
+    func testCosmeticIconsDrawApprovedArtAndKeepTheEmojiWithoutAnImage() {
         for item in ShopItem.badges + ShopItem.trails {
             guard case .glyph(let art) = ShopItemIcon.rendering(for: item) else { continue }
-            XCTAssertNil(ArtResolver.imageName(art), "\(item.id): emoji fallback until O3")
+            XCTAssertEqual(ArtResolver.imageName(art), art?.rawValue, "\(item.id): approved art, or nil = emoji")
+            XCTAssertNil(ArtResolver.imageName(art, imageExists: { _ in false }), "\(item.id): emoji fallback")
         }
     }
 
@@ -156,8 +157,8 @@ final class UXGapsTests: XCTestCase {
         let model = PersonalBestPresentation.celebration(mode: .endless, storedBest: 455, previousBest: 340)
         XCTAssertEqual(model.value, "455")
         XCTAssertTrue(model.title.contains(GameMode.endless.displayName))
-        XCTAssertEqual(model.systemImage, "crown.fill", "fallback while crown art is unapproved")
-        XCTAssertNil(model.artImageName, "no crown art until approved")
+        XCTAssertEqual(model.systemImage, "crown.fill", "fallback when the crown image is missing")
+        XCTAssertEqual(model.artImageName, "crown_best")
     }
 
     func testPersonalBestValueComesFromTheStoredProfileForThatMode() {
@@ -268,7 +269,7 @@ final class UXGapsTests: XCTestCase {
         XCTAssertEqual(request.persistentKey, "collection-complete:\(bundle.collectionID)")
         guard case .celebration(let model) = request.content else { return XCTFail("not a celebration") }
         XCTAssertNil(model.value, "no reward is claimed")
-        XCTAssertNil(model.artImageName, "no art until approved")
+        XCTAssertEqual(model.artImageName, "celebrate_collection")
     }
 
     // MARK: Revive stays as it is until O4
@@ -342,8 +343,9 @@ final class UXGapsTests: XCTestCase {
                        [.coinSingle, .coinSingle, .coinSingle, .coinStack, .coinStack, .coinStack, .coinPile])
     }
 
-    func testCoinLabelIsUnchangedWhileTheCoinIsNotApproved() {
+    func testCoinLabelUsesCoinArtAndIsUnchangedWithoutIt() {
         let label = "175 🪙"   // a String, as at the call site (a literal would be a localized key)
-        XCTAssertEqual(ArtText.withCoinGlyph(label, size: 12), Text(label))
+        XCTAssertEqual(ArtText.withCoinGlyph(label, size: 12, imageExists: { _ in false }), Text(label))
+        XCTAssertNotEqual(ArtText.withCoinGlyph(label, size: 12), Text(label), "the approved coin replaces the emoji")
     }
 }

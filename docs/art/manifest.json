@@ -70,7 +70,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -97,7 +97,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. PerfectTap Rookie. A young adult hero with a bright confident smile, short spiky dark hair, signature orange sports headband with a gold lightning symbol, orange hoodie, amber background.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 😊 👤 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -106,7 +109,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -129,7 +132,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Cool young adult female cyber street racer in reflective purple wraparound sunglasses and electric magenta swept hair, confident grin, neon blue light.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 😎 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -138,7 +144,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -161,7 +167,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. First tile ninja, black hood and mask, fierce brown eyes, crimson scarf, red background.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 🥷 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -170,7 +179,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -193,7 +202,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. The mint green alien in second tile, giant glossy purple almond eyes, dark teal tech collar. Emerald backlight.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 👽 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -202,7 +214,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -225,7 +237,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Third tile white titanium, gold and black robot head with electric blue eyes on a sapphire blue background.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 🤖 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -234,7 +249,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -257,7 +272,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Fourth tile silver bearded old sorcerer in rich purple pointed hat and gold details, purple eyes, magical violet glow.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 🧙 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -266,7 +284,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -289,7 +307,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Fifth tile crimson red dragon, blazing golden eyes and fiery breath, close 3/4 portrait facing right, flaming orange background.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 🐉 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -298,7 +319,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -321,7 +342,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Last tile white unicorn in three quarter view, golden spiral horn, pastel rainbow flowing mane, purple nebula.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 🦄 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -330,7 +354,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -353,7 +377,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Proud regal mature king with deep brown skin, rich dark beard, jeweled gold crown with ruby, red velvet collar, golden backlight.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 🤴 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -362,7 +389,7 @@
       "group": "A",
       "subgroup": "A1",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 256,
@@ -385,7 +412,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Create ONE square full bleed app game avatar portrait for PerfectTap, using the attached board for art direction only. No UI, NO text or labels, no frame, no borders, no circles. Rich stylized sculpted 3D collectible character, polished painted game art, strong readable silhouette at 40px, close head and shoulders centered with eyes near center and room above head for circular crop. Luminous rim light, deep shadows, saturated colored radial atmospheric dark background filling square to edges. Original impish little crimson devil with two polished curved black horns, raised brow and cheeky smirk, golden yellow eyes, violet flames.",
         "reference": "reference/board.webp",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Replaces emoji 😈 via ShopItem.avatarEmoji(for:). Master = character + square background; ring/frame drawn in code."
     },
@@ -394,7 +424,7 @@
       "group": "A",
       "subgroup": "A2",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 24,
       "export_sizes": {
         "@2x": 48,
@@ -427,7 +457,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A single thick gold coin in slight perspective, raised five-point star on face. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Also replaces SF Symbol dollarsign.circle.fill used as a coin icon; maps achievement/challenge 🪙."
     },
@@ -436,7 +469,7 @@
       "group": "A",
       "subgroup": "A2",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 64,
       "export_sizes": {
         "@2x": 128,
@@ -457,7 +490,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. One neat short stack of four star stamped gold coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -465,7 +501,7 @@
       "group": "A",
       "subgroup": "A2",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 96,
       "export_sizes": {
         "@2x": 192,
@@ -486,7 +522,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A broad heap of loose gold star coins in several stacks. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -494,7 +533,7 @@
       "group": "A",
       "subgroup": "A3",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 96,
       "export_sizes": {
         "@2x": 192,
@@ -515,7 +554,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Small handful of three chunky gold star coins propped together, one upright. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -523,7 +565,7 @@
       "group": "A",
       "subgroup": "A3",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 96,
       "export_sizes": {
         "@2x": 192,
@@ -544,7 +586,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Red leather drawstring pouch spilling gold star coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -552,7 +597,7 @@
       "group": "A",
       "subgroup": "A3",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 96,
       "export_sizes": {
         "@2x": 192,
@@ -573,7 +618,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Large open blue treasure chest overflowing with gold star coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -581,7 +629,7 @@
       "group": "A",
       "subgroup": "A3",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 96,
       "export_sizes": {
         "@2x": 192,
@@ -602,7 +650,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Lavish royal purple and gold vault safe packed with hundreds of gold star coins tumbling out. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -610,7 +661,7 @@
       "group": "A",
       "subgroup": "A3",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 96,
       "export_sizes": {
         "@2x": 192,
@@ -631,7 +682,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Gold movie clapperboard with black stripes and a big red diagonal prohibition slash over it. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -639,7 +693,7 @@
       "group": "A",
       "subgroup": "A4",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 64,
       "export_sizes": {
         "@2x": 128,
@@ -665,7 +719,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. First prize gold trophy cup with gold star and large wing handles and a black base. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Also maps achievement/challenge 🏆 (no separate glyph)."
     },
@@ -674,7 +731,7 @@
       "group": "A",
       "subgroup": "A4",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 64,
       "export_sizes": {
         "@2x": 128,
@@ -697,7 +754,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Second prize polished silver trophy cup with silver star and curved handles on a black base. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -705,7 +765,7 @@
       "group": "A",
       "subgroup": "A4",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 64,
       "export_sizes": {
         "@2x": 128,
@@ -728,7 +788,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Third prize polished bronze trophy cup with bronze star and small curved handles on a black base. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -736,7 +799,7 @@
       "group": "A",
       "subgroup": "A4",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 32,
       "export_sizes": {
         "@2x": 64,
@@ -761,7 +824,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A gleaming chunky five pointed gold crown with amber gem and three tiny golden glints. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Also maps achievement/challenge 👑 (no separate glyph)."
     },
@@ -770,7 +836,7 @@
       "group": "A",
       "subgroup": "A5",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -794,7 +860,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Triumphant winged gold shield with an emerald checkmark and laurel leaves. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -802,7 +871,7 @@
       "group": "A",
       "subgroup": "A5",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -825,7 +894,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A cracked dark silver shield split by red lightning with a few flying chips. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -833,7 +905,7 @@
       "group": "A",
       "subgroup": "A5",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -856,7 +928,10 @@
         "generated_on": "2026-12-18",
         "prompt": "n/a (code). Source: design/art/source/render_result_draw.swift. Owner request 2026-12-18 (REVISE): a clear, premium, three-dimensional equals sign that matches the new graphic language; replaces the interlocked rings delivered 2026-12-16 (sha256 c3ee2f4ca9a1d668e8121a3b79ecca8ddba2196ada7fe3476da52d5e5258cdd1)",
         "reference": null,
-        "delivery": "REVISE 2026-12-18 (PerfectTap art agent, for owner review)"
+        "delivery": "REVISE 2026-12-18 (PerfectTap art agent, for owner review)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -864,7 +939,7 @@
       "group": "A",
       "subgroup": "A5",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 64,
       "export_sizes": {
         "@2x": 128,
@@ -886,7 +961,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Two crossed fantasy silver swords gold hilts and golden laurel branches in a symmetrical invitation badge. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -894,7 +972,7 @@
       "group": "A",
       "subgroup": "A6",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 240,
@@ -915,7 +993,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A red present box with a spectacular gold ribbon bow. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -923,7 +1004,7 @@
       "group": "A",
       "subgroup": "A6",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 240,
@@ -944,7 +1025,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Ornate royal gold crown with a glowing violet jewel floating above violet banner tails and gold laurels. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -952,7 +1036,7 @@
       "group": "A",
       "subgroup": "A6",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -977,7 +1061,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Two bold stacked upward gold chevrons with bright cyan rising energy streaks. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -985,7 +1072,7 @@
       "group": "A",
       "subgroup": "A6",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -1004,7 +1091,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Three fanned collectible cards with different jewel colored star emblems and sparkles. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1049,7 +1139,7 @@
       "group": "A",
       "subgroup": "A7",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -1070,7 +1160,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Two friendly slate blue pawn silhouettes with golden plus sign. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1078,7 +1171,7 @@
       "group": "A",
       "subgroup": "A7",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -1099,7 +1192,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Empty dark blue podium with three steps with one tiny floating golden star. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1107,7 +1203,7 @@
       "group": "A",
       "subgroup": "A7",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -1128,7 +1224,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A slate blue clock with a gold counterclockwise arrow wrapped around it. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1136,7 +1235,7 @@
       "group": "A",
       "subgroup": "A7",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -1157,7 +1256,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Slate blue shield with gold padlock. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1165,7 +1267,7 @@
       "group": "A",
       "subgroup": "A7",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -1186,7 +1288,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A blue glass magnifying lens with a gold handle over two blank slate blue list cards. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1194,7 +1299,7 @@
       "group": "A",
       "subgroup": "A7",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 160,
       "export_sizes": {
         "@2x": 320,
@@ -1213,7 +1318,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Disconnected pair of blue electrical plugs with an amber lightning spark in the gap. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1221,7 +1329,7 @@
       "group": "A",
       "subgroup": "A8",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 200,
       "export_sizes": {
         "@2x": 400,
@@ -1244,7 +1352,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Round concentric archery target in gold, red and ivory with blue dart stuck in center. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1252,7 +1363,7 @@
       "group": "A",
       "subgroup": "A8",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 200,
       "export_sizes": {
         "@2x": 400,
@@ -1275,7 +1386,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Precision timing ring with green sweet spot, bright golden star at exact top center and gold pointer aligned. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1283,7 +1397,7 @@
       "group": "A",
       "subgroup": "A8",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 200,
       "export_sizes": {
         "@2x": 400,
@@ -1306,7 +1420,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Streak of three linked flaming orange lightning bolts. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1314,7 +1431,7 @@
       "group": "A",
       "subgroup": "A8",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 200,
       "export_sizes": {
         "@2x": 400,
@@ -1337,7 +1454,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. One large gold star coin with a curved trail of tiny golden star coins. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1345,7 +1465,7 @@
       "group": "A",
       "subgroup": "A8",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 200,
       "export_sizes": {
         "@2x": 400,
@@ -1368,7 +1488,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. Four chunky colorful beveled tiles in 2 by 2 arrangement, each with one symbol, timer, lightning, leaf, star. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1376,7 +1499,7 @@
       "group": "A",
       "subgroup": "A9",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 240,
@@ -1399,7 +1522,10 @@
         "generated_on": "2026-12-16",
         "prompt": "Remove the dark burgundy background from the uploaded logo. Precisely retain its centered horizontal timing bar with the five thin rounded panels, muted warm red outer sections, olive green inner sections, bright orange center, thin vertical white line and yellow downward pointer at top. Keep everything within the original square canvas. Transparent above and below the timing bar. No extra symbols, no text.",
         "reference": "reference/Logo.png",
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       },
       "notes": "Transparent version of the Logo imageset; replaces the 🎯 logo emoji on Home. Splash Logo unchanged."
     },
@@ -1408,7 +1534,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1426,7 +1552,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_classic.svg",
         "master_sha256": "391f1e0107337a075f5397206b5f4a0269b1bd91f76abd0bf04d90a2252c6401",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1434,7 +1563,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1452,7 +1581,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_endless.svg",
         "master_sha256": "e8f7f1c287228f4bf93e372fdacab06818f5f2f869862c5111f29face3755690",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1460,7 +1592,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1478,7 +1610,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_timed.svg",
         "master_sha256": "91d3920c05cc7d6630316cf79323746d77cbab8f3e4fa12621f8507ee29b648b",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1486,7 +1621,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1504,7 +1639,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_sudden_death.svg",
         "master_sha256": "646b37b7caf42f09f7a621746267ebfb317f6f2cf05eb3328edff42a192f1eff",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1512,7 +1650,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1530,7 +1668,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_combo_frenzy.svg",
         "master_sha256": "b3dc8148659ecf3cc27e15c6eec630308868bca36e5a2372750bdd3b17c3b857",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1538,7 +1679,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1556,7 +1697,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_zen.svg",
         "master_sha256": "ce63280f58d1b4b726c718accceea8225081a8d86a0aea09b682022c5512ba78",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1564,7 +1708,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1582,7 +1726,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_duel.svg",
         "master_sha256": "416810fc92d6c3192751322c712f5c8de68f2b916ddf5353b5809feed5c17db0",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1590,7 +1737,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1608,7 +1755,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_precision.svg",
         "master_sha256": "7ceb3cced9ff6c44aa74e8cdcb43e76b6db7e5d066614f3540efd7413eb72fcf",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1616,7 +1766,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1634,7 +1784,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_chaos.svg",
         "master_sha256": "2d1691520179e34b85650b5c621b1ab2644c340e3eba982083ce9218e834c624",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1642,7 +1795,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1660,7 +1813,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_mirror.svg",
         "master_sha256": "f285b75c25e6e90a9c90ea847fcaf975ed2a51001fbb484aaca8f1a64c043fd9",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1668,7 +1824,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1686,7 +1842,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_invisible_zone.svg",
         "master_sha256": "69a9ff1b818215f8f4d2530356028378e45b089eace1643cbb0231420cde603b",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1694,7 +1853,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1712,7 +1871,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_rush.svg",
         "master_sha256": "c67823661258e9f3fc255304815eadf568dbbb56d88ed53913c7d9412dfc103c",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1720,7 +1882,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1738,7 +1900,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_hardcore_combo.svg",
         "master_sha256": "af751e21fa11e80b9ca49c1b1e4394fb9c9821c519a0043f45630d9c629bd094",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1746,7 +1911,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1764,7 +1929,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_tiny_window.svg",
         "master_sha256": "d65af579629628d9fece907275b84238edeccb98c6a17b2f953bb0dfcd6afc61",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1772,7 +1940,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1790,7 +1958,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_focus.svg",
         "master_sha256": "774a0bdf56571edfa032b522dfe5a49c1ac875162f11557cf5e58583a025bf53",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1798,7 +1969,7 @@
       "group": "A",
       "subgroup": "A10",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 44,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1816,7 +1987,10 @@
       "provenance": {
         "master_file": "design/art/vector/mode_practice.svg",
         "master_sha256": "c488e97e8245485d91410d963666de623a29819c0cf078b5ec52d9fa451b04cc",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1824,7 +1998,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1843,7 +2017,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_timer.svg",
         "master_sha256": "b081ea3ce51867bba62727864be954cb901eb580a725f5af27f4d9ba476ef020",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1851,7 +2028,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1868,7 +2045,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_skull_crossbones.svg",
         "master_sha256": "cb33bf411321df04aed86b47fd9d25376877337e25b8292ca2854fd0fd2a3f60",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1876,7 +2056,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1893,7 +2073,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_infinity.svg",
         "master_sha256": "51a3d5bee7c465a186dc456a9edf364fff15a4d4180ce39052a64dc73b7d4d20",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1901,7 +2084,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1919,7 +2102,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_swords.svg",
         "master_sha256": "dc0745d8a2e326aca04c8f6ad898ba1cf01fa34ba422e6e53360895551135bf3",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1927,7 +2113,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1946,7 +2132,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_chain.svg",
         "master_sha256": "b1028ec8b3a041c7d1dcb4590e2b890c53d2785b51eef6e39b4c80c55f5d05a5",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1954,7 +2143,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -1975,7 +2164,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_star.svg",
         "master_sha256": "72cd6636f1989d08256cc9e02360f05e3628253d30f2443e899c4a4a29a0c681",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -1983,7 +2175,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2002,7 +2194,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_star_glow.svg",
         "master_sha256": "ce8a22f6d700966bd8614a51d35b74e08e749204aaa50ce7d2e24b5f4931d6fc",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2010,7 +2205,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2027,7 +2222,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_military_medal.svg",
         "master_sha256": "c8881da08b7c7d19311f4ca5ceb4874d436c8d53338ef0f49d820a25d2cb815c",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2035,7 +2233,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2053,7 +2251,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_gamepad.svg",
         "master_sha256": "93091cc1aa302b498e2d1f9c61de99085c6e5539d7f8ef04d120346066a2afa2",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2061,7 +2262,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2081,7 +2282,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_target.svg",
         "master_sha256": "8bb4f5602147acc80a049669a8f69256fd8c0f90d092bfd07befb32907fb14c6",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2089,7 +2293,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2106,7 +2310,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_medal.svg",
         "master_sha256": "29ddb4dfedbf3a576000da8aeb9d67cd237c82ddaf965d124c93be82d9556b3a",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2114,7 +2321,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2131,7 +2338,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_fist.svg",
         "master_sha256": "70ac3304a97a6ebdfdb927d0b8783cb59fe9143228658b8bd41bb88789511de8",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2139,7 +2349,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2158,7 +2368,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_skull.svg",
         "master_sha256": "3a7578f5394198a5fd6183bce350bd6710137914054fd1436b1193b4f1c2d1e8",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2166,7 +2379,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2184,7 +2397,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_burst.svg",
         "master_sha256": "1b8a4b78fba028a477b349f4e869f253019d7b2a3463bc2f56f93329823e0548",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2192,7 +2408,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2210,7 +2426,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_sparkle.svg",
         "master_sha256": "21b3d1be0675a1a4f34fc32671f6c2c366496f9d0e2abe0132b8e471861a3e57",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2218,7 +2437,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2235,7 +2454,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_money_bag.svg",
         "master_sha256": "c3de681991207caf5c622c9ea7d63f14794a781a88f8f0934f3d7e13a868d668",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2243,7 +2465,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2263,7 +2485,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_link.svg",
         "master_sha256": "71d559620032e9325de11441afa9a778cc71b541dec996a3e69cecf5edb80c75",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2271,7 +2496,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2290,7 +2515,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_fire.svg",
         "master_sha256": "6815bae5f8deb14a9738b360fa8346c7dece1e3aededa7e739b4737f40a56eb4",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2298,7 +2526,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2316,7 +2544,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_trident.svg",
         "master_sha256": "8e534bae84d952d88db0bde4c8ad91bfae8738da168393dbe5bfc161a38cfe9b",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2324,7 +2555,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2342,7 +2573,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_joystick.svg",
         "master_sha256": "b7c37a1c55939a3524006cbe07dfbd63ee7bd38f0b4d63ebfe90ae0ff0b0b636",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2350,7 +2584,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2367,7 +2601,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_coin_rain.svg",
         "master_sha256": "439a4c178683bb776087fcad52c31ec0bf64f566ec9eb0096b5093f30e99401b",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2375,7 +2612,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2392,7 +2629,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_eagle.svg",
         "master_sha256": "15d4703bc17ec8fa7660a6ec078207a604638a2b2d29e07ee7efc039bceecfc0",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2400,7 +2640,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2417,7 +2657,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_speed.svg",
         "master_sha256": "b658330207df74c79094e619d6c4c7f0ed8620a3fd197c2ecd0b06c91a121ac1",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2425,7 +2668,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2442,7 +2685,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_hundred.svg",
         "master_sha256": "32fe1003e1502f2e59b94988ecb1a428a0c5227d01bb61e69805dff2a1678412",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2450,7 +2696,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2467,7 +2713,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_shield.svg",
         "master_sha256": "01d7738a0a18f9c9d2d1413a190b4d484156fe1817e30eb32475350c80229bb2",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2475,7 +2724,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2493,7 +2742,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_bolt.svg",
         "master_sha256": "fb5f4868318f408a2c4c537bab8b8adac2824ed204ed02de1754251d61e279ff",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2501,7 +2753,7 @@
       "group": "A",
       "subgroup": "A11",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 20,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2518,7 +2770,10 @@
       "provenance": {
         "master_file": "design/art/vector/glyph_trend.svg",
         "master_sha256": "aa348309cd0b5d8bf6a25a3e6ac06e77851e492c631260ca847540eb31cc930f",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2526,7 +2781,7 @@
       "group": "A",
       "subgroup": "A12",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 64,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2541,7 +2796,10 @@
       "provenance": {
         "master_file": "design/art/vector/ach_frame_unlocked.svg",
         "master_sha256": "be4fd547e2b11356cee68e72ca3c99b4f57c63957bb92a917401f2e015b8c40e",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2549,7 +2807,7 @@
       "group": "A",
       "subgroup": "A12",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 64,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2564,7 +2822,10 @@
       "provenance": {
         "master_file": "design/art/vector/ach_frame_locked.svg",
         "master_sha256": "63e30fa2f8d07437d5f69addbd37d0a5774ef7175238554f8392f4e7f9df84cb",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
@@ -2572,7 +2833,7 @@
       "group": "A",
       "subgroup": "A12",
       "kind": "vector",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 32,
       "export_sizes": {
         "universal": "single-scale SVG (or PDF), preserves-vector-representation"
@@ -2585,7 +2846,10 @@
       "provenance": {
         "master_file": "design/art/vector/badge_h2h.svg",
         "master_sha256": "e733510e9408000b74e0c6cd3080886faf477c8d9c17f3e90da657a7f99bca95",
-        "received_on": "2026-12-10"
+        "received_on": "2026-12-10",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר 88 נכסים"
       }
     },
     {
