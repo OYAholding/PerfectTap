@@ -62,28 +62,27 @@ final class ArtCatalogTests: XCTestCase {
     }
 
     func testOnlyTheOwnerApprovedAssetsAreApproved() {
-        // Owner approval of 2026-12-19 (docs/art/ART_PROVENANCE.md): all of group A except
-        // the Revive heart, which waits for its own game-screen approval (O4).
+        // Owner approval of 2026-12-19 (docs/art/ART_PROVENANCE.md): all of group A. The
+        // Revive heart had its own game-screen approval (O4).
         let approved = Set(ArtCatalog.entries.filter { $0.status.isApproved }.map(\.id))
         let groupA = Set(ArtCatalog.entries.filter { $0.group == .a }.map(\.id))
-        XCTAssertEqual(approved, groupA.subtracting([.reviveSecondChance]))
-        XCTAssertEqual(approved.count, 88)
-        XCTAssertEqual(ArtCatalog.entry(.reviveSecondChance)?.status, .masterReceived)
+        XCTAssertEqual(approved, groupA)
+        XCTAssertEqual(approved.count, 89)
     }
 
     func testEveryApprovedAssetIsInTheBundle() {
         for entry in ArtCatalog.entries where entry.status.isApproved {
             XCTAssertTrue(ArtCatalog.isDisplayable(entry.id), "\(entry.id.rawValue) is approved but has no image")
         }
-        XCTAssertFalse(ArtCatalog.isDisplayable(.reviveSecondChance))
     }
 
     func testDisplayableRequiresApprovalAndImage() {
         let always: ArtCatalog.ImageLookup = { _ in true }
         let never: ArtCatalog.ImageLookup = { _ in false }
         // Not approved: an image in the bundle is not enough.
-        XCTAssertFalse(ArtCatalog.isDisplayable(.reviveSecondChance, imageExists: always))
-        XCTAssertNil(ArtCatalog.displayableImageName(.reviveSecondChance, imageExists: always))
+        let waiting = ArtCatalog.entries.first { $0.group == .c }!.id
+        XCTAssertFalse(ArtCatalog.isDisplayable(waiting, imageExists: always))
+        XCTAssertNil(ArtCatalog.displayableImageName(waiting, imageExists: always))
         // Approved: the image must also be there.
         XCTAssertTrue(ArtCatalog.isDisplayable(.trophyGold, imageExists: always))
         XCTAssertFalse(ArtCatalog.isDisplayable(.trophyGold, imageExists: never))

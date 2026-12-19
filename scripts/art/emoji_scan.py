@@ -4,9 +4,8 @@
 Python 3 standard library only. REPORT-ONLY by default (exit 0): acceptance
 criterion D10 / §16.3 ("CI emoji scan returns 0 in visible UI") cannot pass
 inside Wave 2 because
-  * every gated site keeps its emoji as the fallback until the art masters are
-    approved (owner gate O3; ArtCatalog statuses are all `not-started`), and
-  * the Revive emoji (ReviveModalView) is blocked on O4 + the gameplay gate (C-22).
+  * every gated site keeps its emoji as the code fallback for a missing image.
+    All 89 group A assets are approved (2026-12-19), so no fallback is visible.
 These rows are listed as OPEN, never allow-listed. Run with --strict to enforce
 D10 (exit 1 while anything is open): that is the release-time mode once O3/O4
 are approved.
@@ -15,7 +14,7 @@ Categories:
   ungated   literal emoji or model-emoji render in UI code with no art gate
   gated     emoji kept only as the fallback of ArtImage / ArtText / AvatarView.orLegacy
             (disappears when the asset is approved)
-  blocked   ReviveModalView (O4, C-22): B3 must not edit it
+  blocked   files under an open owner gate (none since O4)
   data      emoji fields in model files (ids unchanged; used only as fallback data)
   allowed   share text (GameOverView ShareLink), log/print lines, user content
 """
@@ -35,7 +34,7 @@ GATE = re.compile(r"\bArtImage\s*\(|\bArtText\.\w+\s*\(|\borLegacy\s*\(|AvatarVi
 MODEL_RENDER = re.compile(r"Text\(\s*(?:[\w.]+\.(?:icon|emoji)|avatarEmoji|guestEmoji|emoji|badgeEmoji)\s*\)")
 ALLOWED_LINE = re.compile(r"\bprint\(|\bLogger\b|\bos_log\(|\blog\.\w+\(|ShareLink\(item:")
 MODEL_DIRS = ("Models/",)
-BLOCKED_FILES = {"Views/Game/ReviveModalView.swift": "O4 + gameplay gate (C-22)"}
+BLOCKED_FILES = {}  # empty since O4 (Revive heart) was approved on 2026-12-19
 # Fallback data declared in view files whose render site is gated (B3).
 VIEW_FALLBACK_DATA = [
     ("Views/Progression/ChallengesView.swift", re.compile(r"^\s*Challenge\(id:"), "ArtImage(challenge.artID) + ArtText.withCoinGlyph"),
@@ -146,7 +145,7 @@ def main() -> int:
     open_rows = len(res["ungated"]) + len(res["gated"]) + len(res["blocked"])
     print(f"emoji scan: {open_rows} open visible row(s) "
           f"(ungated {len(res['ungated'])}, gated {len(res['gated'])}, blocked {len(res['blocked'])}); "
-          f"D10 {'PASS' if open_rows == 0 else 'NOT MET (expected until O3/O4)'}"
+          f"D10 {'PASS' if open_rows == 0 else 'open rows are code fallbacks, shown only if an image is missing'}"
           f"{'' if args.strict else ' [report-only]'}")
     return 1 if (args.strict and open_rows) else 0
 

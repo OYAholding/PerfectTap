@@ -10,10 +10,10 @@ Release gate: an asset is release-required when the app's `MARKETING_VERSION` (`
 
 | Group | Meaning | Release-required from | Assets | Raster | Vector | Approved or active |
 |---|---|---|---:|---:|---:|---:|
-| A | Active in 1.2.1, release-blocking | 1.2.1 | 89 | 43 | 46 | 88 |
+| A | Active in 1.2.1, release-blocking | 1.2.1 | 89 | 43 | 46 | 89 |
 | B | Extended avatars, inactive, not blocking; never displayed in UI | never | 10 | 10 | 0 | 0 |
 | C | Optional / future, not blocking | never | 12 | 12 | 0 | 0 |
-| **Total** | | | **111** | | | **88** |
+| **Total** | | | **111** | | | **89** |
 
 ## A1 Avatars (10)
 
@@ -74,7 +74,7 @@ Release gate: an asset is release-required when the app's `MARKETING_VERSION` (`
 | `season_crown` | raster | approved | 120 | @2x 240, @3x 360 | (1 file) | Season crown |
 | `celebrate_level_up` | raster | approved | 160 | @2x 320, @3x 480 | 🎉 (3 files) | Level up |
 | `celebrate_collection` | raster | approved | 160 | @2x 320, @3x 480 | - | Collection complete |
-| `revive_second_chance` | raster | master-received | 120 | @2x 240, @3x 360 | 💀 (6 files) | Second chance |
+| `revive_second_chance` | raster | approved | 120 | @2x 240, @3x 360 | 💀 (6 files) | Second chance |
 
 ## A7 Empty states (6)
 

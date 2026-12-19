@@ -68,7 +68,7 @@ final class ArtFallbackTests: XCTestCase {
             XCTAssertEqual(ArtResolver.imageName(entry.id, imageExists: allImages) != nil,
                            entry.status.isApproved, entry.id.rawValue)
         }
-        XCTAssertNil(ArtResolver.imageName(.reviveSecondChance, imageExists: allImages), "waits for O4")
+        XCTAssertNotNil(ArtResolver.imageName(.reviveSecondChance, imageExists: allImages), "approved by O4")
     }
 
     // MARK: AvatarView (avatars → AvatarView.orLegacy)

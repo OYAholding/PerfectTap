@@ -272,14 +272,10 @@ final class UXGapsTests: XCTestCase {
         XCTAssertEqual(model.artImageName, "celebrate_collection")
     }
 
-    // MARK: Revive stays as it is until O4
+    // MARK: Revive heart (O4 approved 2026-12-19)
 
-    func testReviveHeartIsOffWithoutTheSeparateScreenApproval() {
-        XCTAssertFalse(ReviveHeart.isScreenApproved)
-        XCTAssertFalse(ReviveHeart.isShown)
-        XCTAssertFalse(ReviveHeart.isShown(hasArt: true, arguments: []), "art approval alone is not enough")
-        XCTAssertFalse(ReviveHeart.isShown(hasArt: true, arguments: ["-PTUITestReviveHeart"]))
-        XCTAssertTrue(ReviveHeart.isShown(hasArt: true, arguments: ["-PTUITestOfflineBackend", "-PTUITestReviveHeart"]))
+    func testReviveHeartArtIsShownInTheApp() {
+        XCTAssertEqual(ArtResolver.imageName(.reviveSecondChance), "revive_second_chance")
     }
 
     // MARK: DEBUG review samples (owner screenshots, offline)

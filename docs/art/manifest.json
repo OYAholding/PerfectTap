@@ -1102,7 +1102,7 @@
       "group": "A",
       "subgroup": "A6",
       "kind": "raster",
-      "status": "master-received",
+      "status": "approved",
       "display_size": 120,
       "export_sizes": {
         "@2x": 240,
@@ -1130,7 +1130,10 @@
         "generated_on": "2026-12-16",
         "prompt": "A single square transparent PNG sprite for PerfectTap iOS game. A red candy heart surrounded by a curved golden clockwise arrow. Isolated on alpha transparency. Premium sculpted 3D mobile game collectible icon, hand painted crisp beveled surfaces, deep warm occlusion, punchy saturated enamel, bright upper left light with sharp specular highlights. Bold simple silhouette legible tiny on charcoal UI. Center the entire object with 12% clear margins, nothing clipped, no ground or background or tile, NO lettering, numbers, words, captions or watermark.",
         "reference": null,
-        "delivery": "PerfectTap-1.2.1 (2026-12-16)"
+        "delivery": "PerfectTap-1.2.1 (2026-12-16)",
+        "approved_by": "OYA Holding",
+        "approved_on": "2026-12-19",
+        "approval_message": "מאשר את הלב האדום במסך Revive."
       },
       "notes": "Game-screen visual approval required before wiring (locked decision)."
     },

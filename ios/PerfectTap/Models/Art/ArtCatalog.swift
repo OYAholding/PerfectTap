@@ -274,7 +274,7 @@ enum ArtCatalog {
         ArtEntry(.seasonCrown, .a, "A6", .raster, .approved, "Season crown"),
         ArtEntry(.celebrateLevelUp, .a, "A6", .raster, .approved, "Level up"),
         ArtEntry(.celebrateCollection, .a, "A6", .raster, .approved, "Collection complete"),
-        ArtEntry(.reviveSecondChance, .a, "A6", .raster, .masterReceived, "Second chance"),
+        ArtEntry(.reviveSecondChance, .a, "A6", .raster, .approved, "Second chance"),
         // A7
         ArtEntry(.emptyFriends, .a, "A7", .raster, .approved, "No friends yet"),
         ArtEntry(.emptyLeaderboard, .a, "A7", .raster, .approved, "Leaderboard is empty"),

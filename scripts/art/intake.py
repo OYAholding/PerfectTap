@@ -459,8 +459,8 @@ SUBGROUP_CHECKS = {
     "A3": ["Pack sizes read by the amount of coins, not by digits; Remove Ads is clear without words"],
     "A4": ["Gold / silver / bronze are distinguishable by colour alone at 32 pt"],
     "A5": ["Victory / defeat / draw read at a glance; defeat is gentle, not mocking"],
-    "A6": ["revive_second_chance (O4) replaces the skull emoji in the Revive modal: it needs its own "
-           "game-screen visual approval before it is wired"],
+    "A6": ["revive_second_chance (O4) replaces the skull emoji in the Revive modal: game-screen "
+           "visual approval given 2026-12-19; a new master needs a new one"],
     "A7": ["Empty states are calm and friendly; nothing looks like an error unless it is (offline)"],
     "A8": ["Each tutorial image matches its step (target, perfect, combo, coins, modes)"],
     "A9": ["The mark matches the existing PerfectTap logo and works without the wordmark"],

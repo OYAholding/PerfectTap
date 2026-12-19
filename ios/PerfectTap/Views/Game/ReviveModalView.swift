@@ -19,12 +19,7 @@ struct ReviveModalView: View {
             Color.black.opacity(0.7).ignoresSafeArea()
 
             VStack(spacing: 24) {
-                if ReviveHeart.isShown {
-                    ReviveHeart()
-                } else {
-                    Text("💀")
-                        .font(.system(size: 64))
-                }
+                ReviveHeart()
 
                 VStack(spacing: 8) {
                     Text("CONTINUE?")
@@ -145,25 +140,11 @@ struct ReviveModalView: View {
     }
 }
 
-// MARK: - Revive heart (PREVIEW ONLY until the owner approves this screen, O4)
+// MARK: - Revive heart (owner approval O4, 2026-12-19)
 
-/// Red heart with a gentle heartbeat, in the place of the skull. Same height as
-/// the skull, so no button moves. Art approval (O3) alone does not turn it on:
-/// `isScreenApproved` changes only with the owner's separate approval of the
-/// game screen. Previews use `-PTUITestReviveHeart` (DEBUG, offline backend).
+/// Red heart with a gentle heartbeat, in the place of the old skull emoji. Same
+/// height as the skull, so no button moves. Without the art it is a plain heart.
 struct ReviveHeart: View {
-    static let isScreenApproved = false
-
-    static var isShown: Bool { isShown(hasArt: ArtResolver.imageName(.reviveSecondChance) != nil) }
-
-    static func isShown(hasArt: Bool, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
-        guard hasArt else { return false }
-        #if DEBUG
-        if arguments.contains("-PTUITestOfflineBackend"), arguments.contains("-PTUITestReviveHeart") { return true }
-        #endif
-        return isScreenApproved
-    }
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.effectsLevel) private var effects
     @State private var arrived = false
@@ -172,7 +153,10 @@ struct ReviveHeart: View {
     private var animates: Bool { effects.animatesFeedback && !reduceMotion }
 
     var body: some View {
-        ArtImage(.reviveSecondChance, size: 76, decorative: true) { EmptyView() }
+        ArtImage(.reviveSecondChance, size: 76, decorative: true) {
+            Image(systemName: "heart.fill").font(.system(size: 60)).foregroundColor(.red).frame(height: 76)
+                .accessibilityHidden(true)
+        }
             .scaleEffect(beating ? 1.07 : 1)
             .shadow(color: .red.opacity(effects.showsGlow ? (beating ? 0.6 : 0.25) : 0), radius: beating ? 18 : 10)
             .scaleEffect(arrived || !animates ? 1 : 0.7)

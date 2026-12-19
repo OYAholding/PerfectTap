@@ -146,10 +146,9 @@ final class UXReviewScreenshotTests: XCTestCase {
         }
     }
 
-    /// The Revive modal as it ships, or with the heart preview (O4) when the art
-    /// is displayable, i.e. only in the local preview copy.
+    /// The Revive modal as it ships: the approved red heart (O4).
     func test_14_revive_modal() {
-        launch(["-PTUITestReviveHeart"])
+        launch()
         XCTAssertTrue(openMode("CLASSIC"))
         let tap = app.buttons["TAP!"]
         XCTAssertTrue(tap.waitForExistence(timeout: 10))
