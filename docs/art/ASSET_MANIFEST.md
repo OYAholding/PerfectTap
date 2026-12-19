@@ -80,22 +80,22 @@ Release gate: an asset is release-required when the app's `MARKETING_VERSION` (`
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `empty_friends` | raster | approved | 160 | @2x 320, @3x 480 | (1 file) | No friends yet |
-| `empty_leaderboard` | raster | approved | 160 | @2x 320, @3x 480 | (1 file) | Leaderboard is empty |
-| `empty_history` | raster | approved | 160 | @2x 320, @3x 480 | (1 file) | No history yet |
-| `empty_blocked` | raster | approved | 160 | @2x 320, @3x 480 | (1 file) | No blocked players |
-| `empty_search` | raster | approved | 160 | @2x 320, @3x 480 | (1 file) | No search results |
-| `empty_offline` | raster | approved | 160 | @2x 320, @3x 480 | - | You are offline |
+| `empty_friends` | raster | approved | 96 | @2x 192, @3x 288 | (1 file) | No friends yet |
+| `empty_leaderboard` | raster | approved | 96 | @2x 192, @3x 288 | (1 file) | Leaderboard is empty |
+| `empty_history` | raster | approved | 96 | @2x 192, @3x 288 | (1 file) | No history yet |
+| `empty_blocked` | raster | approved | 96 | @2x 192, @3x 288 | (1 file) | No blocked players |
+| `empty_search` | raster | approved | 96 | @2x 192, @3x 288 | (1 file) | No search results |
+| `empty_offline` | raster | approved | 96 | @2x 192, @3x 288 | - | You are offline |
 
 ## A8 Tutorial (5)
 
 | id | kind | status | display pt | export | replaces | accessibility label |
 |---|---|---|---:|---|---|---|
-| `tutorial_target` | raster | approved | 200 | @2x 400, @3x 600 | 🎯 (1 file) | Tap the target |
-| `tutorial_perfect` | raster | approved | 200 | @2x 400, @3x 600 | 💜 (1 file) | Accuracy zones |
-| `tutorial_combo` | raster | approved | 200 | @2x 400, @3x 600 | 🔗 (1 file) | Build combos |
-| `tutorial_coins` | raster | approved | 200 | @2x 400, @3x 600 | 🪙 (1 file) | Earn coins |
-| `tutorial_modes` | raster | approved | 200 | @2x 400, @3x 600 | 🎮 (1 file) | Game modes |
+| `tutorial_target` | raster | approved | 120 | @2x 240, @3x 360 | 🎯 (1 file) | Tap the target |
+| `tutorial_perfect` | raster | approved | 120 | @2x 240, @3x 360 | 💜 (1 file) | Accuracy zones |
+| `tutorial_combo` | raster | approved | 120 | @2x 240, @3x 360 | 🔗 (1 file) | Build combos |
+| `tutorial_coins` | raster | approved | 120 | @2x 240, @3x 360 | 🪙 (1 file) | Earn coins |
+| `tutorial_modes` | raster | approved | 120 | @2x 240, @3x 360 | 🎮 (1 file) | Game modes |
 
 ## A9 Brand (1)
 

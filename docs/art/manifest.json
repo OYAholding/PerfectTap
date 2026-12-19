@@ -1143,10 +1143,10 @@
       "subgroup": "A7",
       "kind": "raster",
       "status": "approved",
-      "display_size": 160,
+      "display_size": 96,
       "export_sizes": {
-        "@2x": 320,
-        "@3x": 480
+        "@2x": 192,
+        "@3x": 288
       },
       "replaces": {
         "emoji": [],
@@ -1175,10 +1175,10 @@
       "subgroup": "A7",
       "kind": "raster",
       "status": "approved",
-      "display_size": 160,
+      "display_size": 96,
       "export_sizes": {
-        "@2x": 320,
-        "@3x": 480
+        "@2x": 192,
+        "@3x": 288
       },
       "replaces": {
         "emoji": [],
@@ -1207,10 +1207,10 @@
       "subgroup": "A7",
       "kind": "raster",
       "status": "approved",
-      "display_size": 160,
+      "display_size": 96,
       "export_sizes": {
-        "@2x": 320,
-        "@3x": 480
+        "@2x": 192,
+        "@3x": 288
       },
       "replaces": {
         "emoji": [],
@@ -1239,10 +1239,10 @@
       "subgroup": "A7",
       "kind": "raster",
       "status": "approved",
-      "display_size": 160,
+      "display_size": 96,
       "export_sizes": {
-        "@2x": 320,
-        "@3x": 480
+        "@2x": 192,
+        "@3x": 288
       },
       "replaces": {
         "emoji": [],
@@ -1271,10 +1271,10 @@
       "subgroup": "A7",
       "kind": "raster",
       "status": "approved",
-      "display_size": 160,
+      "display_size": 96,
       "export_sizes": {
-        "@2x": 320,
-        "@3x": 480
+        "@2x": 192,
+        "@3x": 288
       },
       "replaces": {
         "emoji": [],
@@ -1303,10 +1303,10 @@
       "subgroup": "A7",
       "kind": "raster",
       "status": "approved",
-      "display_size": 160,
+      "display_size": 96,
       "export_sizes": {
-        "@2x": 320,
-        "@3x": 480
+        "@2x": 192,
+        "@3x": 288
       },
       "replaces": {
         "emoji": [],
@@ -1333,10 +1333,10 @@
       "subgroup": "A8",
       "kind": "raster",
       "status": "approved",
-      "display_size": 200,
+      "display_size": 120,
       "export_sizes": {
-        "@2x": 400,
-        "@3x": 600
+        "@2x": 240,
+        "@3x": 360
       },
       "replaces": {
         "emoji": [
@@ -1367,10 +1367,10 @@
       "subgroup": "A8",
       "kind": "raster",
       "status": "approved",
-      "display_size": 200,
+      "display_size": 120,
       "export_sizes": {
-        "@2x": 400,
-        "@3x": 600
+        "@2x": 240,
+        "@3x": 360
       },
       "replaces": {
         "emoji": [
@@ -1401,10 +1401,10 @@
       "subgroup": "A8",
       "kind": "raster",
       "status": "approved",
-      "display_size": 200,
+      "display_size": 120,
       "export_sizes": {
-        "@2x": 400,
-        "@3x": 600
+        "@2x": 240,
+        "@3x": 360
       },
       "replaces": {
         "emoji": [
@@ -1435,10 +1435,10 @@
       "subgroup": "A8",
       "kind": "raster",
       "status": "approved",
-      "display_size": 200,
+      "display_size": 120,
       "export_sizes": {
-        "@2x": 400,
-        "@3x": 600
+        "@2x": 240,
+        "@3x": 360
       },
       "replaces": {
         "emoji": [
@@ -1469,10 +1469,10 @@
       "subgroup": "A8",
       "kind": "raster",
       "status": "approved",
-      "display_size": 200,
+      "display_size": 120,
       "export_sizes": {
-        "@2x": 400,
-        "@3x": 600
+        "@2x": 240,
+        "@3x": 360
       },
       "replaces": {
         "emoji": [
