@@ -302,6 +302,7 @@ final class MissingScreensScreenshotTests: XCTestCase {
             }
             if skip.exists { skip.tap(); return }
             if play.exists && play.isHittable { return }
+            if app.buttons["Back"].exists { return }   // the review scene may open over Home before PLAY is seen
             if app.staticTexts["GAME OVER"].exists { return }   // a Game Over scene may open before Home is seen
             _ = play.waitForExistence(timeout: 0.5)
         }
