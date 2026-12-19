@@ -48,6 +48,10 @@ App Store Connect → PerfectTap → **App Privacy** → Edit. השאלון הו
   מזהה מוצר, סביבת Apple, זמני רכישה/ביטול ומזהה החשבון לצורך אימות, שחזור והחזרים.
   השינוי ב־App Store Connect נשאר פעולה ידנית; פרסום השאלון לא בוצע מהקוד.
 
+**להוסיף עבור 1.2.1 לפני הגשה (טרם פורסם ב-App Store Connect):**
+- **Device ID → App Functionality**, ‏Linked: מי שמדליק התראות שולח לשרת את טוקן ההתראות של המכשיר, והוא נשמר עם החשבון.
+  הסוג כבר מוצהר; מתווספת רק מטרה. התיעוד של Apple לא מזכיר טוקן התראות במפורש, ולכן נבחרה ההצהרה המחמירה.
+
 **לא לסמן:**
 - **Precise Location**, ‏**Health**, ‏**Financial**, ‏**Contacts**, ‏**Photos**, ‏**Audio**, ‏**Browsing / Search History**, ‏**Sensitive Info**: לא נאספים.
 - **Push / Messaging:** ‏FirebaseMessaging הוסר ב-1.1.0. ב-1.0 הוא היה מקושר בלי הרשאת push, ולא מצאתי בו איסוף מידע שדורש הצהרה נפרדת.

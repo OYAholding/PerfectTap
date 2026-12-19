@@ -25,6 +25,8 @@
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising</string>
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+				<!-- 1.2.1: push token, only after the player turns notifications on -->
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
 		<!-- Ad impressions and interactions (Google Mobile Ads) -->

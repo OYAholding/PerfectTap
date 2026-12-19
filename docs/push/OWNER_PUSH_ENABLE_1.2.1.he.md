@@ -37,11 +37,11 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';
 - `<...>` = מחליפים בערך שלכם, כולל הסוגריים.
 - "טרמינל" = האפליקציה Terminal במק. הפקודות רצות מתוך תיקיית הריפו, אלא אם כתוב אחרת.
 - גרסת Supabase CLI חייבת להיות `2.119.0` (`supabase --version`). ההודעה "A new version is available" — מתעלמים, לא משדרגים.
-- **שמות הכפתורים באתר Apple ובלוח הבקרה של Supabase נכתבו מידע כללי ולא נבדקו מול האתרים עצמם.** אם כפתור נקרא קצת אחרת, מחפשים את השם הקרוב; אם אין כזה — עוצרים ושואלים.
+- השלבים ב-Apple וב-Supabase נבדקו ב-2026-12-19 מול **התיעוד הרשמי**, לא מול האתרים עצמם (הם דורשים כניסה). אם כפתור נקרא קצת אחרת, מחפשים את השם הקרוב; אם אין כזה — עוצרים ושואלים.
 
 ## 0. מצב הקוד
 
-נכון ל-2026-12-18: כל עבודת ה-push נמצאת בענף המקומי `g/integration`, וההשלמות האחרונות בענף המקומי `g/push-final` שיצא ממנו וממתין למיזוג אליו. **שום דבר מזה לא נדחף ל-GitHub, לא הותקן ב-Production ולא נשלח ל-Apple.**
+נכון ל-2026-12-19: כל עבודת ה-push, כולל `g/push-final`, נמצאת בענף המקומי `g/integration`. **שום דבר מזה לא נדחף ל-GitHub, לא הותקן ב-Production ולא נשלח ל-Apple.**
 גרסת האפליקציה ב-`project.yml` עדיין `1.2.0` (build 6); צריך לעלות ל-`1.2.1` לפני בניית TestFlight (משימה של המפתח).
 הרקע הטכני: `docs/push/PUSH_1.2.1.md` §6 (שער O7).
 
@@ -117,7 +117,7 @@ unset ANON_JWT
 
 ### 2.1 Capability על ה-App ID
 1. https://developer.apple.com/account → **Certificates, Identifiers & Profiles**.
-2. **Identifiers** → לבחור `com.perfecttap.app`.
+2. **Identifiers** → לבחור `com.perfecttap.app` (ואם מופיע כפתור **Edit**, ללחוץ עליו). צריך תפקיד Account Holder או Admin.
    צריך להופיע Bundle ID ‏`com.perfecttap.app` ו-App ID Prefix ‏`K88C7DPG4C`. אם מופיע צוות אחר — מחליפים צוות למעלה מימין.
 3. ברשימת **Capabilities** לסמן **Push Notifications**. אם מופיע לידו כפתור "Configure" עם תעודות (Certificates) — **לא ללחוץ**: אנחנו משתמשים במפתח `.p8` ולא בתעודות.
 4. **Save** → אם קופץ חלון אישור (בערך "Modify App Capabilities") ללחוץ **Confirm**. האזהרה שפרופילים קיימים יפסיקו להיות תקפים היא צפויה; Xcode יוצר חדשים.
@@ -136,11 +136,11 @@ unset ANON_JWT
 ### 2.2 מפתח APNs (`.p8`)
 1. **Keys** → כפתור **+**.
 2. Key Name: `PerfectTap APNs`. (אם האתר אומר שהגעתם למספר המפתחות המרבי — **לא** למחוק מפתח קיים; לעצור ולשאול.)
-3. לסמן **Apple Push Notifications service (APNs)** → **Configure**:
+3. לסמן **Apple Push Notifications service (APNs)** → **Continue**, ואז **Configure** ליד השירות (בחלק מהמסכים Configure מופיע לפני Continue; הסדר לא משנה):
    - Environment: **Sandbox & Production** (Stage 2 משתמש ב-Sandbox, האפליקציה בחנות ב-Production);
    - Key Restriction: **Team Scoped (All Topics)**.
    אם המסך לא מציע את הבחירות האלה, ממשיכים בלעדיהן ורושמים את זה. אם הוא מציע רק סביבה אחת — עוצרים ושואלים.
-   → **Save** → **Continue** → **Register**.
+   → מאשרים (**Save** / **Confirm** / **Register**, לפי המסך).
 4. **Download** — אפשר להוריד **פעם אחת בלבד**. הקובץ `AuthKey_<KEY_ID>.p8` נשמר במנהל הסיסמאות, לא בריפו ולא ב-Desktop המסונכרן.
 5. לרשום:
    - **Key ID** (10 תווים, מופיע בדף המפתח);
@@ -217,6 +217,8 @@ select vault.create_secret('<PUSH_DISPATCH_SECRET — אותו ערך כמו ב�
 -- ה-gateway (verify_jwt = true) דורש JWT: ה-legacy anon JWT (ציבורי ממילא; לעולם לא service_role)
 select vault.create_secret('<LEGACY_ANON_JWT>', 'perfecttap_push_dispatch_bearer');
 ```
+**תלות שצריך לזכור:** ‏Supabase הודיעה שהיא מוציאה משימוש את מפתחות ה-legacy (`anon`, ‏`service_role`) בתחילת 2027. המפתח ממשיך לעבוד עד שמכבים אותו ב-Settings → API Keys. **כיבוי שלו יעצור את ההתראות** (‏`401 Invalid JWT` ב-§3.7). לפני כיבוי צריך לעבור לפריסה בלי בדיקת ה-gateway, כמתואר בשורה הבאה.
+
 אם ב-Stage 1 התברר שמפתחות legacy כבויים (`Invalid JWT`): לא ליצור את ה-bearer, ולדווח. החלופה (פריסה עם `--no-verify-jwt`, כשהסוד של הפונקציה נשאר חובה) היא שינוי ב-`config.toml` שדורש סקירה נפרדת.
 
 עדכון ערך קיים (למשל רוטציה של הסוד — לעדכן גם את `PUSH_DISPATCH_SECRET` בסעיף 3.3):
@@ -298,7 +300,7 @@ select private.push_dispatch_request('dispatch');
 PT_CONFIRM_IAP_CEILING=yes bundle exec fastlane build configuration:Release-IAP                                # בנייה ובדיקות, בלי העלאה
 PT_CONFIRM=yes bundle exec fastlane beta skip_build:true                                                       # העלאה, לבודקים פנימיים בלבד
 ```
-(`Release-IAP` = בנייה שיכולה למכור, כמו 1.2.0. בלי מכירות: `bundle exec fastlane build`.) מצופה בסוף הראשונה: `IPA 1.2.1 (...)`. אחר כך מתקינים מ-TestFlight על A ועל B וחוזרים על צעדים 3–5, בלי Xcode ובלי ארגומנט.
+(**חייבים `Release-IAP`**: זו הבנייה שמוכרת, כמו 1.2.0. `fastlane build` בלי הפרמטר בונה גרסה בלי רכישות, ואסור להגיש אותה: היא תסיר את הרכישות מהאפליקציה החיה.) מצופה בסוף הראשונה: `IPA 1.2.1 (...)`. אחר כך מתקינים מ-TestFlight על A ועל B וחוזרים על צעדים 3–5, בלי Xcode ובלי ארגומנט.
 
 מה קורה: הבנייה עם `fastlane build` (בודקת ב-IPA המיוצא: `PT_PUSH_ENABLED = YES`, remote-notification, `aps-environment = production` — הערך שה-export כתב לפי פרופיל ההפצה, למרות שבקובץ המקור כתוב `development`) → TestFlight → להתקין, להדליק התראות, ולוודא `apns_env = production` ו-`state = active` + התראה אמיתית מבקשת חברות.
 
@@ -328,10 +330,10 @@ select count(*) as registrations,
 
 ## 6. שחרור
 
-1. `g/push-final` ממוזג ל-`g/integration`; אחרי סקירה ואישור הבעלים `g/integration` נדחף וממוזג דרך PR (ורק אחרי §2.1).
+1. אחרי סקירה ואישור הבעלים `g/integration` נדחף וממוזג דרך PR (ורק אחרי §2.1).
 2. CI: `ios-release-build` מריץ את בדיקת-העצמית של השומר ואת השומר על Release ו-Release-IAP.
 3. `fastlane build` → TestFlight (§4.1) → החלטת סף (§5) → הגשה.
-4. App Store Connect → App Privacy: **אין סוג נתונים חדש** (טוקן המכשיר משמש לפונקציונליות האפליקציה בלבד).
+4. App Store Connect → App Privacy: טוקן המכשיר נשמר בשרת ומקושר לחשבון. Apple לא אומרת במפורש לאיזה סוג הוא שייך; ההצהרה המחמירה היא להוסיף את המטרה **App Functionality** ל-**Device ID** שכבר מוצהר (Linked). אין סוג נתונים חדש. ראו `docs/APP_PRIVACY_DECLARATION.he.md`.
 
 ## 7. נסיגה ותקלות
 

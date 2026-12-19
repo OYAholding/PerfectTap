@@ -516,7 +516,30 @@ def self_test(root: str) -> int:
         shutil.copytree(os.path.join(root, "docs/art"), os.path.join(tmp, "docs/art"))
         shutil.copytree(os.path.join(root, APP), os.path.join(tmp, APP),
                         ignore=shutil.ignore_patterns("*.xcodeproj", "build", "DerivedData", "*.png", "*.pdf"))
+        reset_approvals(tmp)
         return tmp
+
+    def reset_approvals(tmp: str) -> None:
+        """Every case starts with group A delivered but unapproved, whatever the owner
+        has approved in the real repository since."""
+        shutil.rmtree(os.path.join(tmp, XCASSETS, "Art", "A"), ignore_errors=True)
+        mp = os.path.join(tmp, MANIFEST)
+        m = json.loads(read_text(mp))
+        swift = read_text(os.path.join(tmp, CATALOG_SWIFT))
+        for a in m["assets"]:
+            if a["status"] in APPROVED:
+                a["status"] = "master-received"
+                for key in ("approved_by", "approved_on", "approval_message"):
+                    a["provenance"].pop(key, None)
+                swift = with_swift_status(swift, a["id"], "master-received")
+        write_text(mp, json.dumps(m, ensure_ascii=False, indent=2))
+        write_text(os.path.join(tmp, CATALOG_SWIFT), swift)
+        write_text(os.path.join(tmp, MANIFEST_MD), render_md(m))
+
+    def with_swift_status(src: str, aid: str, status: str) -> str:
+        swift_status = {v: k for k, v in SWIFT_STATUS.items()}[status]
+        return re.sub(r"(ArtEntry\(\." + camel(aid) + r",[^)]*?)\.\w+(, \"[^\"]*\"\))",
+                      r"\1." + swift_status + r"\2", src, count=1)
 
     def edit(path: str, fn) -> None:
         src = read_text(path)
@@ -541,10 +564,7 @@ def self_test(root: str) -> int:
             if a["id"] == aid:
                 a["status"], a["provenance"] = status, provenance
         json.dump(m, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-        swift_status = {v: k for k, v in SWIFT_STATUS.items()}[status]
-        edit(os.path.join(tmp, CATALOG_SWIFT),
-             lambda s: re.sub(r"(ArtEntry\(\." + camel(aid) + r",[^)]*?)\.\w+(, \"[^\"]*\"\))",
-                              r"\1." + swift_status + r"\2", s, count=1))
+        edit(os.path.join(tmp, CATALOG_SWIFT), lambda s: with_swift_status(s, aid, status))
 
     prov = {"approved_by": "self-test", "approved_on": "2026-01-01"}
     cases = [
@@ -572,8 +592,7 @@ def self_test(root: str) -> int:
         ("approved without provenance", False, lambda t: set_status(t, "trophy_gold", "approved", {})),
         ("Swift status out of sync", False,
          lambda t: edit(os.path.join(t, CATALOG_SWIFT),
-                        lambda s: s.replace("ArtEntry(.coinPile, .a, \"A2\", .raster, .notStarted",
-                                            "ArtEntry(.coinPile, .a, \"A2\", .raster, .approved"))),
+                        lambda s: with_swift_status(s, "coin_pile", "approved"))),
         ("duplicate manifest id", False,
          lambda t: edit(os.path.join(t, MANIFEST), lambda s: s.replace('"id": "coin_pile"', '"id": "coin_stack"'))),
         ("ArtID case missing from manifest", False,

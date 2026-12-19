@@ -220,8 +220,8 @@ class FailClosed(GateTestCase):
                 self.assertFailsBoth("MARKETING_VERSION")
 
     def test_conflicting_marketing_versions(self):
-        self.fx.edit_project(lambda s: s.replace('MARKETING_VERSION: "1.2.0"',
-                                                 'MARKETING_VERSION: "1.2.0"\n        MARKETING_VERSION: "1.2.1"', 1))
+        self.fx.edit_project(lambda s: re.sub(r'MARKETING_VERSION: "([^"]+)"',
+                                                r'MARKETING_VERSION: "\1"\n        MARKETING_VERSION: "\1.9"', s, count=1))
         self.assertFailsBoth("several MARKETING_VERSION values")
 
     def test_short_version_not_from_marketing_version(self):

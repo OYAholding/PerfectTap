@@ -1,7 +1,8 @@
-PerfectTap 1.1.0 — what to test
-1. Fresh install: the "Allow tracking" (ATT) prompt appears on first launch. Try both "Allow" and "Ask App Not to Track" (reinstall between).
-2. Either way: choose a name, play every mode, use a rewarded ad for revive; the game must work the same.
-3. Settings → Privacy → Ad Tracking shows your choice.
-4. Existing players (1.0.x): your account, coins and progress move over on first launch.
-5. Friends and duels: invite, accept, play a duel.
+PerfectTap 1.2.1 — what to test
+1. Update over 1.2.0: your account, coins, purchases, avatar and best scores are unchanged.
+2. New artwork: Home, Shop, Friends, Leaderboard, Game Over and the Revive screen.
+3. Beat a personal best: the celebration opens on Game Over and Continue closes it.
+4. Settings > NOTIFICATIONS: turn Push Notifications on, allow, turn on all four categories, lock the phone, and have a friend send a request or a duel invitation.
+5. Turn notifications off, or sign out: nothing more should arrive.
+6. Friends and duels: invite, accept, play, rematch.
 Report anything odd via TestFlight feedback.

@@ -1,10 +1,8 @@
-PerfectTap 1.2.0 — Make It Yours
+PerfectTap 1.2.1 — A Fresh Look
 
-• Cosmetic Studio: three new collections — Quack Attack, Purrfect Tap and Boom Mode. Customize your tap button, sounds, life icons, tap, perfect, miss, life-lost and game-over effects, and haptics.
-• Preview Studio: try any item or a whole collection for free before you decide. Nothing changes until you equip or unlock.
-• Practice Session: a fixed pace and length every time, so you can compare your sessions.
-• Progress and stats: follow your timing, best scores and recent sessions.
-• Friends and duels: match history, recent opponents, head-to-head records, rematch and blocking.
-• Your best scores now always show your true personal best.
-• Shop: coin packs, Remove Forced Ads and four premium skins. Cosmetics change how the game looks, sounds and feels — never timing, scoring, lives or speed.
-• Gameplay improvements, better performance and stability fixes.
+• All-new artwork: redrawn avatars, coins, trophies, mode icons, achievements and rewards.
+• New personal best: beat your record and see it celebrated, with how much you improved.
+• Duel and friend cards: accept an invitation or a friend request right where you are, never in the middle of a round.
+• Optional notifications: turn on alerts for friend requests, duel invitations and rematches in Settings. They are off by default.
+• Clearer messages for purchases, rewards and connection problems.
+• Fixes and improvements to stability and accessibility.
