@@ -14,8 +14,8 @@
 | 5 | Merge | אחרי review | **בעלים** |
 | 6 | בדיקת מצב | `bundle exec fastlane asc_check` | קריאה בלבד |
 | 7 | גרסה וחתימה | העלאת `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` ב-`ios/PerfectTap/project.yml` → `bundle exec fastlane validate_release` | קריאה בלבד |
-| 8 | Build | `bundle exec fastlane build`: ‏`.ipa` חתום ב-`build/fastlane/`, בדיקת גרסה בתוך ה-IPA | מקומי |
-| 9 | TestFlight | `PT_CONFIRM=yes bundle exec fastlane beta`: קבוצה פנימית בלבד, הערות מ-`fastlane/testflight_notes.txt` | **אישור בעלים** |
+| 8 | Build | `PT_CONFIRM_IAP_CEILING=yes bundle exec fastlane build configuration:Release-IAP` (**חובה Release-IAP**: בלי זה הבנייה יוצאת בלי רכישות): ‏`.ipa` חתום ב-`build/fastlane/`, בדיקת גרסה בתוך ה-IPA | מקומי |
+| 9 | TestFlight | `PT_CONFIRM=yes bundle exec fastlane beta skip_build:true` (מעלה את ה-IPA משלב 8; מסרב לבנייה בלי רכישות): קבוצה פנימית בלבד, הערות מ-`fastlane/testflight_notes.txt` | **אישור בעלים** |
 | 10 | אימות | התקנה מ-TestFlight על מכשיר אמיתי: ‏ATT, מודעות, מעבר חשבון, דו-קרב | בודקים |
 | 11 | Metadata | `bundle exec fastlane metadata_pull` → עריכה → `PT_CONFIRM=yes bundle exec fastlane metadata_push` (טקסט בלבד); ‏Review Notes | **אישור בעלים** |
 | 12 | דוח | `bundle exec fastlane release_report` → `build/fastlane/release_report.md` | קריאה בלבד |

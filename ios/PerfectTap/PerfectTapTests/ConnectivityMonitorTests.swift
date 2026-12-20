@@ -87,6 +87,25 @@ final class ConnectivityMonitorTests: XCTestCase {
         XCTAssertEqual(reconnects, 0)
     }
 
+    func testARecordCelebrationComesFirst() async {
+        let monitor = makeMonitor()
+        monitor.yieldToCelebration()
+        XCTAssertNil(center.current, "nothing to yield while online")
+        await lose(monitor)
+        center.enqueue(key: "record", .banner(BannerModel(title: "Record", message: "", tone: .success)), priority: .medium)
+        XCTAssertEqual(bannerTitle, "You're offline")
+        monitor.yieldToCelebration()
+        await center.settle()
+        XCTAssertEqual(bannerTitle, "Record")
+        center.dismissCurrent()
+        await center.settle()
+        XCTAssertEqual(bannerTitle, "You're offline", "back after it, still offline")
+        center.dismissCurrent()
+        monitor.yieldToCelebration()
+        await center.settle()
+        XCTAssertNil(center.current, "a banner the player closed does not return")
+    }
+
     func testEachLossIsReportedOnce() async {
         let monitor = makeMonitor()
         await lose(monitor)

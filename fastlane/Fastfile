@@ -481,6 +481,9 @@ platform :ios do
                .select { |g| g.dig("attributes", "isInternalGroup") }.map { |g| g.dig("attributes", "name") }
     ipa = File.join(PT_OUTPUT_DIR, "PerfectTap.ipa")
     built = JSON.parse(sh("unzip -p #{ipa.shellescape} 'Payload/*.app/Info.plist' | plutil -convert json -o - -", log: false))
+    # The live app sells: a build without purchases would remove them for every player.
+    profile = built["PT_MONETIZATION_PROFILE"]
+    UI.user_error!("IPA monetization profile is #{profile.inspect}, expected \"AppStoreIAP\": build with configuration:Release-IAP") unless profile == "AppStoreIAP"
     # Upload + wait for processing only. fastlane's distribute step (skipped by
     # skip_submission) is what would set compliance/groups, so those are done below
     # via the API — internal group only, never Beta App Review or external testers.

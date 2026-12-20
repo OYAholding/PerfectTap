@@ -78,6 +78,14 @@ final class ConnectivityMonitor {
     /// Tests: waits until a reported loss has been shown or cancelled.
     func settled() async { await pending?.value }
 
+    /// A record celebration was just queued: the banner leaves and comes back
+    /// after it, if the device is still offline.
+    func yieldToCelebration() {
+        guard let bannerKey, center.isActive(key: bannerKey) else { return }
+        center.withdraw(key: bannerKey)
+        showBanner()
+    }
+
     private func showBanner() {
         bannerCount += 1
         let key = "offline:\(bannerCount)"   // each loss of connection may be reported

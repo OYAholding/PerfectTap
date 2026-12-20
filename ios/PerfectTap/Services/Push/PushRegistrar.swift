@@ -76,6 +76,11 @@ final class PushRegistrar: ObservableObject {
     /// are (no automatic unregister): turning it back on in iOS resumes push.
     @Published private(set) var isSystemAuthorized: Bool?
 
+    /// Grows when a registration finished, with everything it applies (names,
+    /// first-opt-in defaults): what the server holds may differ from what an
+    /// open Settings screen loaded before it.
+    @Published private(set) var registrationRevision = 0
+
     private let isEnabled: () -> Bool
     private let backendProvider: () -> PushBackend?
     private let store: PushCredentialStore
@@ -88,6 +93,8 @@ final class PushRegistrar: ObservableObject {
     private var lastToken: String?
 
     static let optInKey = "perfecttap_push_opt_in"
+    /// Account that turned push on ("" = before any account existed).
+    static let optInAccountKey = "perfecttap_push_opt_in_account"
     /// Account whose first-opt-in defaults still have to reach the server ("" =
     /// turned on before any account existed: the first one seen).
     static let pendingDefaultsKey = "perfecttap_push_pending_defaults"
@@ -153,6 +160,7 @@ final class PushRegistrar: ObservableObject {
         // server binding active until the user re-enabled push (F-D2-1). The
         // flush sends only for the signed-in owner account.
         await flushPendingUnregisters()
+        await turnOffForAnotherAccount()
         guard isOptedIn else { return }
         // Also records the result, so Settings normally opens with a known state.
         guard await refreshAuthorization() else { return }
@@ -169,6 +177,20 @@ final class PushRegistrar: ObservableObject {
             system.removeAllDeliveredPushNotifications()
         }
         await resume()
+    }
+
+    /// Push belongs to the account that turned it on. Signing in to a DIFFERENT
+    /// account (a guest signing in to an existing one does not sign out first)
+    /// starts with push off, like after a sign-out; linking keeps the same id.
+    /// Otherwise the switch would stay on while that account has no category on.
+    private func turnOffForAnotherAccount() async {
+        guard isOptedIn, let account = session.currentAccountID else { return }
+        let owner = defaults.string(forKey: Self.optInAccountKey) ?? ""
+        if owner.isEmpty { return defaults.set(account, forKey: Self.optInAccountKey) }
+        guard owner != account else { return }
+        setOptedIn(false)
+        forgetLocalChoices(accountID: owner)
+        await releaseBinding()   // the old account's session is gone: deferred (R19)
     }
 
     /// Re-reads the iOS authorization (Settings appear, scene becomes active).
@@ -191,6 +213,7 @@ final class PushRegistrar: ObservableObject {
         isSystemAuthorized = granted
         guard granted else { return false }
         setOptedIn(true)
+        defaults.set(session.currentAccountID ?? "", forKey: Self.optInAccountKey)
         defaults.set(session.currentAccountID ?? "", forKey: Self.pendingDefaultsKey)
         system.registerForRemoteNotifications()
         return true   // Settings loads the categories next, which sends the defaults
@@ -229,7 +252,8 @@ final class PushRegistrar: ObservableObject {
         let token = PushFormat.hex(deviceToken)
         lastToken = token
         await flushPendingUnregisters()   // before any new registration (§11.3)
-        guard let account = currentAccount else { return }
+        await turnOffForAnotherAccount()
+        guard isOptedIn, let account = currentAccount else { return }
         let stamp = session.stamp
         do {
             let reg = try await backend.registerPushDevice(token: token, environment: environment,
@@ -247,11 +271,22 @@ final class PushRegistrar: ObservableObject {
                 }
                 return
             }
+            guard isOptedIn else {
+                // Turned off (or signed out) while the call was in flight: do not
+                // leave a server binding the player no longer wants.
+                let released = await unregisterWithTimeout(reg.bindingID, owner: account)
+                if !released, reg.state == .active {
+                    store.addPendingUnregister(PendingPushUnregister(bindingID: reg.bindingID, accountID: account,
+                                                                     createdAt: now()), now: now())
+                }
+                return
+            }
             store.binding = PushBindingRecord(bindingID: reg.bindingID, accountID: account, token: token,
                                               state: reg.state.rawValue, updatedAt: now())
             isBindingActive = reg.state == .active
             await restoreLockScreenNames(account: account, bindingID: reg.bindingID)
             await applyPendingDefaults()
+            registrationRevision += 1
         } catch {
             // Fail closed: no binding change. Retried at the next launch.
         }
@@ -379,6 +414,11 @@ final class PushRegistrar: ObservableObject {
     func loadPreferences() async throws -> PushPreferences {
         guard let backend else { throw PushBackendError.notSignedIn }
         await applyPendingDefaults()
+        // First opt-in not saved yet: the server still answers "all off", which is
+        // not what the player chose, and editing it would fix the others at off.
+        if let pending = defaults.string(forKey: Self.pendingDefaultsKey), pending.isEmpty || pending == currentAccount {
+            throw PushBackendError.network
+        }
         return try await backend.getPushPreferences(bindingID: bindingID(for: currentAccount))
     }
 

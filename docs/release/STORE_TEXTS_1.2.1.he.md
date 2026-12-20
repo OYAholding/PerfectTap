@@ -38,7 +38,15 @@
 | 3. שימוש במידע (שורה חדשה) | Send the game notifications you turn on, such as friend requests and duel invitations. They are off until you enable them, and you can turn them off at any time in the app or in iOS Settings | שליחת התראות המשחק שהפעלת, כמו בקשות חברות והזמנות לדו-קרב. הן כבויות עד שמפעילים אותן, ואפשר לכבות אותן בכל עת באפליקציה או בהגדרות iOS |
 | 5. צד שלישי | Apple — App Store purchases and restores**, and delivery of push notifications** | Apple: רכישות ושחזורים ב-App Store**, והעברת התראות** |
 
-"Last updated" עדיין 12.11.2026. מעדכנים אותו לתאריך הפרסום, רגע לפני המיזוג. **המיזוג ל-main מפרסם את העמוד מיד.**
+"Last updated" באתר עדיין 12.11.2026. מעדכנים אותו לתאריך הפרסום, רגע לפני המיזוג. **המיזוג ל-main מפרסם את העמוד מיד.**
+
+**עותק המדיניות בתוך האפליקציה** (מוצג כשאין אינטרנט; האתר הוא הנוסח הקובע) קיבל שתי שורות:
+| EN | HE |
+|---|---|
+| • push notification token, if you turn on notifications | • טוקן התראות, אם הפעלת התראות |
+| • send the game notifications you turn on; they are off until you enable them | • שליחת התראות המשחק שהפעלת; הן כבויות עד שמפעילים אותן |
+
+גם את התאריך בו (March 18, 2026) מעדכנים לפני הבנייה. העותק הזה ישן וקצר יותר מהאתר גם בנושאים אחרים; יישור מלא שלו לאתר אפשרי ב-1.2.2.
 
 ## 5. App Privacy ב-App Store Connect (ידני)
 Identifiers → Device ID → להוסיף **App Functionality**, ‏Linked to user: Yes. שאר התשובות לא משתנות.

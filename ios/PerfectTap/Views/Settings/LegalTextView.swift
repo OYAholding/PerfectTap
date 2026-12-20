@@ -110,6 +110,7 @@ We may collect technical data necessary to operate, secure, maintain, and improv
 • diagnostic information
 • crash reports
 • error logs
+• push notification token, if you turn on notifications
 
 d. Purchase Information
 If you make an in-app purchase, the transaction is processed by Apple or the applicable platform provider, not directly by us. We may receive limited transaction-related information required to validate purchases and deliver purchased content, such as:
@@ -132,6 +133,7 @@ We may use collected information to:
 • provide and operate the Service
 • save game progress and entitlements
 • deliver coins, items, cosmetics, and ad-related rewards
+• send the game notifications you turn on; they are off until you enable them
 • verify purchases and prevent fraud
 • maintain security and integrity of the Service
 • diagnose bugs, crashes, abuse, or misuse

@@ -206,6 +206,11 @@ final class PresentationCenter: ObservableObject {
         if current?.request.key == key { dismissCurrent(animated: true) }
     }
 
+    /// `key` is showing, about to show, or waiting.
+    func isActive(key: String) -> Bool {
+        current?.request.key == key || revalidating?.request.key == key || queue.contains { $0.request.key == key }
+    }
+
     /// Allows `key` to be shown again this session.
     func forgetPresented(key: String) {
         presentedKeys.remove(key)

@@ -39,12 +39,22 @@ final class PushSettingsModel: ObservableObject {
 
     private let registrar: PushRegistrar
     private var registrarChanges: AnyCancellable?
+    private var registrations: AnyCancellable?
+    private var loadID = 0          // only the newest load may set the switches
+    private var loadInFlight = false
+    private var activeSaves = 0
+    private var reloadAfterSave = false
 
     init(registrar: PushRegistrar = .shared) {
         self.registrar = registrar
         // The binding arrives after opt-in (APNs token → server): re-render, so
         // "Show names on Lock Screen" becomes available without leaving Settings.
         registrarChanges = registrar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        // ...and re-read what it applied: the names choice is restored on the new
+        // binding, and must never be on while this screen still shows it off.
+        registrations = registrar.$registrationRevision.dropFirst().sink { [weak self] _ in
+            Task { await self?.load() }
+        }
     }
 
     static let blockedInIOSMessage = "Notifications are off for PerfectTap in iOS Settings."
@@ -73,12 +83,20 @@ final class PushSettingsModel: ObservableObject {
     func load() async {
         await refresh()
         guard isOptedIn else { return }
+        // A running save and a load would overwrite each other's values.
+        guard activeSaves == 0 else { reloadAfterSave = true; return }
+        loadID += 1
+        let id = loadID
+        loadInFlight = true
+        defer { if id == loadID { loadInFlight = false } }
         do {
-            preferences = try await registrar.loadPreferences()
+            let loaded = try await registrar.loadPreferences()
+            guard id == loadID else { return }
+            preferences = loaded
             arePreferencesKnown = true
             if message == Self.notLoadedMessage { message = nil }
         } catch {
-            if !arePreferencesKnown { message = Self.notLoadedMessage }
+            if id == loadID, !arePreferencesKnown { message = Self.notLoadedMessage }
         }
     }
 
@@ -87,6 +105,8 @@ final class PushSettingsModel: ObservableObject {
         requested = on
         message = nil
         arePreferencesKnown = false   // re-read after every switch change
+        loadID += 1                   // and drop an answer from before it
+        loadInFlight = false
         if on {
             let granted = await registrar.optIn()
             requested = nil
@@ -103,6 +123,20 @@ final class PushSettingsModel: ObservableObject {
 
     func save(_ updated: PushPreferences) async {
         guard arePreferencesKnown else { return }
+        activeSaves += 1
+        // An unfinished load, or two overlapping saves: read the result once more.
+        if loadInFlight || activeSaves > 1 { reloadAfterSave = true }
+        loadID += 1
+        loadInFlight = false
+        await send(updated)
+        activeSaves -= 1
+        if activeSaves == 0, reloadAfterSave {
+            reloadAfterSave = false
+            await load()
+        }
+    }
+
+    private func send(_ updated: PushPreferences) async {
         var confirmed = preferences   // what the server is known to hold
         preferences = updated
         do {

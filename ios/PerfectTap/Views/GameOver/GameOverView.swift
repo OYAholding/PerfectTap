@@ -139,6 +139,7 @@ struct GameOverView: View {
             guard !Task.isCancelled else { return }
             personalBestShown = true
             PresentationCenter.shared.enqueue(request)
+            ConnectivityMonitor.shared.yieldToCelebration()
         }
     }
 

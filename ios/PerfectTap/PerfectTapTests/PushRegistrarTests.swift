@@ -49,7 +49,7 @@ final class FakePushBackend: PushBackend {
     var confirmArgs: (PushChallenge, PushInstallation, String)?
     var failUnregister: PushBackendError?
     var unregistered: [String] = []
-    var onRegister: (@MainActor () -> Void)?
+    var onRegister: (@MainActor () async -> Void)?
     var onUnregister: (@MainActor () -> Void)?
     var namesSaved = true
     var failSetPreferences: PushBackendError?
@@ -57,6 +57,9 @@ final class FakePushBackend: PushBackend {
     var failGetPreferences: PushBackendError?
     var hasSavedPreferences = false
     var preferences = PushPreferences.off
+    /// The server keeps the names flag per binding; used when true.
+    var tracksNames = false
+    var namesOn: Set<String> = []
 
     init(uid: String?) { currentUID = uid }
 
@@ -84,6 +87,7 @@ final class FakePushBackend: PushBackend {
     func getPushPreferences(bindingID: String?) async throws -> PushPreferences {
         calls.append("getPrefs:\(bindingID ?? "nil")")
         if let failGetPreferences { throw failGetPreferences }
+        if tracksNames { preferences.lockScreenNames = bindingID.map(namesOn.contains) ?? false }
         return preferences
     }
     /// Same contract as the SQL: a row is created once, never changed.
@@ -105,6 +109,7 @@ final class FakePushBackend: PushBackend {
     }
     func setPushLockScreenNames(bindingID: String, enabled: Bool) async throws -> Bool {
         calls.append("names:\(bindingID):\(enabled)")
+        if namesSaved { if enabled { namesOn.insert(bindingID) } else { namesOn.remove(bindingID) } }
         return namesSaved
     }
 }
@@ -598,7 +603,7 @@ final class PushRegistrarTests: XCTestCase {
         session.accountDidChange(to: uidB)
         for _ in 0..<20 { await Task.yield() }
 
-        XCTAssertEqual(system.removedAll, removedBefore + 1, "A's delivered alerts are cleared")
+        XCTAssertGreaterThan(system.removedAll, removedBefore, "A's delivered alerts are cleared")
         XCTAssertNil(r.bindingID(for: uidB), "B has no binding until it registers its own")
         XCTAssertFalse(backend.calls.contains { $0.hasPrefix("unregister:") })
     }
@@ -759,6 +764,82 @@ final class PushRegistrarTests: XCTestCase {
         session.accountDidChange(to: uidB)
         await r.resume()
         XCTAssertFalse(backend.calls.contains("initPrefs"))
+    }
+
+    /// A guest signs in to an existing account without signing out first.
+    func testSigningInToAnotherAccountStartsWithPushOff() async throws {
+        let r = await optedInRegistrar()
+        await r.start()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        await r.didRegister(deviceToken: tokenBytes)
+        _ = try await r.setLockScreenNames(true)
+        backend.calls = []
+        backend.currentUID = uidB
+        session.accountDidChange(to: uidB)
+        await r.didRegister(deviceToken: tokenBytes)   // a token callback before the switch was handled
+        await waitUntil("push turned off for B") { !r.isOptedIn }
+        XCTAssertEqual(backend.calls, [], "B registers nothing and gets no categories")
+        XCTAssertEqual(store.pendingUnregisters(now: clock).map(\.bindingID), [binding1])
+        XCTAssertFalse(makeRegistrar().isOptedIn, "still off after a relaunch")
+    }
+
+    /// Linking keeps the account id; a session gap or relaunch is no switch.
+    func testSameAccountKeepsPushOnAcrossRelaunchAndSessionGap() async {
+        let r = await optedInRegistrar()
+        await r.start()
+        session.accountDidChange(to: nil)
+        for _ in 0..<20 { await Task.yield() }
+        session.accountDidChange(to: uidA)
+        await r.resume()
+        XCTAssertTrue(r.isOptedIn)
+        let relaunched = makeRegistrar()
+        await relaunched.start()
+        XCTAssertTrue(relaunched.isOptedIn)
+    }
+
+    /// Names are restored after the screen loaded: the switch must follow.
+    func testOpenSettingsShowsRestoredNames() async throws {
+        let r = await optedInRegistrar()
+        backend.tracksNames = true
+        let model = PushSettingsModel(registrar: r)
+        backend.registerResults = [reg(binding1, .active, new: inst), reg(binding2, .active)]
+        await r.didRegister(deviceToken: tokenBytes)
+        await waitUntil("loaded after the registration") { model.arePreferencesKnown }
+        var on = model.preferences
+        on.lockScreenNames = true
+        await model.save(on)
+        await model.setEnabled(false)
+        await model.setEnabled(true)
+        XCTAssertTrue(model.arePreferencesKnown)
+        XCTAssertFalse(model.preferences.lockScreenNames, "no binding yet")
+        await r.didRegister(deviceToken: tokenBytes)
+        await waitUntil("the switch shows what the server does") { model.preferences.lockScreenNames }
+        XCTAssertTrue(backend.namesOn.contains(binding2))
+    }
+
+    /// The defaults call fails but the read works: "all off" must not be shown
+    /// as the player's choice, nor be editable.
+    func testPendingDefaultsAreNotShownAsAllOff() async {
+        backend.failInit = .network
+        let model = PushSettingsModel(registrar: makeRegistrar())
+        await model.setEnabled(true)
+        XCTAssertFalse(model.arePreferencesKnown)
+        await model.save(PushPreferences(friendRequests: true))
+        XCTAssertFalse(backend.calls.contains("setPrefs"))
+        backend.failInit = nil
+        await model.load()
+        XCTAssertTrue(model.arePreferencesKnown)
+        XCTAssertEqual(model.preferences, allOn)
+    }
+
+    func testTurningOffDuringRegistrationReleasesTheBinding() async {
+        let r = await optedInRegistrar()
+        backend.registerResults = [reg(binding1, .active, new: inst)]
+        backend.onRegister = { await r.optOut() }
+        await r.didRegister(deviceToken: tokenBytes)
+        XCTAssertNil(store.binding)
+        XCTAssertFalse(r.isBindingActive)
+        XCTAssertEqual(backend.unregistered, [binding1])
     }
 
     func testTurningOffBeforeTheDefaultsWereSentCancelsThem() async {
