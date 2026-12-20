@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SUPERSEDED by f_upgrade_1_2_0_to_1_2_1.sh (same seed and assertions, all 1.2.1
+# migrations). This one holds back a single migration, so it only fits a checkout
+# where avatar_ownership is the newest; it is not run in CI.
 # Upgrade test for 20261210100000_avatar_ownership.sql (plan V3 §5, addendum §1.3):
 # proves historical ownership is preserved on a database that ALREADY holds
 # 1.2.0-era data, and that the migration repairs nothing destructively.

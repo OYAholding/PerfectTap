@@ -4,7 +4,7 @@
 # Same method as avatar_ownership_upgrade.sh (B4), but ALL 1.2.1 migrations are
 # held aside, so the reset stops exactly at the 1.2.0 head (20261204120000):
 #   reset to 1.2.0 → seed 1.2.0-era data → hash rows + v1 boards (SQL + REST
-#   bytes) → restore the four 1.2.1 migrations → `migration up` →
+#   bytes) → restore the five 1.2.1 migrations → `migration up` →
 #   assert_post.psql (B4, 52 tests: no row changed, avatar ownership, v1 boards)
 #   → f_integrity_post.psql (17 tests: push path and status RPC write nothing
 #   outside their own tables; default ACLs, sequences, definer search_path)
@@ -16,7 +16,7 @@
 set -euo pipefail
 WD="$(cd "${1:?usage: $0 <workdir>}" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-MIGS=(20261210100000_avatar_ownership.sql 20261211100000_economy_event_status.sql 20261212100000_push_notifications.sql 20261213100000_push_wake_pg_net.sql)
+MIGS=(20261210100000_avatar_ownership.sql 20261211100000_economy_event_status.sql 20261212100000_push_notifications.sql 20261213100000_push_wake_pg_net.sql 20261220100000_push_first_enable.sql)
 SB=(supabase --workdir "$WD")
 HOLD="$WD/.held_migrations"
 OUT="${UPGRADE_OUT:-$(mktemp -d)}"
@@ -38,7 +38,7 @@ for m in "${MIGS[@]}"; do mv "$WD/supabase/migrations/$m" "$HOLD/$m"; done
 echo "== reset to the 1.2.0 head ($(ls "$WD/supabase/migrations" | sort | tail -1))"
 "${SB[@]}" db reset --local >/dev/null 2>&1
 PSQL=(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1)
-[ "$("${PSQL[@]}" -tAc "select to_regclass('private.avatar_catalog') is null and to_regclass('private.push_bindings') is null and to_regprocedure('public.get_economy_event_status(uuid)') is null")" = t ] \
+[ "$("${PSQL[@]}" -tAc "select to_regclass('private.avatar_catalog') is null and to_regclass('private.push_bindings') is null and to_regprocedure('public.get_economy_event_status(uuid)') is null and to_regprocedure('public.init_push_preferences()') is null")" = t ] \
   || { echo "1.2.1 objects already present after reset" >&2; exit 1; }
 
 echo "== viewer account through the real Auth API"
@@ -55,10 +55,10 @@ echo "== hash pre-existing rows + v1 boards"
 rpc get_leaderboard '{"p_mode":"classic","p_limit":20}' > "$OUT/v1_board_pre.json"
 rpc get_period_leaderboard '{"p_period":"week","p_mode":"classic","p_limit":20}' > "$OUT/v1_period_pre.json"
 
-echo "== apply the four 1.2.1 migrations (migration up)"
+echo "== apply the five 1.2.1 migrations (migration up)"
 restore
 "${SB[@]}" migration up --local
-[ "$("${PSQL[@]}" -tAc "select to_regclass('private.avatar_catalog') is not null and to_regclass('private.push_bindings') is not null and to_regprocedure('public.get_economy_event_status(uuid)') is not null")" = t ]
+[ "$("${PSQL[@]}" -tAc "select to_regclass('private.avatar_catalog') is not null and to_regclass('private.push_bindings') is not null and to_regprocedure('public.get_economy_event_status(uuid)') is not null and to_regprocedure('public.init_push_preferences()') is not null")" = t ]
 
 rpc get_leaderboard '{"p_mode":"classic","p_limit":20}' > "$OUT/v1_board_post.json"
 rpc get_period_leaderboard '{"p_period":"week","p_mode":"classic","p_limit":20}' > "$OUT/v1_period_post.json"

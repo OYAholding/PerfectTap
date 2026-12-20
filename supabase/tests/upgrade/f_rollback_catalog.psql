@@ -1,0 +1,112 @@
+-- Helpers of f_rollback_1_2_1_to_1_2_0.sh: catalog and row snapshots, compared
+-- by object. Only a local test database ever gets this schema.
+create schema rollback_check;
+revoke all on schema rollback_check from public, anon, authenticated, service_role;
+create table rollback_check.catalog (stage text, kind text, key text, def text, primary key (stage, kind, key));
+create table rollback_check.row_snap (rel text, body text, n bigint);
+
+-- An ACL as a sorted list; a NULL and an emptied ACL compare by what they grant.
+create function rollback_check.acl(a aclitem[]) returns text language sql stable as $$
+  select coalesce(string_agg(format('%s=%s%s/%s', case when x.grantee = 0 then 'PUBLIC' else x.grantee::regrole::text end,
+                                    x.privilege_type, case when x.is_grantable then '*' else '' end, x.grantor::regrole), ','
+                             order by x.grantee::text, x.privilege_type, x.grantor::text), '')
+  from aclexplode(a) x
+$$;
+
+create function rollback_check.capture(p_stage text) returns int language plpgsql set search_path = '' as $$
+declare n int;
+begin
+  delete from rollback_check.catalog where stage = p_stage;
+  with ns as (select oid, nspname from pg_catalog.pg_namespace where nspname in ('public', 'private', 'legacy')),
+  -- 1.2.0 adds triggers on auth.users too, so tables of schema auth are included.
+  rel as (select c.*, s.nspname from pg_catalog.pg_class c join pg_catalog.pg_namespace s on s.oid = c.relnamespace
+           where s.nspname in ('public', 'private', 'legacy', 'auth') and c.relkind in ('r', 'p', 'v', 'm', 'S')),
+  fn as (select p.* from pg_catalog.pg_proc p join ns on ns.oid = p.pronamespace where p.prokind in ('f', 'p')),
+  o(kind, key, def) as (
+    select 'function', oid::regprocedure::text, proowner::regrole || E'\n' || pg_get_functiondef(oid) from fn
+    union all select 'function_acl', oid::regprocedure::text, rollback_check.acl(coalesce(proacl, acldefault('f', proowner))) from fn
+    union all select 'relation', oid::regclass::text, concat_ws(' ', relkind, relowner::regrole, 'rls=' || relrowsecurity, 'force=' || relforcerowsecurity,
+                                                                'ident=' || relreplident::text, reloptions::text) from rel
+    union all select 'relation_acl', oid::regclass::text,
+                     rollback_check.acl(coalesce(relacl, acldefault(case when relkind = 'S' then 's' else 'r' end::"char", relowner))) from rel
+    union all select 'view', oid::regclass::text, pg_get_viewdef(oid) from rel where relkind in ('v', 'm')
+    union all select 'column', rel.oid::regclass || '.' || a.attname,
+                     concat_ws(' ', format_type(a.atttypid, a.atttypmod), 'notnull=' || a.attnotnull, 'identity=' || a.attidentity::text,
+                               'default=' || pg_get_expr(d.adbin, d.adrelid))
+                from rel join pg_catalog.pg_attribute a on a.attrelid = rel.oid and a.attnum > 0 and not a.attisdropped
+                left join pg_catalog.pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum where rel.relkind <> 'S'
+    union all select 'column_acl', rel.oid::regclass || '.' || a.attname, rollback_check.acl(a.attacl)
+                from rel join pg_catalog.pg_attribute a on a.attrelid = rel.oid and a.attnum > 0 and not a.attisdropped where rel.relkind <> 'S'
+    union all select 'constraint', c.conrelid::regclass || '.' || c.conname, pg_get_constraintdef(c.oid) || ' valid=' || c.convalidated
+                from pg_catalog.pg_constraint c join rel on rel.oid = c.conrelid
+    union all select 'index', i.indexrelid::regclass::text, pg_get_indexdef(i.indexrelid) from pg_catalog.pg_index i join rel on rel.oid = i.indrelid
+    union all select 'trigger', g.tgrelid::regclass || '.' || g.tgname, pg_get_triggerdef(g.oid) || ' enabled=' || g.tgenabled::text
+                from pg_catalog.pg_trigger g join rel on rel.oid = g.tgrelid where not g.tgisinternal
+    union all select 'policy', p.polrelid::regclass || '.' || p.polname,
+                     concat_ws(' | ', p.polcmd, p.polpermissive, p.polroles::regrole[]::text, pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid))
+                from pg_catalog.pg_policy p join rel on rel.oid = p.polrelid
+    union all select 'schema_acl', nspname, rollback_check.acl(nspacl) from pg_catalog.pg_namespace where nspname in ('public', 'private', 'legacy', 'auth')
+    union all select 'default_acl', concat_ws('/', defaclrole::regrole, defaclnamespace::regnamespace, defaclobjtype), rollback_check.acl(defaclacl) from pg_catalog.pg_default_acl
+    union all select 'publication', pubname || ':' || schemaname || '.' || tablename, '' from pg_catalog.pg_publication_tables
+    union all select 'cron', jobname, concat_ws(' | ', schedule, command, active) from cron.job
+  )
+  insert into rollback_check.catalog select p_stage, kind, key, def from o;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Objects of stage a that are gone or different in stage b.
+create function rollback_check.changed(a text, b text) returns table(obj text) language sql stable as $$
+  select x.kind || ' ' || x.key from rollback_check.catalog x
+  left join rollback_check.catalog y on y.stage = b and y.kind = x.kind and y.key = x.key
+  where x.stage = a and y.def is distinct from x.def order by 1
+$$;
+
+-- New objects of stage b that sit ON a relation of stage a (its columns,
+-- constraints, indexes, triggers, policies), with their definition.
+create function rollback_check.added_on_existing(a text, b text) returns table(obj text) language sql stable as $$
+  select y.kind || ' ' || y.key || case when y.kind = 'trigger' then ' ' || right(y.def, 9) else '' end
+  from rollback_check.catalog y
+  where y.stage = b and y.kind in ('column', 'constraint', 'index', 'trigger', 'policy')
+    and not exists (select 1 from rollback_check.catalog x where x.stage = a and x.kind = y.kind and x.key = y.key)
+    and exists (select 1 from rollback_check.catalog r where r.stage = a and r.kind = 'relation'
+                 and r.key = case when y.kind = 'index' then substring(y.def from ' ON (?:ONLY )?([^ ]+) ')
+                                  else left(y.key, length(y.key) - strpos(reverse(y.key), '.')) end)
+  order by 1
+$$;
+
+-- Every row of every 1.2.0 table (multiset). Not included: private.rate_limits
+-- (request counters, rewritten by any call).
+create function rollback_check.snap_rows() returns bigint language plpgsql set search_path = '' as $$
+declare r text; total bigint;
+begin
+  truncate rollback_check.row_snap;
+  for r in select c.oid::regclass::text from pg_class c
+            where c.relkind = 'r' and (c.relnamespace in ('public'::regnamespace, 'private'::regnamespace, 'legacy'::regnamespace)
+                                       or c.oid = 'auth.users'::regclass)
+              and c.oid <> 'private.rate_limits'::regclass loop
+    execute format('insert into rollback_check.row_snap select %L, to_jsonb(t)::text, count(*) from %s t group by 2', r, r);
+  end loop;
+  select sum(n) into total from rollback_check.row_snap;
+  return total;
+end $$;
+-- Snapshot rows that no longer exist byte for byte: "table id".
+create function rollback_check.lost_rows() returns setof text language plpgsql as $$
+declare r text;
+begin
+  for r in select distinct rel from rollback_check.row_snap order by 1 loop
+    return query execute format(
+      'select %L || '' '' || coalesce(s.body::jsonb->>''id'', s.body::jsonb->>''user_id'', left(s.body, 80))
+         from rollback_check.row_snap s
+         left join (select to_jsonb(t)::text b, count(*) n from %s t group by 1) c on c.b = s.body
+        where s.rel = %L and coalesce(c.n, 0) < s.n order by 1', r, r, r);
+  end loop;
+end $$;
+-- Top-level fields in which an account's row differs from its snapshot.
+create function rollback_check.changed_fields(p_rel regclass, p_key text, p_id uuid) returns text language plpgsql set search_path = '' as $$
+declare a jsonb; b jsonb;
+begin
+  select body::jsonb into strict a from rollback_check.row_snap where rel = p_rel::text and body::jsonb->>p_key = p_id::text;
+  execute format('select to_jsonb(t) from %s t where %I = $1', p_rel, p_key) into strict b using p_id;
+  return (select string_agg(k, ',' order by k) from jsonb_object_keys(a || b) k where a->k is distinct from b->k);
+end $$;
