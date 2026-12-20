@@ -37,6 +37,10 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';
 
 אחרי המחיקה הזו, ג׳ לא יכולה להחזיר את הכתובת. יוצרים אותה שוב לפי `docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md` סעיף 3.6.
 
+**שני מקרים מיוחדים:**
+- א׳ עונה `nothing to contain`: מיגרציית ה-Push עוד לא הותקנה, ואין מה לעצור. אפשר להריץ את ב׳ לבד.
+- השורה האחרונה של ג׳ מציגה `t` במקום `f`: ההתראות עדיין עצורות. עוצרים ושואלים.
+
 ## כל שינוי בשרת
 
 | השינוי | מה יכול להשתבש | פקודת החזרה המדויקת 🔒 | השפעה על שחקני 1.2.0 | אובדן נתונים |
@@ -45,7 +49,7 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';
 | מיגרציה 2: `20261211100000_economy_event_status` | הודעת מצב שגויה לפרס ב-1.2.1. לא נוגעת במטבעות | בדרך כלל לא צריך. כיבוי: `revoke execute on function public.get_economy_event_status(uuid) from authenticated;` | אין. 1.2.0 לא קוראת לה | אין |
 | מיגרציה 3: `20261212100000_push_notifications` | תקלה סביב הזמנות, חברים או משחק חוזר | א׳. לשחזור מלא גם ב׳, שמחזירה את פונקציית המשחק החוזר של 1.2.0 | הזמנות וחברים ממשיכים לעבוד כרגיל בתוך האפליקציה | אין. מכשירים והעדפות נשמרים |
 | מיגרציה 4: `20261213100000_push_wake_pg_net` | קריאות רשת מיותרות או כושלות | א׳ | אין | אין |
-| מיגרציה 5: `20261220100000_push_first_enable` | ההעדפות הראשונות לא נוצרות כשמדליקים התראות | בדרך כלל לא צריך. כיבוי: `revoke execute on function public.init_push_preferences() from authenticated;` | אין. 1.2.0 לא קוראת לה | אין |
+| מיגרציה 5: `20261220100000_push_first_enable` | ההעדפות הראשונות לא נוצרות כשמדליקים התראות | בדרך כלל לא צריך. כיבוי: `revoke execute on function public.init_push_preferences() from authenticated;`. מי שמדליק התראות לראשונה ב-1.2.1 יראה אז הודעת שגיאה במקום הקטגוריות | אין. 1.2.0 לא קוראת לה | אין |
 | פונקציה `push-dispatch` | שגיאות בשליחה ל-Apple | א׳ מספיקה. להסרה, אחרי א׳: `supabase functions delete push-dispatch --project-ref <PROJECT_REF>` | אין | אין. להחזרה פורסים שוב |
 | 5 סודות הפונקציה | ערך שגוי או שדלף | א׳, ואז `supabase secrets unset --project-ref <PROJECT_REF> APNS_KEY_P8 APNS_KEY_ID APNS_TEAM_ID APNS_TOPIC PUSH_DISPATCH_SECRET`. אם `.p8` דלף: גם Revoke באתר Apple | אין | הערכים נמחקים מהשרת; צריך עותק במנהל הסיסמאות |
 | 3 רשומות Vault | כתובת או סוד שגויים | א׳ מכבה את הכתובת ושומרת אותה בשם אחר. מחיקה מלאה: `delete from vault.secrets where name like 'perfecttap_push_dispatch_%';` | אין | במחיקה מלאה יוצרים אותן שוב ידנית |
@@ -92,7 +96,7 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';
 
 ## מה נבדק ומה לא
 
-**נבדק מקומית ב-20.12.2026**, על בסיס נתונים מבודד עם נתוני דוגמה (`supabase/tests/upgrade/f_rollback_1_2_1_to_1_2_0.sh`, ‏71 בדיקות עברו):
+**נבדק מקומית ב-20.12.2026**, על בסיס נתונים מבודד עם נתוני דוגמה (`supabase/tests/upgrade/f_rollback_1_2_1_to_1_2_0.sh`, ‏72 בדיקות עברו):
 
 - 36 קריאות לשרת בסגנון 1.2.0 החזירו אותן תשובות לפני המיגרציות, אחריהן ואחרי החזרה לאחור.
 - המיגרציות עצמן לא שינו אף שורה קיימת. אחרי א׳ ו-ב׳ הפונקציות, ההרשאות והטבלאות של 1.2.0 זהות למקור. נשארו עליהן תשעה טריגרים חדשים, כולם כבויים.

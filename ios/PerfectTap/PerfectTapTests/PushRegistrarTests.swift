@@ -797,6 +797,33 @@ final class PushRegistrarTests: XCTestCase {
         XCTAssertTrue(relaunched.isOptedIn)
     }
 
+    /// First launch offline: the app runs on a temporary device id until the
+    /// first sign-in works. That is not another player.
+    func testOptInBeforeTheFirstAccountIsKeptByIt() async {
+        backend.currentUID = nil
+        session.accountDidChange(to: "device-temporary-id")
+        let r = makeRegistrar()
+        await r.start()
+        let ok = await r.optIn()
+        XCTAssertTrue(ok)
+        backend.currentUID = uidA
+        session.accountDidChange(to: uidA)
+        await waitUntil("defaults reach the first account") { self.backend.calls.contains("initPrefs") }
+        XCTAssertTrue(r.isOptedIn)
+        XCTAssertEqual(backend.preferences, allOn)
+    }
+
+    /// A failed re-read must not leave an old position on screen.
+    func testFailedReloadHidesOldPositions() async {
+        let model = PushSettingsModel(registrar: await optedInRegistrar())
+        await model.load()
+        XCTAssertTrue(model.arePreferencesKnown)
+        backend.failGetPreferences = .network
+        await model.load()
+        XCTAssertFalse(model.arePreferencesKnown)
+        XCTAssertEqual(model.message, PushSettingsModel.notLoadedMessage)
+    }
+
     /// Names are restored after the screen loaded: the switch must follow.
     func testOpenSettingsShowsRestoredNames() async throws {
         let r = await optedInRegistrar()

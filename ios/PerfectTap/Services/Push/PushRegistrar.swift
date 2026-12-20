@@ -184,7 +184,7 @@ final class PushRegistrar: ObservableObject {
     /// starts with push off, like after a sign-out; linking keeps the same id.
     /// Otherwise the switch would stay on while that account has no category on.
     private func turnOffForAnotherAccount() async {
-        guard isOptedIn, let account = session.currentAccountID else { return }
+        guard isOptedIn, let account = currentAccount else { return }
         let owner = defaults.string(forKey: Self.optInAccountKey) ?? ""
         if owner.isEmpty { return defaults.set(account, forKey: Self.optInAccountKey) }
         guard owner != account else { return }
@@ -213,8 +213,10 @@ final class PushRegistrar: ObservableObject {
         isSystemAuthorized = granted
         guard granted else { return false }
         setOptedIn(true)
-        defaults.set(session.currentAccountID ?? "", forKey: Self.optInAccountKey)
-        defaults.set(session.currentAccountID ?? "", forKey: Self.pendingDefaultsKey)
+        // Only a server account owns the choice: before the first sign-in succeeds
+        // (first launch offline) the app runs on a temporary device id.
+        defaults.set(currentAccount ?? "", forKey: Self.optInAccountKey)
+        defaults.set(currentAccount ?? "", forKey: Self.pendingDefaultsKey)
         system.registerForRemoteNotifications()
         return true   // Settings loads the categories next, which sends the defaults
     }
@@ -301,7 +303,7 @@ final class PushRegistrar: ObservableObject {
     /// `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)`.
     /// Echoes the nonce with this installation's credentials; never logs it.
     func handleSilentPush(_ userInfo: [AnyHashable: Any]) async -> SilentPushOutcome {
-        guard isEnabled(), let challenge = PushChallenge.parse(userInfo) else { return .noData }
+        guard isEnabled(), isOptedIn, let challenge = PushChallenge.parse(userInfo) else { return .noData }
         guard let backend, let installation = store.installation,
               let token = store.binding?.token ?? lastToken else { return .noData }
         do {

@@ -259,6 +259,9 @@ is "and announces nothing (no outbox row for it, none at all)" "select (select c
 is "but a direct dispatcher call claims nothing (breaker)" "select (select count(*) from private.push_deliveries where status = 'queued') || ' ' || (select count(*) from public.push_claim_deliveries('rollback-test', 100))" "1 0"
 
 echo "== push re-enable"
+# A worker that was already sending reports its own provider error after the stop.
+q "select private.push_breaker_trip('InternalServerError', 300)" > /dev/null
+is "the late error keeps push stopped but replaces the reason" "select breaker_reason || ' ' || (breaker_open_until = 'infinity') from private.push_dispatch_state" 'InternalServerError true'
 ENABLED='triggers=2 jobs=2 other_jobs=1 url=perfecttap_push_dispatch_url breaker=false calls=true'
 LIVE_SQL="select regexp_replace(s, ' undelivered=.*nonces=[0-9]+', '') from ($STATE_SQL) x(s)"
 run_rb push_reenable first

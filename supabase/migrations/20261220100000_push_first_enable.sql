@@ -33,3 +33,10 @@ revoke all on function private.init_push_preferences() from public, anon, authen
 revoke all on function public.init_push_preferences() from public, anon, authenticated, service_role;
 grant execute on function private.init_push_preferences() to authenticated;
 grant execute on function public.init_push_preferences() to authenticated;
+
+-- The push claim log (180-day abuse history) kept the account id after the account
+-- was deleted; every other push table already clears or drops it.
+alter table private.push_binding_claims
+  add constraint push_binding_claims_user_id_fkey foreign key (user_id)
+  references auth.users (id) on delete set null;
+create index push_binding_claims_user_idx on private.push_binding_claims (user_id) where user_id is not null;

@@ -96,7 +96,11 @@ final class PushSettingsModel: ObservableObject {
             arePreferencesKnown = true
             if message == Self.notLoadedMessage { message = nil }
         } catch {
-            if id == loadID, !arePreferencesKnown { message = Self.notLoadedMessage }
+            // Also after an earlier success: the server may hold something else by
+            // now (names restored on a new binding), so no old position stays shown.
+            guard id == loadID else { return }
+            arePreferencesKnown = false
+            message = Self.notLoadedMessage
         }
     }
 

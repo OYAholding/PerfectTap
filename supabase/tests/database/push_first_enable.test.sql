@@ -7,7 +7,7 @@ begin
   select n.nspname into s from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap';
   perform set_config('search_path', 'public, ' || quote_ident(coalesce(s, 'extensions')), false);
 end $$;
-select plan(12);
+select plan(15);
 insert into auth.users (id, email, aud, role) values
   ('f5000000-0000-0000-0000-00000000000a', 'first@push.local', 'authenticated', 'authenticated'),
   ('f5000000-0000-0000-0000-00000000000b', 'alloff@push.local', 'authenticated', 'authenticated');
@@ -50,5 +50,12 @@ select is((select string_agg(column_name, ',' order by column_name) from informa
 select is((select count(*)::int from information_schema.columns
             where table_schema = 'private' and table_name = 'push_preferences' and data_type = 'boolean'
               and column_default = 'false'), 4, 'table defaults stay off');
+-- Account deletion leaves no account id in the push log.
+select private.push_log(null, null, 'f5000000-0000-0000-0000-00000000000a', null, 'first_enable_test');
+select is((select count(*)::int from private.push_binding_claims where user_id = 'f5000000-0000-0000-0000-00000000000a'), 1, 'logged with the account');
+select lives_ok($$delete from auth.users where id = 'f5000000-0000-0000-0000-00000000000a'$$, 'the account can be deleted');
+select ok((select count(*) = 1 and bool_and(user_id is null) from private.push_binding_claims where event = 'first_enable_test')
+          and not exists (select 1 from private.push_preferences where user_id = 'f5000000-0000-0000-0000-00000000000a'),
+  'the event stays without the account id; the preferences are gone');
 select * from finish();
 rollback;

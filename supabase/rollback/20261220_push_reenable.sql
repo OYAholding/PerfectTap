@@ -43,7 +43,9 @@ begin
     raise exception 'push re-enable: 20261212100000_push_notifications is not applied here';
   end if;
   -- Only when coming from containment: a re-run on live push must not drop fresh alerts.
-  if exists (select 1 from private.push_dispatch_state where id = 1 and breaker_reason = 'contained') then
+  -- Recognised by the endless stop: a worker that was mid-send during the containment
+  -- can overwrite breaker_reason, and a normal trip never exceeds an hour.
+  if exists (select 1 from private.push_dispatch_state where id = 1 and breaker_open_until = 'infinity') then
     update private.push_deliveries
        set status = 'skipped', last_reason = 'skipped:contained', claimed_by = null, lease_until = null, updated_at = now()
      where status in ('queued', 'claimed', 'failed_retry') and purpose = 'alert';
