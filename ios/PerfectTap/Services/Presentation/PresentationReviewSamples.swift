@@ -86,11 +86,7 @@ enum PresentationReviewSamples {
             request.dwell = reviewDwell
             return request
         case .offlineError:
-            let banner = BannerModel(title: "You're offline",
-                                     message: "Check your connection and try again.",
-                                     tone: .error,
-                                     action: PresentationButton(title: "Retry", accessibilityLabel: "Retry connection"))
-            return PresentationRequest(key: key, content: .banner(banner), stamp: stamp, priority: .medium,
+            return PresentationRequest(key: key, content: .banner(ConnectivityMonitor.banner()), stamp: stamp, priority: .medium,
                                        allowWhileBusy: true)
         }
     }

@@ -4,8 +4,10 @@ import SwiftUI
 // MARK: - 1.2.1 push: NOTIFICATIONS section (GameSettingsView, flag on only)
 //
 // Push is OFF until the player turns it on here; the iOS permission prompt
-// appears only after that tap. Categories are per account (server, default
-// off); "Show names on Lock Screen" is per device (default off).
+// appears only after that tap. The first time, the four categories turn on
+// together; each can then be changed, and the main switch never resets them.
+// Categories are per account (server); "Show names on Lock Screen" is per device
+// (default off).
 
 /// What the main switch may show. Pure, unit-tested.
 enum PushToggleState: Equatable {
@@ -27,6 +29,10 @@ enum PushToggleState: Equatable {
 @MainActor
 final class PushSettingsModel: ObservableObject {
     @Published var preferences = PushPreferences.off
+    /// `preferences` came from the server. Until then no category position is
+    /// drawn or editable: a save sends all four, so editing a guess would
+    /// overwrite choices the player made earlier.
+    @Published private(set) var arePreferencesKnown = false
     /// Running switch change (PushToggleState.resolve), nil when idle.
     @Published private var requested: Bool?
     @Published var message: String?
@@ -42,6 +48,7 @@ final class PushSettingsModel: ObservableObject {
     }
 
     static let blockedInIOSMessage = "Notifications are off for PerfectTap in iOS Settings."
+    static let notLoadedMessage = "Could not load your notification choices. Check your connection and try again."
 
     var isBusy: Bool { requested != nil }
     var toggle: PushToggleState {
@@ -66,13 +73,20 @@ final class PushSettingsModel: ObservableObject {
     func load() async {
         await refresh()
         guard isOptedIn else { return }
-        if let p = try? await registrar.loadPreferences() { preferences = p }
+        do {
+            preferences = try await registrar.loadPreferences()
+            arePreferencesKnown = true
+            if message == Self.notLoadedMessage { message = nil }
+        } catch {
+            if !arePreferencesKnown { message = Self.notLoadedMessage }
+        }
     }
 
     func setEnabled(_ on: Bool) async {
         guard requested == nil else { return }
         requested = on
         message = nil
+        arePreferencesKnown = false   // re-read after every switch change
         if on {
             let granted = await registrar.optIn()
             requested = nil
@@ -88,6 +102,7 @@ final class PushSettingsModel: ObservableObject {
     }
 
     func save(_ updated: PushPreferences) async {
+        guard arePreferencesKnown else { return }
         var confirmed = preferences   // what the server is known to hold
         preferences = updated
         do {
@@ -111,6 +126,10 @@ struct PushSettingsSection: View {
     @StateObject private var model = PushSettingsModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Shown while the switch is off, so the player knows what turning it on means.
+    static let whatItTurnsOn = "Friend requests, duel invitations, accepted invitations and rematch requests. "
+        + "You can turn each one off, and your choices are kept."
+
     private let accent = Color(red: 0.59, green: 0.28, blue: 0.98)
 
     var body: some View {
@@ -122,6 +141,14 @@ struct PushSettingsSection: View {
                 .disabled(model.isBusy || model.toggle == .checking)
                 .accessibilityIdentifier("settings.push.enabled")
 
+            if model.toggle == .off {
+                Text(Self.whatItTurnsOn)
+                    .font(.footnote)
+                    .foregroundColor(.white.opacity(0.6))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.bottom, 12)
+            }
             if model.isOptedIn {
                 divider
                 category("Friend requests", icon: "person.badge.plus", \.friendRequests)
@@ -167,7 +194,8 @@ struct PushSettingsSection: View {
                 var updated = model.preferences
                 updated[keyPath: key] = value
                 Task { await model.save(updated) }
-            }))
+            }), isKnown: model.arePreferencesKnown)
+            .disabled(!model.arePreferencesKnown)
     }
 
     private func row(_ label: String, icon: String, isOn: Binding<Bool>, isKnown: Bool = true) -> some View {

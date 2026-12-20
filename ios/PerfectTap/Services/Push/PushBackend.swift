@@ -20,6 +20,9 @@ protocol PushBackend: AnyObject {
                               token: String) async throws -> PushChallengeResult
     func unregisterPushDevice(bindingID: String) async throws -> Bool
     func getPushPreferences(bindingID: String?) async throws -> PushPreferences
+    /// First opt-in of an account: all four categories on. The server changes
+    /// nothing when the account already has saved preferences.
+    func initPushPreferences() async throws -> PushPreferences
     func setPushPreferences(_ preferences: PushPreferences) async throws -> PushPreferences
     func setPushLockScreenNames(bindingID: String, enabled: Bool) async throws -> Bool
 }
@@ -82,6 +85,13 @@ extension SupabaseService: PushBackend {
     func getPushPreferences(bindingID: String?) async throws -> PushPreferences {
         struct P: Encodable { let p_binding_id: String? }
         guard let prefs = PushPreferences.decode(try await pushRPC("get_push_preferences", P(p_binding_id: bindingID)))
+        else { throw PushBackendError.invalidResponse }
+        return prefs
+    }
+
+    func initPushPreferences() async throws -> PushPreferences {
+        struct P: Encodable {}
+        guard let prefs = PushPreferences.decode(try await pushRPC("init_push_preferences", P()))
         else { throw PushBackendError.invalidResponse }
         return prefs
     }

@@ -157,7 +157,7 @@ select ok((select bool_and(p.prosecdef and p.proconfig @> array['search_path=""'
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'private' and p.proname in
              ('register_push_device', 'confirm_push_challenge', 'unregister_push_device', 'set_push_preferences',
-              'get_push_preferences', 'set_push_lock_screen_names', 'claim_push_deliveries', 'revalidate_push_delivery',
+              'get_push_preferences', 'init_push_preferences', 'set_push_lock_screen_names', 'claim_push_deliveries', 'revalidate_push_delivery',
               'complete_push_delivery', 'release_push_delivery', 'finalize_push_deliveries', 'sweep_push',
               'apns_token_acquire', 'apns_token_store', 'apns_token_invalidate', 'push_breaker_trip', 'push_breaker_state',
               'push_pop_stats', 'push_on_duel_invitation', 'push_on_friend_request')),
@@ -170,7 +170,7 @@ select ok((select bool_and(not p.prosecdef and p.proconfig @> array['search_path
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname in
              ('register_push_device', 'confirm_push_challenge', 'unregister_push_device', 'set_push_preferences',
-              'get_push_preferences', 'set_push_lock_screen_names', 'push_claim_deliveries', 'push_revalidate_delivery',
+              'get_push_preferences', 'init_push_preferences', 'set_push_lock_screen_names', 'push_claim_deliveries', 'push_revalidate_delivery',
               'push_complete_delivery', 'push_release_delivery', 'push_finalize_deliveries', 'push_sweep',
               'apns_token_acquire', 'apns_token_store', 'apns_token_invalidate', 'push_breaker_trip', 'push_breaker_state',
               'push_pop_stats')),
@@ -182,7 +182,7 @@ select ok((select bool_and(has_function_privilege('authenticated', p.oid, 'EXECU
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname in ('public', 'private') and p.proname in
              ('register_push_device', 'confirm_push_challenge', 'unregister_push_device', 'set_push_preferences',
-              'get_push_preferences', 'set_push_lock_screen_names')),
+              'get_push_preferences', 'init_push_preferences', 'set_push_lock_screen_names')),
   'R18 (proacl): client RPCs (wrapper and body) are executable by authenticated only');
 select ok((select bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')
                            and not has_function_privilege('authenticated', p.oid, 'EXECUTE')

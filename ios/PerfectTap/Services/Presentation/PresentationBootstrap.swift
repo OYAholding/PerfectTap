@@ -33,6 +33,7 @@ enum PresentationBootstrap {
         _ = PresentationCenter.shared
         // E1: background IAP credits are presented app-wide (first credit, owner only).
         EconomyPresentationBootstrap.start()
+        ConnectivityMonitor.shared.start()
         #if DEBUG
         // UI-test review samples (`-PTUITestPresentationSample`); no-op otherwise.
         PresentationReviewSamples.startIfRequested(router: router)

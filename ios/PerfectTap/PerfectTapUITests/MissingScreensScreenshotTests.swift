@@ -169,6 +169,20 @@ final class MissingScreensScreenshotTests: XCTestCase {
         shot("offline-banner-home")
     }
 
+    /// The real path (ConnectivityMonitor), not a sample: shown on Home, Retry
+    /// while still offline shows it again, and it leaves by itself.
+    func test_18b_offline_banner_live() {
+        launchHome(["-PTUITestNetworkLost"])
+        let banner = element(labelPrefix: "You're offline")
+        waitVisible(banner, timeout: 20)
+        tap(app.buttons["Retry connection"].firstMatch)
+        waitVisible(banner, timeout: 10)
+        shot("offline-banner-live")
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: banner)
+        wait(for: [gone], timeout: 20)
+        XCTAssertTrue(app.buttons["PLAY"].isHittable)
+    }
+
     func test_19_leaderboard_offline_with_banner() {
         launch(scene: "leaderboardError", ["-PTUITestPresentationSample", "offlineError"])
         waitVisible(element(labelPrefix: "Couldn't load the leaderboard"))
@@ -298,7 +312,9 @@ final class MissingScreensScreenshotTests: XCTestCase {
                 tap(field)
                 field.typeText("Omer")
                 tap(app.buttons["LET'S GO!"])
-                XCTAssertTrue(skip.waitForExistence(timeout: 15))
+                // The tutorial follows only if this simulator has not shown it yet; else Home.
+                let named = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: chooseName)
+                wait(for: [named], timeout: 15)
             }
             if skip.exists { skip.tap(); return }
             if play.exists && play.isHittable { return }

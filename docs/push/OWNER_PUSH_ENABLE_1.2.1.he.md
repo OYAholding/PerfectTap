@@ -11,7 +11,7 @@
 | ☐ | 2 | יוצרים מפתח APNs ומורידים קובץ `.p8` **פעם אחת** | אתר Apple Developer | קובץ `AuthKey_XXXXXXXXXX.p8` שמור במנהל הסיסמאות | §2.2 |
 | ☐ | 3 | בדיקת שרת זמנית (לא צריך מפתח) | טרמינל | תשובות `403` עם `apns-id` (כאן `403` = הצלחה) | §1 |
 | ☐ | 4 | מאשרים שהקוד עבר סקירה ודחיפה | GitHub | הקוד של `g/integration` מוזג דרך PR עם CI ירוק | §6 |
-| ☐ | 5 | מעדכנים את בסיס הנתונים | טרמינל | שתי מיגרציות ה-push הותקנו; עדיין **לא** נשלח כלום | §3.1–3.2 |
+| ☐ | 5 | מעדכנים את בסיס הנתונים | טרמינל | שלוש מיגרציות ה-push הותקנו; עדיין **לא** נשלח כלום | §3.1–3.2 |
 | ☐ | 6 | מכניסים 5 סודות ומעלים את הפונקציה | טרמינל | חמשת השמות ברשימה, הפונקציה `push-dispatch` קיימת | §3.3–3.4 |
 | ☐ | 7 | בודקים שתור הרשת לא פתוח ל-API | טרמינל | `406` ו-`PGRST106` | §3.5 |
 | ☐ | 8 | **המתג**: יוצרים 3 רשומות Vault | Supabase SQL Editor | שלושה שמות ברשימה | §3.6 |
@@ -42,7 +42,7 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';
 ## 0. מצב הקוד
 
 נכון ל-2026-12-19: כל עבודת ה-push, כולל `g/push-final`, נמצאת בענף המקומי `g/integration`. **שום דבר מזה לא נדחף ל-GitHub, לא הותקן ב-Production ולא נשלח ל-Apple.**
-גרסת האפליקציה ב-`project.yml` עדיין `1.2.0` (build 6); צריך לעלות ל-`1.2.1` לפני בניית TestFlight (משימה של המפתח).
+גרסת האפליקציה ב-`project.yml` הוכנה ל-`1.2.1` (build 7) בענף המקומי, ומחכה לאישור הבעלים.
 הרקע הטכני: `docs/push/PUSH_1.2.1.md` §6 (שער O7).
 
 | חלק | מה נעשה |
@@ -163,8 +163,8 @@ supabase link --project-ref <PROJECT_REF>
 supabase db push --linked --dry-run     # רק מציג, לא משנה
 supabase db push --linked
 ```
-ב-dry-run מותר שיופיעו **רק** קבצים מהרשימה הזו (המיגרציות של 1.2.1), ושני האחרונים חייבים להופיע:
-`20261210100000_avatar_ownership` · `20261211100000_economy_event_status` · `20261212100000_push_notifications` · `20261213100000_push_wake_pg_net`.
+ב-dry-run מותר שיופיעו **רק** קבצים מהרשימה הזו (המיגרציות של 1.2.1), ושלושת האחרונים חייבים להופיע:
+`20261210100000_avatar_ownership` · `20261211100000_economy_event_status` · `20261212100000_push_notifications` · `20261213100000_push_wake_pg_net` · `20261220100000_push_first_enable`.
 השניים הראשונים לא קשורים ל-push; אם הם מופיעים, הם יותקנו יחד — לוודא שגם הם אושרו. כל שם אחר → לעצור.
 לא להשתמש כאן ב-`scripts/deploy-supabase.sh --apply`: הוא מעדכן גם פונקציות והגדרות התחברות.
 
@@ -278,7 +278,7 @@ select private.push_dispatch_request('dispatch');
 2. להריץ על A ועל B, כל אחד מחובר ל-Xcode (חתימת פיתוח → `aps-environment = development` → APNs Sandbox).
    להשאיר את שתי ההרצות פעילות ב-Xcode עד סוף הבדיקה, ולשלוח את האפליקציה לרקע עם מסך הבית.
    **רק Debug.** אל תריצו Release / Release-IAP מ-Xcode על מכשיר לבדיקת Push: בנייה כזו חתומה בפיתוח (טוקן Sandbox) אבל מדווחת לשרת `production` (`APNsEnvironment.current` לפי `DEBUG`), ו-APNs יחזיר `BadDeviceToken` → ה-binding יבוטל. Production נבדק רק דרך TestFlight (§4.1).
-3. בשני המכשירים: Settings → **NOTIFICATIONS** → להדליק **Push Notifications** → **Allow** בחלון של iOS → להדליק את ארבע הקטגוריות.
+3. בשני המכשירים: Settings → **NOTIFICATIONS** → להדליק **Push Notifications** → **Allow** בחלון של iOS. ארבע הקטגוריות נדלקות יחד בפעם הראשונה; **Show names on Lock Screen** נשאר כבוי.
    מצופה: חלון ההרשאה מופיע רק אחרי ההדלקה. בזמן שהוא פתוח המתג לא מוצג; אחרי Allow הוא דולק. אם נבחר Don't Allow: כבוי, עם "Notifications are off for PerfectTap in iOS Settings."; מתקנים ב-iOS Settings → PerfectTap → Notifications.
 4. תוך דקה בערך ה-binding צריך לעבור מ-pending ל-active (silent challenge). בדיקה (ללא טוקנים):
    ```sql

@@ -88,6 +88,13 @@ final class PushRegistrar: ObservableObject {
     private var lastToken: String?
 
     static let optInKey = "perfecttap_push_opt_in"
+    /// Account whose first-opt-in defaults still have to reach the server ("" =
+    /// turned on before any account existed: the first one seen).
+    static let pendingDefaultsKey = "perfecttap_push_pending_defaults"
+    /// Account → binding for which "Show names on Lock Screen" is on ("" = not
+    /// applied yet). The server keeps the flag per binding, and each opt-in makes
+    /// a new binding, so this device remembers the player's choice.
+    static let lockScreenNamesKey = "perfecttap_push_lock_names"
     static let unregisterTimeout: TimeInterval = 5
 
     init(isEnabled: @escaping () -> Bool = { FeatureFlags.pushEnabled },
@@ -149,6 +156,7 @@ final class PushRegistrar: ObservableObject {
         guard isOptedIn else { return }
         // Also records the result, so Settings normally opens with a known state.
         guard await refreshAuthorization() else { return }
+        await applyPendingDefaults()
         system.registerForRemoteNotifications()   // → didRegister(deviceToken:)
     }
 
@@ -183,13 +191,30 @@ final class PushRegistrar: ObservableObject {
         isSystemAuthorized = granted
         guard granted else { return false }
         setOptedIn(true)
+        defaults.set(session.currentAccountID ?? "", forKey: Self.pendingDefaultsKey)
         system.registerForRemoteNotifications()
-        return true
+        return true   // Settings loads the categories next, which sends the defaults
     }
 
+    /// Main switch off. The saved categories and the names choice are kept.
     func optOut() async {
+        defaults.removeObject(forKey: Self.pendingDefaultsKey)
         await releaseBinding()
         setOptedIn(false)
+    }
+
+    /// Sends the first-opt-in defaults once; kept for later while offline (launch,
+    /// registration and Settings retry). The server ignores the call for an
+    /// account that already saved its preferences.
+    private func applyPendingDefaults() async {
+        guard isOptedIn, let backend, let account = currentAccount,
+              let pending = defaults.string(forKey: Self.pendingDefaultsKey),
+              pending.isEmpty || pending == account else { return }
+        guard (try? await backend.initPushPreferences()) != nil else { return }
+        // Cleared only if nothing newer (off/on, another account) replaced it.
+        if defaults.string(forKey: Self.pendingDefaultsKey) == pending {
+            defaults.removeObject(forKey: Self.pendingDefaultsKey)
+        }
     }
 
     private func setOptedIn(_ value: Bool) {
@@ -225,6 +250,8 @@ final class PushRegistrar: ObservableObject {
             store.binding = PushBindingRecord(bindingID: reg.bindingID, accountID: account, token: token,
                                               state: reg.state.rawValue, updatedAt: now())
             isBindingActive = reg.state == .active
+            await restoreLockScreenNames(account: account, bindingID: reg.bindingID)
+            await applyPendingDefaults()
         } catch {
             // Fail closed: no binding change. Retried at the next launch.
         }
@@ -270,6 +297,7 @@ final class PushRegistrar: ObservableObject {
     /// notifications removed. The installation credentials stay (device-level).
     func prepareForSignOut() async {
         guard isEnabled() else { return }
+        forgetLocalChoices(accountID: store.binding?.accountID ?? session.currentAccountID)
         await releaseBinding()
         setOptedIn(false)   // a new account starts with push off
     }
@@ -294,6 +322,7 @@ final class PushRegistrar: ObservableObject {
     func accountDeleted(accountID: String?) {
         guard isEnabled() else { return }
         if let accountID { store.removePendingUnregisters(where: { $0.accountID == accountID }, now: now()) }
+        forgetLocalChoices(accountID: accountID)
         store.binding = nil
         isBindingActive = false
         system.unregisterForRemoteNotifications()
@@ -349,6 +378,7 @@ final class PushRegistrar: ObservableObject {
 
     func loadPreferences() async throws -> PushPreferences {
         guard let backend else { throw PushBackendError.notSignedIn }
+        await applyPendingDefaults()
         return try await backend.getPushPreferences(bindingID: bindingID(for: currentAccount))
     }
 
@@ -361,7 +391,36 @@ final class PushRegistrar: ObservableObject {
 
     /// Per-device (binding) setting; needs a binding for the current account.
     func setLockScreenNames(_ enabled: Bool) async throws -> Bool {
-        guard let backend, let id = bindingID(for: currentAccount) else { throw PushBackendError.notSignedIn }
-        return try await backend.setPushLockScreenNames(bindingID: id, enabled: enabled)
+        guard let backend, let account = currentAccount, let id = bindingID(for: account)
+        else { throw PushBackendError.notSignedIn }
+        guard try await backend.setPushLockScreenNames(bindingID: id, enabled: enabled) else { return false }
+        setNamesBinding(enabled ? id : nil, account: account)
+        return true
+    }
+
+    /// Main switch off → on creates a new binding with names off; the player's
+    /// choice for this account on this device is applied to it again.
+    private func restoreLockScreenNames(account: String, bindingID: String) async {
+        guard let applied = namesBindings[account], applied != bindingID, let backend else { return }
+        guard (try? await backend.setPushLockScreenNames(bindingID: bindingID, enabled: true)) == true else { return }
+        // Not if the player changed it, or left the account, meanwhile.
+        if namesBindings[account] == applied { setNamesBinding(bindingID, account: account) }
+    }
+
+    private var namesBindings: [String: String] {
+        defaults.dictionary(forKey: Self.lockScreenNamesKey) as? [String: String] ?? [:]
+    }
+
+    private func setNamesBinding(_ bindingID: String?, account: String) {
+        var all = namesBindings
+        all[account] = bindingID
+        defaults.set(all, forKey: Self.lockScreenNamesKey)
+    }
+
+    /// Sign-out / deletion: the next player on this device starts with names
+    /// hidden. The categories stay on the server with the account.
+    private func forgetLocalChoices(accountID: String?) {
+        defaults.removeObject(forKey: Self.pendingDefaultsKey)
+        if let accountID { setNamesBinding(nil, account: accountID) }
     }
 }

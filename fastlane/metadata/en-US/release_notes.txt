@@ -3,6 +3,6 @@ PerfectTap 1.2.1 — A Fresh Look
 • All-new artwork: redrawn avatars, coins, trophies, mode icons, achievements and rewards.
 • New personal best: beat your record and see it celebrated, with how much you improved.
 • Duel and friend cards: accept an invitation or a friend request right where you are, never in the middle of a round.
-• Optional notifications: turn on alerts for friend requests, duel invitations and rematches in Settings. They are off by default.
+• Optional notifications: get alerts for friend requests, duel invitations and rematches. They are off until you turn them on in Settings, and you choose which ones to keep.
 • Clearer messages for purchases, rewards and connection problems.
 • Fixes and improvements to stability and accessibility.

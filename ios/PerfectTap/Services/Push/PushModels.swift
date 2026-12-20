@@ -41,7 +41,10 @@ enum APNsEnvironment: String, Sendable {
     }
 }
 
-/// Per-account categories (server `push_preferences`, all OFF until chosen)
+/// Per-account categories (server `push_preferences`). OFF until the player turns
+/// the main switch on for the first time, which turns the four on together; after
+/// that only the player changes them. No marketing category exists: one would need
+/// its own explicit consent and must never join the first-opt-in set.
 /// plus the per-device lock-screen names flag (binding `lock_screen_names`).
 struct PushPreferences: Equatable, Sendable {
     var friendRequests = false

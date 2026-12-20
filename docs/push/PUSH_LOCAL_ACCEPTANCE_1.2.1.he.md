@@ -110,7 +110,7 @@
 ### 3.2 תסריט (Sandbox, Debug + `-PTPushEnabled`)
 | # | פעולה | תוצאה צפויה | ✔ |
 |---|---|---|---|
-| 1 | A: Settings → NOTIFICATIONS → להדליק → **Allow** בבקשת iOS → להדליק את ארבע הקטגוריות. B: אותו דבר. | אין prompt לפני ההדלקה. תוך כ-דקה: `select state, apns_env from private.push_bindings order by created_at desc limit 2;` → שתי שורות `active`, `development`. | |
+| 1 | A: Settings → NOTIFICATIONS → להדליק → **Allow** בבקשת iOS. לוודא שארבע הקטגוריות נדלקו יחד וששמות במסך הנעילה כבויים. B: אותו דבר. | אין prompt לפני ההדלקה. תוך כ-דקה: `select state, apns_env from private.push_bindings order by created_at desc limit 2;` → שתי שורות `active`, `development`. | |
 | 2 | A ברקע (מסך הבית). B: לשלוח בקשת חברות לחשבון 1. | ב-A מגיעה התראה: **"New friend request"** (בלי שם). | |
 | 3 | A: להקיש על ההתראה. | האפליקציה נפתחת ומציגה את כרטיס בקשת החברות של חשבון 2 (נטען מהשרת). | |
 | 4 | A באפליקציה, במסך הבית של המשחק (לא בסיבוב). B: לשלוח הזמנה לדו-קרב. | **אין** banner של iOS; כרטיס הזמנה אחד בתוך האפליקציה (לא שניים, למרות push + Realtime). | |

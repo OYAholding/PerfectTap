@@ -81,8 +81,8 @@ Governing documents:
 ## 3. iOS behaviour (flag ON only)
 
 - **Never at launch:** no permission prompt and no registration until the user turns push on in Settings → NOTIFICATIONS. At launch the app re-registers only if the user opted in and iOS still allows notifications, which keeps the binding inside its 30-day window.
-- **Categories:** friend requests, duel invitations, invitation accepted, rematch. They are stored per account on the server and default to **off**. A missing row means everything is off.
-- **Show names on Lock Screen:** per device (per binding), default **off**. The Settings copy states that other players choose their usernames, and that names may keep appearing after an offline sign-out until the app is next opened online with that account signed in (at most 30 days; the deferred unregister runs at launch and on sign-in whatever the push opt-in state, F-D2-1).
+- **Categories:** friend requests, duel invitations, invitation accepted, rematch. They are stored per account on the server. Everything is **off** until the player turns the main switch on; a missing row means off. The first opt-in of an account turns the four on together (`init_push_preferences`, migration `20261220100000`, owner decision 2026-12-20). It never changes an existing row, so the main switch, a relaunch or another device cannot reset a choice. There is no marketing category; one would need its own explicit consent and must not join this set.
+- **Show names on Lock Screen:** per device (per binding), default **off**. The app remembers the choice per account and applies it to the new binding after the main switch is turned off and on; sign-out and account deletion forget it. The Settings copy states that other players choose their usernames, and that names may keep appearing after an offline sign-out until the app is next opened online with that account signed in (at most 30 days; the deferred unregister runs at launch and on sign-in whatever the push opt-in state, F-D2-1).
 - **Silent challenge:** handled in `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)`. Strict parsing: a payload that contains `kind` or `route`, or a malformed id or nonce, is ignored. The nonce is never logged.
 - **Opening rules (V3 §11.5):**
   - no session, another account, or a foreign `recipient_hint` → nothing is shown and the notification is removed;
@@ -138,7 +138,7 @@ Each step is a separate owner decision. Steps marked **[prepared]** are implemen
 
 **Supabase (Production, after review)**
 
-6. Apply migrations `20261212100000_push_notifications.sql` and `20261213100000_push_wake_pg_net.sql` (`supabase db push --linked`, dry run first).
+6. Apply migrations `20261212100000_push_notifications.sql`, `20261213100000_push_wake_pg_net.sql` and `20261220100000_push_first_enable.sql` (`supabase db push --linked`, dry run first).
 7. Set function secrets: `APNS_KEY_P8` (the .p8 contents, armor optional), `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC=com.perfecttap.app`, `PUSH_DISPATCH_SECRET` (≥ 32 random characters).
 8. Deploy `push-dispatch`.
 9. **[prepared]** `20261213100000_push_wake_pg_net.sql` enables `pg_net` and wires `private.push_wake()` to `net.http_post` (function URL, `x-push-dispatch-secret`, optional gateway bearer), reading everything from Supabase Vault by name (`perfecttap_push_dispatch_url`, `perfecttap_push_dispatch_secret`, `perfecttap_push_dispatch_bearer`). Without the URL + secret it stays on `pg_notify`. **Owner:** create the Vault entries (the actual switch) and verify through `net._http_response` (runbook §3.6–3.7), after the REST exposure check (§3.5). Kill switch: delete the URL entry.
@@ -154,7 +154,7 @@ Each step is a separate owner decision. Steps marked **[prepared]** are implemen
 **App release**
 
 14. **[prepared]** `PT_PUSH_ENABLED: "YES"` in Release and Release-IAP; `assert-built-flags.sh` enforces consistency (self-test `scripts/qa/test-assert-built-flags.sh`, now also run in CI job `ios-release-build`); `fastlane build` checks the signed IPA.
-15. App Store privacy answers: no new data types (the device token is used only for app functionality).
+15. App Store privacy answers: add the App Functionality purpose to Device ID (Linked); the device token is stored with the account (`docs/APP_PRIVACY_DECLARATION.he.md`).
 
 ## 7. How to run locally
 

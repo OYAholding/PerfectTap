@@ -2,7 +2,8 @@ PerfectTap 1.2.1 — what to test
 1. Update over 1.2.0: your account, coins, purchases, avatar and best scores are unchanged.
 2. New artwork: Home, Shop, Friends, Leaderboard, Game Over and the Revive screen.
 3. Beat a personal best: the celebration opens on Game Over and Continue closes it.
-4. Settings > NOTIFICATIONS: turn Push Notifications on, allow, turn on all four categories, lock the phone, and have a friend send a request or a duel invitation.
-5. Turn notifications off, or sign out: nothing more should arrive.
+4. Settings > NOTIFICATIONS: turn Push Notifications on and allow. All four categories should be on and Show names on Lock Screen off. Lock the phone and have a friend send a request or a duel invitation.
+5. Turn one category off, then turn the main switch off and on: your choices should be kept. While the main switch is off, or after you sign out, nothing should arrive.
 6. Friends and duels: invite, accept, play, rematch.
+7. Turn on Airplane Mode on the Home screen: "You're offline" appears, and leaves when you reconnect. It never appears during a round.
 Report anything odd via TestFlight feedback.

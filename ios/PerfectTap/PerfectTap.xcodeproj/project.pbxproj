@@ -52,6 +52,7 @@
 		2800BECF4FB6B796820036E9 /* UXGapsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02F07295017B543F0FDE0A3 /* UXGapsTests.swift */; };
 		29A44C05C9983AA05E748D5A /* boom_mode_great_v2.caf in Resources */ = {isa = PBXBuildFile; fileRef = 13D8CEF3774A936E88234677 /* boom_mode_great_v2.caf */; };
 		2A00C4BB7B0F223A21E4DC20 /* EffectsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3C61C2D6CAAA37EA4626FE /* EffectsSettings.swift */; };
+		2D5F651974C1BAB0129FAB20 /* ConnectivityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0759A66713259CD7B850F697 /* ConnectivityMonitor.swift */; };
 		2FA8C04EAB778F117B254D57 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = B289A741769EFDBBF2AD8D35 /* FeatureFlags.swift */; };
 		31BD88B1DE2FBB8BAF864B72 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7AFC096252F7B539008E384C /* FirebaseCore */; };
 		320C7F7B9FF18161121E7A26 /* ConsentManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D45C259C8B3C5D2524ABC5 /* ConsentManager.swift */; };
@@ -218,6 +219,7 @@
 		F4D548C50201AFAECE73483D /* FirebaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B7EA7D37E17D5DDA68AE21F /* FirebaseService.swift */; };
 		F4E3FE0F27DE5601F1B1A0DD /* CosmeticStudioShopSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 788832A8C3713EBCBE16BCDD /* CosmeticStudioShopSection.swift */; };
 		F55022E55FBC28603AED1AE8 /* CosmeticStudioFlag.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4107E17096D5BB0AE19BC15 /* CosmeticStudioFlag.swift */; };
+		F5B566E5ACF7B6F9917B7A1E /* ConnectivityMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF464667B149DB6D3E8B5167 /* ConnectivityMonitorTests.swift */; };
 		F6F38ED69C433FC79B3539CB /* purrfect_tap_lifeLost.caf in Resources */ = {isa = PBXBuildFile; fileRef = 9975A4C1B78D491CF7FD1EF7 /* purrfect_tap_lifeLost.caf */; };
 		F7835412804DA3C251A6B6D0 /* DailyRewardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9963C11FF9615A50E8DE1656 /* DailyRewardsView.swift */; };
 		F8154608370A753402EAA85E /* BestScoresCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA19D255686EF7749E31F0B2 /* BestScoresCard.swift */; };
@@ -263,6 +265,7 @@
 		0646B6981291830664A76E36 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		0699019BFFE748789531F6AD /* Achievement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Achievement.swift; sourceTree = "<group>"; };
 		071411261868190D26568A4B /* quack_attack_miss.caf */ = {isa = PBXFileReference; path = quack_attack_miss.caf; sourceTree = "<group>"; };
+		0759A66713259CD7B850F697 /* ConnectivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectivityMonitor.swift; sourceTree = "<group>"; };
 		08A15A51F4BB0D76740B9C26 /* PresentationComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationComponents.swift; sourceTree = "<group>"; };
 		08A4A1CF1221F95BF5131884 /* AuthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthViewModel.swift; sourceTree = "<group>"; };
 		09DE701071D3DBAE85A7BA9A /* LegalTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalTextView.swift; sourceTree = "<group>"; };
@@ -471,6 +474,7 @@
 		FCE2643327BE81FEC2028839 /* EconomyPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EconomyPresentationTests.swift; sourceTree = "<group>"; };
 		FD1CD086283F5F110D11B8C6 /* Monetization.AppStoreIAP.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Monetization.AppStoreIAP.xcconfig; sourceTree = "<group>"; };
 		FE97637FA2BE427FCBFC9DEC /* Monetization.Off.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Monetization.Off.xcconfig; sourceTree = "<group>"; };
+		FF464667B149DB6D3E8B5167 /* ConnectivityMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectivityMonitorTests.swift; sourceTree = "<group>"; };
 		FFDDF96A2FE4F1AB843E9BC0 /* Monetization.AppStoreIAPStaging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Monetization.AppStoreIAPStaging.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -567,6 +571,7 @@
 				AFD69ACB400AA474EEE0F414 /* AvatarIdentityTests.swift */,
 				F2754EC3C8C3DAFD69C770B5 /* BackendCodecTests.swift */,
 				443E680D3FDA294FEE80B8F3 /* BalancedEconomyTests.swift */,
+				FF464667B149DB6D3E8B5167 /* ConnectivityMonitorTests.swift */,
 				69354A2F4E975FB7571BF152 /* ConsentFlowTests.swift */,
 				CDC3A22C2B0142DE34A89A3D /* CosmeticAudioTests.swift */,
 				7478B988DDDC71BD138D7016 /* CosmeticEconomyHardeningTests.swift */,
@@ -894,6 +899,7 @@
 			isa = PBXGroup;
 			children = (
 				6BF658BB4F770D6CC6D27D2D /* AccountSession.swift */,
+				0759A66713259CD7B850F697 /* ConnectivityMonitor.swift */,
 				B7B07425B8A70FE0E40F1B61 /* GameplaySafety.swift */,
 			);
 			path = App;
@@ -1294,6 +1300,7 @@
 				F8154608370A753402EAA85E /* BestScoresCard.swift in Sources */,
 				4ED5A09B4310F29D9EBCAB36 /* BlockedPlayersView.swift in Sources */,
 				63F6DAC6EF1453A38CFB5F36 /* ChallengesView.swift in Sources */,
+				2D5F651974C1BAB0129FAB20 /* ConnectivityMonitor.swift in Sources */,
 				320C7F7B9FF18161121E7A26 /* ConsentManager.swift in Sources */,
 				B3C3E18B6D68240CEAA5054D /* CosmeticAudioRouting.swift in Sources */,
 				CD03A1DC91DE1790B7C7ACE7 /* CosmeticCatalog.swift in Sources */,
@@ -1424,6 +1431,7 @@
 				5074EF359C3BEB1CAE7B446C /* AvatarIdentityTests.swift in Sources */,
 				EE17B897592BE4BBDCEB18D7 /* BackendCodecTests.swift in Sources */,
 				F85622C6DD74A09BD1E9B723 /* BalancedEconomyTests.swift in Sources */,
+				F5B566E5ACF7B6F9917B7A1E /* ConnectivityMonitorTests.swift in Sources */,
 				4EB36449BD47BD8F7DF1D7BD /* ConsentFlowTests.swift in Sources */,
 				1056E68B2C75AE973B797190 /* CosmeticAudioTests.swift in Sources */,
 				E93F986911BF6F73ED3CE571 /* CosmeticEconomyHardeningTests.swift in Sources */,
