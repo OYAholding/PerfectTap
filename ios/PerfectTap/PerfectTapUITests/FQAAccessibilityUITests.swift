@@ -129,7 +129,7 @@ final class FQAAccessibilityUITests: XCTestCase {
         for _ in 0..<5 where !header.exists { app.swipeUp() }
         XCTAssertTrue(header.exists, "NOTIFICATIONS section missing with -PTPushEnabled")
         XCTAssertFalse(springboardAlertShown(), "a system alert appeared while showing the section")
-        shot("push-flag-on-settings-section")
+        shotPushSection("push-flag-on-settings-section")
         try audit("settings-push-section")
     }
 
@@ -140,11 +140,29 @@ final class FQAAccessibilityUITests: XCTestCase {
         let header = app.staticTexts["NOTIFICATIONS"]
         for _ in 0..<8 where !header.exists { app.swipeUp() }
         XCTAssertTrue(header.exists, "NOTIFICATIONS section missing at AX5")
-        shot("ax5-push-settings-section")
+        shotPushSection("ax5-push-settings-section")
         XCTAssertFalse(springboardAlertShown())
     }
 
     // MARK: Helpers
+
+    /// `exists` is also true for text below the fold, so scroll until it is really
+    /// on screen: first the main switch, then the end of the explanation under it.
+    /// At AX5 the two do not fit together on a small screen.
+    private func shotPushSection(_ name: String) {
+        let toggle = app.switches["settings.push.enabled"]
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Friend requests, duel invitations")).firstMatch
+        let bottom = app.windows.firstMatch.frame.maxY - 20
+        func scroll(until visible: () -> Bool) {
+            for _ in 0..<14 where !visible() { app.swipeUp(velocity: .slow) }
+        }
+        scroll { toggle.isHittable && toggle.frame.maxY <= bottom }
+        XCTAssertTrue(toggle.isHittable, "the push switch is not on screen")
+        shot(name)
+        scroll { note.exists && note.frame.maxY <= bottom }
+        XCTAssertTrue(note.exists && note.frame.maxY <= bottom, "the explanation is not fully on screen")
+        shot(name + "-explanation")
+    }
 
     private func audit(_ screen: String) throws {
         guard #available(iOS 17.0, *) else {

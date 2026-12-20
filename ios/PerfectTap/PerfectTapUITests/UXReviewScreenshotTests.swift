@@ -110,7 +110,9 @@ final class UXReviewScreenshotTests: XCTestCase {
             XCTAssertTrue(tap.waitForExistence(timeout: 10))
             sleep(4)
             // Timed: a miss never ends the round, so more taps reliably score more.
-            for _ in 0..<(round * 25 - 15) {
+            // The last round taps to the end: an earlier run on the same install may
+            // have left a best that the shorter rounds cannot beat.
+            for _ in 0..<(round == 4 ? 1_000 : round * 25 - 15) {
                 guard tap.exists else { break }
                 tap.tap()
             }
@@ -131,7 +133,7 @@ final class UXReviewScreenshotTests: XCTestCase {
             XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 10))
             app.buttons["HOME"].tap()
         }
-        XCTFail("no round beat an existing best in 4 rounds")
+        XCTFail("no round beat an existing best in 4 rounds (a high best left by earlier runs? uninstall the app first)")
     }
 
     /// Above the card, and at the very bottom, outside the safe area. Not in the
