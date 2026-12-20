@@ -20,8 +20,9 @@
 -- Stored avatars: the migration rewrote no row. A non-entitled id that was only
 -- filtered on read shows again immediately. One that was SAVED (or snapshotted into
 -- a duel / invitation / friend request) while the guards were on was stored as
--- 'avatar_default'; the original id was not kept anywhere, so this script cannot
--- restore it. The player can select it again; otherwise only a backup has it.
+-- 'avatar_default'; this script does not restore it. 20261220_avatar_restore.sql does,
+-- from the snapshot taken before the migrations (20261220_pre_upgrade_snapshot.sql).
+-- Without that snapshot only a full backup has the original id.
 -- Entitled avatars were never changed.
 --
 -- A 1.2.1 app keeps working: get_leaderboard_v2, get_period_leaderboard_v2,

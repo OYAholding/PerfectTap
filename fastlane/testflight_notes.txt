@@ -6,4 +6,6 @@ PerfectTap 1.2.1 — what to test
 5. Turn one category off, then turn the main switch off and on: your choices should be kept. While the main switch is off, or after you sign out, nothing should arrive.
 6. Friends and duels: invite, accept, play, rematch.
 7. Turn on Airplane Mode on the Home screen: "You're offline" appears, and leaves when you reconnect. It never appears during a round.
+8. REQUIRED, iPad: open the app fresh 10 times in portrait and 10 in landscape. Tap PLAY once as soon as it appears, go back Home and tap PLAY once more. Every single tap must open the mode list. If one does not, send a screen recording.
+9. REQUIRED, Wi-Fi without internet: join a router that has no internet, with cellular data off. Open Home, Shop, Friends and Leaderboard and play a round. Nothing may crash or load forever, and your score and coins must sync once when the internet returns. Tell us whether "You're offline" appeared.
 Report anything odd via TestFlight feedback.

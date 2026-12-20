@@ -79,3 +79,8 @@ Apple מאחדת את כל ה-privacy manifests שבתוך ה-build. ה-manifest
   - Settings → Privacy מציג Ad Tracking: Not allowed ו-**Privacy Choices**, שפותח את הטופס מחדש (ביטול הסכמה).
 - **אומת שוב ב-14.11.2026:** סטטוס "פורסמה", המתג פעיל, הודעה אחת פעילה (2 הצגות, שתיהן מבדיקות הסימולטור).
 - 🧪 לא נבדק במכשיר אמיתי באזור EEA.
+
+## בדיקה ב-20.12.2026 (דף ה-App Store הציבורי, us, גרסה 1.2.0)
+נקראה התווית המלאה, כולל מטרות. היא זהה לטבלה למעלה, ובנוסף **Purchase History → App Functionality, ‏Linked** כבר מוצג.
+‏Tracking: ‏Device ID בלבד. **Device ID → App Functionality עוד לא מופיע**; זה השינוי היחיד שנדרש ל-1.2.1.
+ה-API של Apple לא חושף את השאלון עצמו, ולכן המקור הוא הדף הציבורי.

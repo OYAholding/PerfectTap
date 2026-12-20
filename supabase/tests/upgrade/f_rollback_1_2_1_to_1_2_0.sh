@@ -32,7 +32,7 @@ for u in "$DB_URL" "$API"; do case "$u" in *127.0.0.1*|*localhost*) ;; *) echo "
 case "$DB_URL$API" in *[!0-9]556[0-9][0-9]*|*[!0-9]557[0-9][0-9]*) echo "refusing a shared stack (556xx/557xx)" >&2; exit 2;; esac
 for m in "${MIGS[@]}"; do [ -f "$WD/supabase/migrations/$m" ] || { echo "missing $m in $WD" >&2; exit 2; }; done
 [ "$(ls "$WD/supabase/migrations" | sort | tail -1)" = "${MIGS[${#MIGS[@]}-1]}" ] || { echo "unexpected migration after ${MIGS[${#MIGS[@]}-1]}" >&2; exit 2; }
-for f in push_containment push_reenable avatar_ownership_rollback; do [ -f "$RB/20261220_$f.sql" ] || { echo "missing rollback file $f in $RB" >&2; exit 2; }; done
+for f in push_containment push_reenable avatar_ownership_rollback pre_upgrade_snapshot player_data_check avatar_restore; do [ -f "$RB/20261220_$f.sql" ] || { echo "missing rollback file $f in $RB" >&2; exit 2; }; done
 
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "ok - $1"; }
@@ -160,6 +160,14 @@ FORGER_SAVE="select public.save_profile('{\"username\":\"legacy_forger\",\"avata
 FORGER_ROW="select jsonb_build_object('data', d.data, 'profile', to_jsonb(p) - 'updated_at') from private.profile_data d join public.profiles p on p.id = d.id where d.id = '$FORGER'"
 # Control: what this save stores on 1.2.0 (rolled back, so nothing is kept).
 as_user "$FORGER" "$FORGER_SAVE reset role; $FORGER_ROW; rollback; begin;" | tail -1 > "$OUT/forger_save_1_2_0.json"
+# Player data to compare and to restore from (the operator runs this before the migrations).
+CHECK_SQL_FILE="$RB/20261220_player_data_check.sql"
+check_data() { "${PSQL[@]}" -tA "$@" | awk -F'|' 'NF == 2 { n++; if ($2 != 0) d = d $1 "=" $2 "; " } END { print n " checks: " (d == "" ? "no difference" : d) }'; }
+same_data() { local got; got=$(check_data -f "$CHECK_SQL_FILE" 2>&1); [ "$got" = "7 checks: no difference" ] && ok "player data $1: items, purchases, balances, bests and duels as in the snapshot" || bad "player data $1: $got"; }
+run_rb pre_upgrade_snapshot first
+run_rb pre_upgrade_snapshot second
+is "the snapshot holds every profile" "select (select count(*) from private.pre_upgrade_1_2_1) = (select count(*) from public.profiles)" t
+is "no API role can read the snapshot" "select bool_or(has_table_privilege(r, 'private.pre_upgrade_1_2_1', 'SELECT')) from unnest(array['anon', 'authenticated', 'service_role']) r" f
 "${PSQL[@]}" -f "$HERE/f_rollback_catalog.psql"
 N_OBJ=$(q "select rollback_check.capture('v120')"); N_ROWS=$(q "select rollback_check.snap_rows()")
 echo "# snapshot of 1.2.0: $N_OBJ catalog entries, $N_ROWS rows"
@@ -186,6 +194,23 @@ triggers() { # enabled letter → the nine 1.2.1 triggers on 1.2.0 tables
 added_sql() { echo "select string_agg(obj, E'\\n' order by obj collate \"C\") from rollback_check.added_on_existing('v120', '$1')"; }
 is "and add exactly nine triggers to 1.2.0 tables" "$(added_sql v121)" "$(triggers O)"
 is "the migrations change no existing row" "select count(*) from rollback_check.lost_rows()" 0
+
+same_data "after the migrations"
+OWNER=b4b40000-0000-0000-0000-000000000001; BUYER=b4b40000-0000-0000-0000-000000000005
+# Control: each kind of loss is detected (rolled back, nothing is kept).
+LOSS=$(check_data -c "begin; set local session_replication_role = replica;
+  update private.profile_data set data = jsonb_set(data, '{owned_items}', '[]') where id = '$OWNER';
+  update private.economy set confirmed_balance = 0 where user_id = '$BUYER';
+  delete from private.economy_events where user_id = '$BUYER';
+  update public.leaderboard_scores set score = 1 where user_id = '$OWNER';
+  update private.pre_upgrade_1_2_1 set purchases = '{gone}', premium_items = '{gone}', best_scores = '{\"classic\": 9999999}' where user_id = '$BUYER';
+  delete from public.duels where id = 'b4b4d000-0000-0000-0000-000000000002'" -c "$(sed -e '/^begin transaction read only;$/d' -e '/^commit;$/d' -e '/^--/d' "$CHECK_SQL_FILE")" -c rollback)
+echo "# control: $LOSS"
+for w in 'owned item missing=1' 'purchase missing=1' 'ad removal or premium item missing=1' 'personal best lower or missing=1' 'balance lower without an economy event=1' 'leaderboard score lower or missing=1' 'completed duel missing=2'; do
+  case "$LOSS" in *"$w"*) ok "the data check detects: $w";; *) bad "the data check misses: $w";; esac
+done
+if rollback_file pre_upgrade_snapshot late; then bad "a snapshot after the migrations must be refused"; else ok "a snapshot after the migrations is refused"; fi
+if rollback_file avatar_restore early; then bad "an avatar restore with the guards on must be refused"; else ok "an avatar restore with the guards on is refused"; fi
 
 echo "== point 2: after the migrations"
 probe migrated
@@ -297,7 +322,24 @@ echo "== point 3: after the rollback"
 probe rolledback
 same_probe before rolledback
 [ "$(direct_avatar "$VTOKEN")" = 200 ] && ok "profiles.avatar is readable again" || bad "profiles.avatar after the rollback"
-[ "$(shown)" = "avatar_ghost/avatar_ghost avatar_default/avatar_default" ] && ok "a filtered avatar is shown again; one saved under 1.2.1 stays default (not recoverable)" || bad "shown after rollback: $(shown)"
+[ "$(shown)" = "avatar_ghost/avatar_ghost avatar_default/avatar_default" ] && ok "a filtered avatar is shown again; one saved under 1.2.1 stays default until the restore" || bad "shown after rollback: $(shown)"
+same_data "after the rollback"
+# An owner who picked the default themself keeps it.
+as_user "$OWNER" "select public.save_profile('{\"username\":\"legacy_owner\",\"avatar\":\"avatar_default\",\"equipped_avatar\":\"avatar_default\"}'::jsonb) is not null;" > /dev/null
+OTHERS_SQL="select md5(string_agg(to_jsonb(p)::text || coalesce(to_jsonb(d)::text, ''), '|' order by p.id)) from public.profiles p left join private.profile_data d on d.id = p.id where p.id <> '$FORGER'"
+OTHERS=$(q "$OTHERS_SQL"); MONEY_SQL="select md5(string_agg(to_jsonb(e)::text, '|' order by user_id)) from private.economy e"; MONEY=$(q "$MONEY_SQL")
+for i in first second; do
+  run_rb avatar_restore $i
+  [ "$(shown)" = "$SHOWN_120" ] && ok "($i) the avatar replaced under 1.2.1 is back from the snapshot" || bad "($i) shown after the restore: $(shown)"
+  is "($i) all four avatar fields equal the snapshot" "select p.avatar = s.avatar and p.public_data->'equipped_avatar' = s.public_equipped and d.data->'avatar' = s.data_avatar and d.data->'equipped_avatar' = s.data_equipped from private.pre_upgrade_1_2_1 s join public.profiles p on p.id = s.user_id join private.profile_data d on d.id = s.user_id where s.user_id = '$FORGER'" t
+  is "($i) no other profile changes, also not an owner's own choice of the default" "$OTHERS_SQL" "$OTHERS"
+  is "($i) no balance or purchase state changes" "$MONEY_SQL" "$MONEY"
+done
+grep -qE '^ +0 \| +0$' "$OUT/avatar_restore.second.txt" && ok "the second restore finds nothing to do" || bad "second restore output"
+same_data "after the restore"
+JUNK=b4b40000-0000-0000-0000-000000000004
+q "select public.purge_account_data('$JUNK'); delete from auth.users where id = '$JUNK'" > /dev/null
+is "deleting an account also deletes its snapshot row" "select count(*) from private.pre_upgrade_1_2_1 where user_id = '$JUNK'" 0
 as_user "$FORGER" "$FORGER_SAVE" > /dev/null
 [ "$(shown)" = "$SHOWN_120" ] && ok "re-opened as documented: an unowned avatar can be saved and is shown" || bad "save after rollback: $(shown)"
 is "1.2.0 rematches and invites queue nothing" "select count(*) from private.push_deliveries where purpose = 'alert' and status in ('queued', 'claimed', 'failed_retry')" 0
