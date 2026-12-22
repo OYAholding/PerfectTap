@@ -42,6 +42,8 @@
 -- plaintext nonces are cleared on every terminal path, enforced by a trigger
 -- and a CHECK.
 -- ============================================================================
+-- Never queue players behind a long transaction (see 20261210100000).
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------------------
 -- A. Tables

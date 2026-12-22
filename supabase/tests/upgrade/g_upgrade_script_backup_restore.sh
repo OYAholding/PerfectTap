@@ -48,16 +48,35 @@ no_ apply "apply refuses without the confirmation variable" a1 "PT_CONFIRM_PRODU
 export PT_CONFIRM_PRODUCTION=yes
 no_ apply "apply refuses without a fresh backup" a2 "no backup"
 PT_SUPPORT_DB_URL="postgresql://u:p@db.example.com:5432/postgres" no_ preflight "a foreign address is refused" a3 "REFUSING"
+for pw in '[secretpw]' 'secret#pw' 'secret/pw'; do
+  PT_SUPPORT_DB_URL="${DB/postgres:postgres@/postgres:$pw@}" no_ preflight "an unreadable password stops the tool: $pw" a6 "percent-encode"
+  if grep -qF "$pw" "$TMP/a6.log"; then bad "the password was printed"; fi
+done
 yes_ preflight "preflight finds exactly the five migrations" p1
 digest > "$TMP/before.txt"
 yes_ backup "encrypted backup, read back and counted" b1
 FILE="$(cat "$TMP/backups/last-backup-local")"
 [ "$(stat -f %Lp "$FILE" 2>/dev/null || stat -c %a "$FILE")" = 600 ] && ok "the backup file is private to its owner" || bad "backup file mode"
 grep -aqE "viewer_up|PGDMP" "$FILE" && bad "the backup file is readable as plain text" || ok "the backup file is encrypted"
-[ "$(find "$TMP/backups" -type f | wc -l | xargs)" = 3 ] && ok "no unencrypted copy is left" || bad "unexpected files in the backup folder"
+[ "$(find "$TMP/backups" -type f | wc -l | xargs)" = 5 ] && ok "no unencrypted copy is left" || bad "unexpected files in the backup folder"
+no_ apply "apply refuses a backup that was not rehearsed" r0 "did not pass the rehearsal"
+REH="$REPO/scripts/release/rehearse-1.2.1.sh"
+if PT_BACKUP_PASSPHRASE="not-the-passphrase" "$REH" "$FILE" > "$TMP/r1.log" 2>&1; then bad "a wrong passphrase must fail"; else ok "the rehearsal fails with a wrong passphrase"; fi
+[ -f "$FILE.rehearsed" ] && bad "a failed rehearsal left a pass mark" || ok "a failed rehearsal leaves no pass mark"
+if PT_REHEARSAL_CONTROL=1 "$REH" "$FILE" > "$TMP/r2.log" 2>&1; then ok "offline rehearsal: restore, upgrade, new activity, full rollback"; else bad "offline rehearsal"; fi
+sed 's/^/#   /' "$TMP/r2.log"
+grep -qE "every avatar is back \([1-9]" "$TMP/r2.log" && ok "the rehearsal really restored an avatar" || bad "no avatar was restored in the rehearsal"
+[ "$(docker ps -a --format '{{.Names}}' | grep -c perfecttap-rehearsal)" = 0 ] && ok "no rehearsal container is left" || bad "rehearsal container left"
+no_ cleanup "cleanup refuses before a successful apply" cl0 "the backups stay"
 cp "$FILE" "$TMP/keep"; printf x >> "$FILE"
 no_ apply "apply refuses a changed backup file" a4 "changed or is missing"
 cp "$TMP/keep" "$FILE"
+psql "$DB" -X -q -c "begin; lock table public.profiles in row exclusive mode; select pg_sleep(20); rollback" >/dev/null 2>&1 & HOLDER=$!
+sleep 1; T0=$SECONDS
+no_ apply "a busy table: the migration gives up instead of making players wait" lk "lock timeout"
+[ $((SECONDS - T0)) -lt 15 ] && ok "and it gives up quickly ($((SECONDS - T0))s)" || bad "it waited $((SECONDS - T0))s"
+wait "$HOLDER" || true
+[ "$(q "select count(*) from supabase_migrations.schema_migrations where version >= '20261210100000'")" = 0 ] && ok "nothing was installed" || bad "partly installed after the lock timeout"
 psql "$ADMIN" -X -q -v ON_ERROR_STOP=1 -c "create function public.pt_break() returns event_trigger language plpgsql as \$\$ begin
   if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212100000') then raise exception 'forced failure'; end if; end \$\$" \
   -c "create event trigger pt_break on ddl_command_start execute function public.pt_break()" >/dev/null
@@ -65,10 +84,22 @@ no_ apply "a failure in the fourth migration stops apply with instructions" f1 "
 grep -q "OK check: 0 affected" "$TMP/f1.log" && ok "player data is checked after the partial run" || { bad "no data check after the partial run"; tail -12 "$TMP/f1.log" | sed 's/^/#   /'; }
 [ "$(q "select count(*) from supabase_migrations.schema_migrations where version >= '20261210100000'")" = 3 ] && ok "exactly three migrations are recorded" || { bad "recorded migrations after the failure"; q "select version from supabase_migrations.schema_migrations where version >= '20261210100000'" | sed 's/^/#   /'; }
 psql "$ADMIN" -X -q -v ON_ERROR_STOP=1 -c "drop event trigger pt_break" -c "drop function public.pt_break()" >/dev/null
+no_ backup "a new backup in the middle of the upgrade is refused" b2 "already installed"
 yes_ preflight "preflight recognises the partial upgrade" p3
 yes_ apply "apply: the original snapshot, five migrations, 0 affected accounts, push off" a5
 grep -q "OK push is still off" "$TMP/a5.log" && ok "push stays off after the migrations" || bad "push state after the migrations"
 yes_ check "check can be run again" c1
+rm "$TMP/backups/applied-local"
+yes_ apply "apply finishes the checks when all five are in but it was cut off" a7
+[ -f "$TMP/backups/applied-local" ] && ok "the successful apply is recorded" || bad "applied mark"
+yes_ cleanup "cleanup keeps the backup during the 14 days" cl1; grep -q "^KEEP" "$TMP/cl1.log" && ok "it says so" || bad "cleanup wording"
+cp -p "$TMP/backups/last-backup-local" "$TMP/lb"; mkdir "$TMP/old"; cp -p "$TMP/backups"/perfecttap-local-* "$TMP/old/"
+touch -t "$(date -v-15d +%Y%m%d%H%M)" "$TMP/backups/applied-local" "$TMP/backups"/perfecttap-local-*
+yes_ cleanup "after 14 days cleanup lists the files and deletes nothing" cl2
+[ "$(ls "$TMP/backups" | grep -c '^perfecttap-local-')" = 5 ] && ok "nothing was deleted without the confirmation" || bad "cleanup deleted early"
+export PT_CONFIRM_DELETE=yes; yes_ cleanup "with the confirmation it deletes them" cl3; unset PT_CONFIRM_DELETE
+[ "$(ls "$TMP/backups" | grep -c '^perfecttap-local-')" = 0 ] && ok "the expired backup is gone" || bad "expired files left"
+cp -p "$TMP/old"/* "$TMP/backups/"
 grep -q "keeping the one made before" "$TMP/a5.log" && ok "the second apply keeps the first snapshot" || bad "snapshot on resume"
 no_ preflight "preflight refuses once the migrations are in" p2 "pending migrations are"
 

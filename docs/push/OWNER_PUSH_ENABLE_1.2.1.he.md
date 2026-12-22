@@ -161,9 +161,10 @@ show log_statement;   -- חייב להיות none או ddl, לא all (אחרת �
 ```sh
 scripts/release/upgrade-1.2.1.sh preflight    # קריאה בלבד
 scripts/release/upgrade-1.2.1.sh backup       # גיבוי מוצפן; קריאה בלבד בשרת
+scripts/release/rehearse-1.2.1.sh <הקובץ>     # חזרה גנרלית מקומית, בלי רשת
 PT_CONFIRM_PRODUCTION=yes scripts/release/upgrade-1.2.1.sh apply
 ```
-הכלי מסרב להמשיך אם זה לא פרויקט PerfectTap, אם אין גיבוי מהשעתיים האחרונות, אם ממתינה מיגרציה שאינה אחת מהחמש, אם תוכן הקבצים שונה ממה שנסקר, או אם כבר יש רשומות Push ב-Vault. אם הוא נעצר באמצע: `ROLLBACK_1.2.1.he.md`. `apply` מצלם את מצב השחקנים, מריץ את המיגרציות ובודק את הנתונים.
+הכלי מסרב להמשיך אם זה לא פרויקט PerfectTap, אם אין גיבוי מהשעתיים האחרונות שעבר את החזרה הגנרלית, אם ממתינה מיגרציה שאינה אחת מהחמש, אם תוכן הקבצים שונה ממה שנסקר, או אם כבר יש רשומות Push ב-Vault. אם הוא נעצר באמצע: `ROLLBACK_1.2.1.he.md`. `apply` מצלם את מצב השחקנים, מריץ את המיגרציות ובודק את הנתונים.
 הרשימה המלאה, ורק היא:
 `20261210100000_avatar_ownership` · `20261211100000_economy_event_status` · `20261212100000_push_notifications` · `20261213100000_push_wake_pg_net` · `20261220100000_push_first_enable`.
 השתיים הראשונות לא קשורות ל-push ומותקנות יחד עם השאר.

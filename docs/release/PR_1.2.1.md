@@ -37,7 +37,9 @@ Three independent reviews (server, iOS, then the fixes themselves) found no bloc
 
 Known and not changed: an "accepted" alert expires with the invitation (10 minutes), and a lost confirmation reply followed by an offline sign-out leaves the server binding until it expires.
 
-`scripts/release/upgrade-1.2.1.sh` (backup, snapshot, migrations, data check) and `scripts/release/push-secrets.sh` were added for the operator. The upgrade tool accepts only the reviewed SQL, resumes after a partial failure, and was tested locally with a forced failure in the fourth migration and a full restore of its backup (20/20). Neither has run against production.
+`scripts/release/upgrade-1.2.1.sh` (backup, snapshot, migrations, data check) and `scripts/release/push-secrets.sh` were added for the operator. The upgrade tool accepts only the reviewed SQL, resumes after a partial failure, and was tested locally with a forced failure in the fourth migration and a full restore of its backup. Neither has run against production.
+
+`scripts/release/rehearse-1.2.1.sh` restores the encrypted backup into a throw-away Postgres container with no network, compares every row with the backup, applies the five migrations, adds new player activity, runs the full rollback and checks that old and new data are intact. `apply` refuses a backup that did not pass it. Both push and avatar migrations now set a 5 s `lock_timeout`, so they give up instead of making players wait. Plan, exclusions and restore steps: `docs/release/BACKUP_1.2.1.he.md`. Tested on synthetic data only (42/42); an independent review found one leak risk for an unusual database password and smaller gaps, all fixed.
 
 ## Local results
 UI, StoreKit and performance as tested at `77c2d37`. Unit, database, upgrade and rollback were run again on `a7f6745`, after the review fixes, with 6 UI tests of the shop, cards and Friends (6/6).

@@ -22,6 +22,9 @@
 -- only on the next write by their normal path; reads are filtered from now on.
 -- Completed-duel snapshots are history and are never rewritten.
 -- ============================================================================
+-- Triggers on live tables need a short lock. Give up (and roll this file back) instead
+-- of making players wait behind a long transaction; the upgrade can then be repeated.
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------------------
 -- A. Catalog
