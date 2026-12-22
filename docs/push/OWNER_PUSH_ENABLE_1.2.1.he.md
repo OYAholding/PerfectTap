@@ -149,6 +149,14 @@ unset ANON_JWT
 
 ## 3. Supabase (Production, אחרי סקירת המיזוג)
 
+**הדרך הקצרה (מחליפה את 3.3 עד 3.7):** אחרי המיגרציות ופריסת הפונקציה, פקודה אחת. היא יוצרת סוד אקראי, מזינה את הסודות, יוצרת את רשומות ה-Vault ועושה קריאת בדיקה. אם התשובה אינה `200`, היא מכבה את Push שוב.
+```sh
+scripts/release/push-enable.sh check                                                  # קריאה בלבד
+PT_CONFIRM_PRODUCTION=yes scripts/release/push-enable.sh on '<נתיב>/AuthKey_<KEY_ID>.p8'
+PT_CONFIRM_PRODUCTION=yes scripts/release/push-enable.sh off                          # כיבוי מיידי
+```
+`200` לא מוכיח שהמפתח של Apple תקין. ההוכחה היא התראה אמיתית בין שני מכשירים (§4).
+
 כל הפקודות עם `<PROJECT_REF>` = ה-ref של פרויקט ה-Production (`supabase/.perfecttap-ref`).
 
 ### 3.1 בדיקה מקדימה (residual 9)

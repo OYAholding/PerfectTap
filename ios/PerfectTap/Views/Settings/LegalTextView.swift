@@ -86,6 +86,8 @@ Website: https://oyaholding.github.io/PerfectTap/
 Depending on how you use the Service, we may collect the following categories of information:
 
 a. Information You Provide
+• Name or username
+• Email address, if you create or link an account
 • Messages or inquiries you send to us
 • Feedback you voluntarily provide
 • Information you provide when contacting us regarding support, purchases, bugs, or account-related issues
@@ -94,6 +96,7 @@ b. Gameplay and App Usage Data
 We may collect information about how you interact with the game, such as:
 • game progress
 • scores
+• friends, friend requests and duels
 • coins, rewards, skins, unlocks, and in-game items
 • gameplay settings and preferences
 • session activity
@@ -177,6 +180,10 @@ We retain information only for as long as reasonably necessary for purposes such
 • complying with legal, tax, accounting, and regulatory obligations
 
 Retention periods may vary depending on the type of information and applicable law.
+
+Completed duels stay in both players' match history. Unfinished duels are deleted after 7 days, and duel invitations and answered friend requests after 30 days. After you turn notifications off or sign out, the device's push notification token is kept for up to 180 days and then deleted.
+
+You can delete your account in the app under Settings → Delete Account. Your account, profile, progress, scores and friendships are then deleted, and your name in other players' match history is replaced with "Deleted player". Some limited records remain without your account: App Store transactions, push notification tokens for up to 180 days, and internal identifiers kept to prevent abuse and to stop deleted data from being restored.
 
 We may keep backup copies of our game backend for a limited time, only to recover from failures. Data of a deleted account can remain in a backup until that backup is deleted.
 

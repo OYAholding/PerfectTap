@@ -103,6 +103,25 @@ cp -p "$TMP/old"/* "$TMP/backups/"
 grep -q "keeping the one made before" "$TMP/a5.log" && ok "the second apply keeps the first snapshot" || bad "snapshot on resume"
 no_ preflight "preflight refuses once the migrations are in" p2 "pending migrations are"
 
+# The operator commands: rollback steps through the tool, and the push switch (database part).
+rb() { local want=$1 name=$2 rc=0; shift 2; "$UP" rollback "$@" > "$TMP/rb.log" 2>&1 || rc=$?; [ $rc = "$want" ] && ok "$name" || { bad "$name (rc=$rc)"; tail -4 "$TMP/rb.log" | sed 's/^/#   /'; }; }
+( unset PT_CONFIRM_PRODUCTION; rb 2 "rollback refuses without the confirmation" contain 'kit rollback test'; [ "$FAIL" = 0 ] ) && PASS=$((PASS+1)) || bad "rollback confirmation"
+export PT_CONFIRM_PRODUCTION=yes
+rb 2 "rollback refuses an unknown step" everything 'kit rollback test'
+rb 2 "rollback refuses without a reason" contain ''
+PUSHSW="$REPO/scripts/release/push-enable.sh"; export PT_PUSH_LOCAL_URL="$DB"
+"$PUSHSW" check > "$TMP/ps1.log" 2>&1 && grep -q "Push is OFF" "$TMP/ps1.log" && ok "push switch: check says OFF" || { bad "push switch check"; tail -4 "$TMP/ps1.log" | sed 's/^/#   /'; }
+: > "$TMP/AuthKey_TESTTEST12.p8"
+if "$PUSHSW" on "$TMP/AuthKey_TESTTEST12.p8" > "$TMP/ps2.log" 2>&1; then bad "push switch reported success without a 200"; else grep -q "Push is off again" "$TMP/ps2.log" && ok "push switch: a failed test call turns push off again" || { bad "push switch failure path"; tail -4 "$TMP/ps2.log" | sed 's/^/#   /'; }; fi
+[ "$(q "select count(*) from vault.secrets where name = 'perfecttap_push_dispatch_url'")" = 0 ] && ok "push switch: the URL record is gone" || bad "URL record left"
+"$PUSHSW" off > "$TMP/ps3.log" 2>&1 && ok "push switch: off can be repeated" || bad "push switch off"
+unset PT_PUSH_LOCAL_URL
+rb 0 "rollback contain runs through the tool" contain 'kit rollback test'
+rb 0 "rollback avatar runs through the tool" avatar 'kit rollback test'
+rb 0 "rollback restore runs through the tool" restore 'kit rollback test'
+unset PT_CONFIRM_PRODUCTION
+yes_ check "player data is intact after the rollback" c9
+
 "${SB[@]}" db reset --local >/dev/null 2>&1
 PGOPTIONS='-c session_replication_role=replica' psql "$ADMIN" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ declare s text; begin
   select string_agg(format('%I.%I', schemaname, tablename), ', ') into s from pg_tables

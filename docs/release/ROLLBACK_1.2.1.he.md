@@ -13,6 +13,19 @@
 
 מריצים מתיקיית הפרויקט, רק אחרי שווידאתם שזה פרויקט PerfectTap (ה-ref זהה לקובץ `supabase/.perfecttap-ref`). כתובת בסיס הנתונים נמצאת ב-`PT_SUPPORT_DB_URL`, כמו בשאר כלי התמיכה. היא כוללת סיסמה, ולכן לא מדביקים אותה בצ'אט. ב-`ticket` כותבים מספר או שם קצר בלי רווחים, וב-`reason` סיבה של 10 תווים לפחות.
 
+**הדרך הקצרה, בלי סיסמה** (ה-CLI המחובר מנפיק כניסה זמנית, והכלי בודק שזה פרויקט PerfectTap ושהקבצים לא השתנו):
+
+```sh
+export PT_SUPPORT_DB_URL=linked PT_CONFIRM_PRODUCTION=yes
+scripts/release/upgrade-1.2.1.sh rollback contain  '<הסיבה>'   # א׳
+scripts/release/upgrade-1.2.1.sh rollback avatar   '<הסיבה>'   # ב׳
+scripts/release/upgrade-1.2.1.sh rollback restore  '<הסיבה>'   # ו׳, רק אחרי ב׳
+scripts/release/upgrade-1.2.1.sh rollback reenable '<הסיבה>'   # ג׳
+scripts/release/upgrade-1.2.1.sh check                         # ה׳
+```
+
+אותן פקודות עם כתובת מלאה (`linked` לא עובד איתן):
+
 ```sh
 # א׳ — עצירת Push
 psql "$PT_SUPPORT_DB_URL" -X -v ON_ERROR_STOP=1 -v operator=owner -v ticket=RB-1 -v reason='<הסיבה>' -f supabase/rollback/20261220_push_containment.sql

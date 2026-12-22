@@ -9,6 +9,8 @@
 #   PT_CONFIRM_PRODUCTION=yes scripts/release/upgrade-1.2.1.sh apply
 #                                                   # snapshot -> five migrations -> player data check
 #   scripts/release/upgrade-1.2.1.sh check          # read-only: player data against the snapshot
+#   PT_CONFIRM_PRODUCTION=yes scripts/release/upgrade-1.2.1.sh rollback <contain|avatar|restore|reenable> '<reason>'
+#                                                   # one reviewed file of ROLLBACK_1.2.1.he.md (א׳, ב׳, ו׳, ג׳)
 #
 # If `apply` stops in the middle, fix the cause and run `apply` again (no new backup): it
 # keeps the original backup and snapshot and installs only the migrations that are still missing.
@@ -56,7 +58,7 @@ if [[ "${1:-}" == __dump ]]; then   # called by backup() inside its database sna
 fi
 
 step="${1:-}"
-case "$step" in preflight|backup|apply|check|cleanup) ;; *) sed -n '2,30p' "$0"; exit 2;; esac
+case "$step" in preflight|backup|apply|check|rollback|cleanup) ;; *) sed -n '2,34p' "$0"; exit 2;; esac
 [[ "$step" == cleanup || -n "${PT_SUPPORT_DB_URL:-}" ]] || die "set PT_SUPPORT_DB_URL (database connection string)"
 case "$DIR/" in "$PWD"/*) die "the backup folder is inside the repo";; esac
 case "$DIR/" in *"/Mobile Documents/"*|*/CloudStorage/*|*/Dropbox/*) die "the backup folder is synced to a cloud service";; esac
@@ -262,13 +264,15 @@ apply() {
     echo "OK snapshot: keeping the one made before the first migration"
   fi
   local pushed=yes
-  if [[ $RESUME != finish ]]; then supabase db push "${PUSH[@]}" --yes || pushed=no; login; fi
+  if [[ $RESUME != finish ]]; then supabase db push "${PUSH[@]}" --yes || pushed=no; fi
   if [[ $pushed == no ]]; then
-    echo "STOPPED: the migrations did not finish. Recorded on the server:" >&2
+    echo "STOPPED: the migrations did not finish. Do not open 1.2.1. Recorded on the server:" >&2
+    login
     q "select version from supabase_migrations.schema_migrations where version = any(string_to_array('$EXPECTED',' ')) order by 1" >&2 || true
     ( check ) || true
     die "do not open 1.2.1. Fix the cause and run apply again, or follow ROLLBACK_1.2.1.he.md"
   fi
+  login
   [[ "$(q "select count(*) from supabase_migrations.schema_migrations where version = any(string_to_array('$EXPECTED',' '))")" == 5 ]] \
     || die "not all five migrations are recorded"
   echo "OK migrations: all five recorded"
@@ -280,4 +284,17 @@ apply() {
   echo "Next: test the live 1.2.0 app now (sign in, save, friends, duel, leaderboard)."
 }
 
-"$step"
+rollback() {   # the reviewed files only; each is one transaction and may run again
+  [[ "${PT_CONFIRM_PRODUCTION:-}" == yes ]] || die "set PT_CONFIRM_PRODUCTION=yes"
+  [[ "$(content_sha)" == "$CONTENT" ]] || die "the migration or rollback files are not the reviewed ones"
+  local file
+  case "${1:-}" in
+    contain) file=push_containment;; avatar) file=avatar_ownership_rollback;;
+    restore) file=avatar_restore;; reenable) file=push_reenable;; *) die "say which: contain, avatar, restore or reenable";;
+  esac
+  [[ ${#2} -ge 10 ]] || die "give a reason of 10 characters or more"
+  psql "$URL" -X -v ON_ERROR_STOP=1 -v operator=owner -v ticket=RB-1 -v reason="$2" -f "$RB/20261220_$file.sql" || die "$file did not run; nothing changed"
+  echo "OK rollback step: $file"
+}
+
+"$step" "${2:-}" "${3:-}"

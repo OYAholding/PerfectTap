@@ -275,12 +275,10 @@ final class LiveConsentEnvironment: ConsentEnvironment {
     }
 
     var canRequestAds: Bool { info.canRequestAds }
-    var consentRequiredRegion: Bool {
-        switch info.consentStatus {
-        case .required, .obtained: return true
-        default: return false
-        }
-    }
+    var consentRequiredRegion: Bool { Self.consentRequired(info.consentStatus) }
+    /// Only Google's explicit "not required" counts as outside a regulated region. While the
+    /// status is unknown (first launch with no answer from Google) analytics stay off.
+    nonisolated static func consentRequired(_ status: UserMessagingPlatform.ConsentStatus) -> Bool { status != .notRequired }
     var privacyOptionsRequired: Bool { info.privacyOptionsRequirementStatus == .required }
     /// IAB TCF v2 string written by UMP: position 1 = Purpose 1 (store/access info on device).
     var storageConsent: Bool {
