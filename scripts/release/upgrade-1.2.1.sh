@@ -2,6 +2,8 @@
 # PerfectTap 1.2.1 database upgrade, one step at a time (approval ב1).
 #
 #   export PT_SUPPORT_DB_URL='postgresql://...'     # owner only; never in chat or git
+#                                                   # or PT_SUPPORT_DB_URL=linked: no password; the signed-in
+#                                                   # Supabase CLI issues a short-lived login for each step
 #   scripts/release/upgrade-1.2.1.sh preflight      # read-only: target, CLI, exactly five pending migrations
 #   scripts/release/upgrade-1.2.1.sh backup         # read-only on the server: encrypted dump, then checks the file
 #   PT_CONFIRM_PRODUCTION=yes scripts/release/upgrade-1.2.1.sh apply
@@ -69,12 +71,33 @@ else
   # shellcheck source=../lib/perfecttap-target.sh
   source scripts/lib/perfecttap-target.sh
   REF="$(resolve_perfecttap_ref "")"
-  [[ "$step" == cleanup || "$URL" == *"$REF"* ]] || die "PT_SUPPORT_DB_URL is not the PerfectTap project $REF"
+  [[ "$step" == cleanup || "$URL" == linked || "$URL" == *"$REF"* ]] || die "PT_SUPPORT_DB_URL is not the PerfectTap project $REF"
   [[ "$step" == cleanup ]] || verify_perfecttap_target "$REF"
 fi
 STAMP="$DIR/last-backup-$REF"
 # The password goes to the tools through the environment, not on their command line.
-if [[ "$step" != cleanup ]]; then
+# linked: the CLI's own temporary login (valid for minutes, member of postgres). Each CLI
+# database command replaces it, so login() runs again after them.
+PUSH=()
+login() {
+  [[ "${LINKED:-}" == yes ]] || return 0
+  local creds
+  creds="$(supabase db dump --linked --project-ref "$REF" --dry-run 2>/dev/null | PT_REF="$REF" python3 -c '
+import os, re, shlex, sys
+v = dict(re.findall(r"^export (PG[A-Z]+)=\"(.*)\"$", sys.stdin.read(), re.M)); ref = os.environ["PT_REF"]
+if not all(v.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD")): sys.exit(1)
+if ref not in v["PGHOST"] + v["PGUSER"] or v["PGPORT"] != "5432": sys.exit(1)
+print("export PGPASSWORD=" + shlex.quote(v["PGPASSWORD"]))
+print("URL=" + shlex.quote("postgresql://%s@%s:5432/postgres" % (v["PGUSER"], v["PGHOST"])))')" \
+    || die "the Supabase CLI did not issue a login for $REF"
+  eval "$creds"
+  export PGSSLMODE=require PGOPTIONS="-c role=postgres"
+}
+if [[ "$step" != cleanup && "$REF" != local && "$URL" == linked ]]; then
+  LINKED=yes; PUSH=(--linked --project-ref "$REF"); unset PT_SUPPORT_DB_URL
+  login
+  [[ "$(psql "$URL" -X -q -tA -c 'select current_user')" == postgres ]] || die "the temporary login does not work as postgres"
+elif [[ "$step" != cleanup ]]; then
   parsed="$(PT_URL="$URL" python3 -c '
 import os, shlex, sys, urllib.parse as u
 try:
@@ -91,6 +114,7 @@ print("URL=" + shlex.quote(u.urlunsplit(p._replace(netloc=p.netloc.rpartition("@
   }
   eval "$parsed"; unset parsed PT_SUPPORT_DB_URL
   [[ "$REF" == local ]] || export PGSSLMODE=require
+  PUSH=(--db-url "$URL")
 fi
 
 q() { psql "$URL" -X -q -tA -v ON_ERROR_STOP=1 -c "$1"; }
@@ -117,7 +141,8 @@ preflight() {
   local vault; vault="$(q "select count(*) from vault.secrets where name like 'perfecttap_push_%'")"
   [[ "$vault" == 0 ]] || die "push Vault records already exist; push would start during the upgrade"
   if [[ $RESUME != finish ]]; then   # the CLI itself can connect and sees the same list
-    supabase db push --db-url "$URL" --dry-run >/dev/null 2>&1 || die "the Supabase CLI cannot connect to the database"
+    supabase db push "${PUSH[@]}" --dry-run >/dev/null 2>&1 || die "the Supabase CLI cannot connect to the database"
+    login
   fi
   if [[ $RESUME == finish ]]; then echo "OK preflight: target $REF, all five migrations are in; only the checks after them are missing"
   elif [[ $RESUME == yes ]]; then echo "OK preflight: target $REF, an earlier apply stopped; still missing: $pending"
@@ -236,7 +261,9 @@ apply() {
   else
     echo "OK snapshot: keeping the one made before the first migration"
   fi
-  if [[ $RESUME != finish ]] && ! supabase db push --db-url "$URL" --yes; then
+  local pushed=yes
+  if [[ $RESUME != finish ]]; then supabase db push "${PUSH[@]}" --yes || pushed=no; login; fi
+  if [[ $pushed == no ]]; then
     echo "STOPPED: the migrations did not finish. Recorded on the server:" >&2
     q "select version from supabase_migrations.schema_migrations where version = any(string_to_array('$EXPECTED',' ')) order by 1" >&2 || true
     ( check ) || true

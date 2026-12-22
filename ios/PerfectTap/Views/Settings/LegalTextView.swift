@@ -67,7 +67,7 @@ enum LegalContent {
 
     static let privacyPolicy = """
 PRIVACY POLICY — PERFECTTAP
-Last updated: March 18, 2026
+Last updated: December 22, 2026
 
 Welcome to PerfectTap. This Privacy Policy explains how PerfectTap ("we," "us," or "our") collects, uses, stores, and shares information when you use the PerfectTap mobile game, website, and related services (collectively, the "Service").
 
@@ -177,6 +177,8 @@ We retain information only for as long as reasonably necessary for purposes such
 • complying with legal, tax, accounting, and regulatory obligations
 
 Retention periods may vary depending on the type of information and applicable law.
+
+We may keep backup copies of our game backend for a limited time, only to recover from failures. Data of a deleted account can remain in a backup until that backup is deleted.
 
 7. Data Security
 

@@ -71,7 +71,7 @@
 
 שתי השורות האחרונות לא קשורות ל-1.2.1: השרת שומר רישומי רכישה מאז 1.2.0, תווית הפרטיות בחנות כבר מצהירה על כך, והמדיניות באתר לא ציינה את זה.
 
-"Last updated" באתר עדיין 12.11.2026. מעדכנים אותו לתאריך הפרסום, רגע לפני המיזוג. **המיזוג ל-main מפרסם את העמוד מיד.**
+"Last updated" עודכן ל-22.12.2026 באתר ובעותק שבאפליקציה. **נוסף באותו יום (גיבויים, התאמה להתנהגות בפועל), באתר בסעיף 6 ובאפליקציה בסעיף 6:** "We may keep backup copies of our game backend for a limited time, only to recover from failures. Data of a deleted account can remain in a backup until that backup is deleted." **המיזוג ל-main מפרסם את העמוד מיד.**
 
 **עותק המדיניות בתוך האפליקציה** (מוצג כשאין אינטרנט; האתר הוא הנוסח הקובע) קיבל שתי שורות:
 | EN | HE |
@@ -79,7 +79,7 @@
 | • push notification token, if you turn on notifications | • טוקן התראות, אם הפעלת התראות |
 | • send the game notifications you turn on; they are off until you enable them | • שליחת התראות המשחק שהפעלת; הן כבויות עד שמפעילים אותן |
 
-גם את התאריך בו (March 18, 2026) מעדכנים לפני הבנייה. העותק הזה ישן וקצר יותר מהאתר גם בנושאים אחרים; יישור מלא שלו לאתר אפשרי ב-1.2.2.
+העותק הזה ישן וקצר יותר מהאתר גם בנושאים אחרים; יישור מלא שלו לאתר אפשרי ב-1.2.2.
 
 ## 5. App Privacy ב-App Store Connect (ידני)
 Identifiers → Device ID → להוסיף **App Functionality**, ‏Linked to user: Yes. שאר התשובות לא משתנות.
