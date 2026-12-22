@@ -53,7 +53,7 @@ scripts/release/upgrade-1.2.1.sh preflight
 scripts/release/upgrade-1.2.1.sh backup
 PT_CONFIRM_PRODUCTION=yes scripts/release/upgrade-1.2.1.sh apply
 ```
-לפני `apply` רושמים גם את שעת הגיבוי האחרון ב-Dashboard → Database → Backups: זה הגיבוי המלא היחיד שכולל Vault ומשימות מתוזמנות. אחריו בודקים את 1.2.0 מהחנות. חזרה לאחור: `ROLLBACK_1.2.1.he.md`.
+**ב-2026-12-22 לא נמצא ב-Supabase אף גיבוי זמין, ו-PITR כבוי** (קריאה בלבד). לכן לפני `apply` משחזרים את הגיבוי החדש מקומית, מריצים עליו את חמש המיגרציות ובודקים נתונים. אחריו בודקים את 1.2.0 מהחנות. חזרה לאחור: `ROLLBACK_1.2.1.he.md`.
 
 **ב2, Push:** `OWNER_PUSH_ENABLE_1.2.1.he.md` סעיפים 3.3 עד 3.7, לפי הסדר. ההדלקה היא רק ב-3.6.
 
