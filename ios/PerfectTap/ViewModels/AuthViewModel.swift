@@ -394,6 +394,9 @@ final class AuthViewModel: ObservableObject {
     func signOut() {
         // Sign back in anonymously so cloud writes still work (after sign-out completes).
         Task {
+            // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): unregister this
+            // device's binding while the old session still exists, or defer it.
+            await PushRegistrar.shared.prepareForSignOut()
             await Backend.shared.signOut()
             let anonUID = await Backend.shared.signInAnonymously()
             let uid = anonUID ?? getOrCreateDeviceUID()
@@ -437,7 +440,12 @@ final class AuthViewModel: ObservableObject {
         // 1. Delete Firestore player document + Firebase Auth account.
         //    Must happen BEFORE clearing local state, while we still have
         //    the Auth token needed for Firestore writes.
+        let deletedUID = Backend.shared.currentUID
         let result = await Backend.shared.deleteCurrentAccount()
+        // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): only a confirmed
+        // deletion forgets the binding (the server bindings cascaded); any other
+        // outcome releases it like a sign-out (unregister or defer, F-D2-2).
+        await PushRegistrar.shared.accountDeletionFinished(result, accountID: AccountSession.normalize(deletedUID))
 
         if result == .requiresReauth {
             // Firestore doc is already deleted, but Auth user needs re-auth.
@@ -467,7 +475,14 @@ final class AuthViewModel: ObservableObject {
             return
         }
 
+        let deletedUID = Backend.shared.currentUID
         let success = await Backend.shared.reauthenticateAndDelete(email: email, password: password)
+        if success {
+            // 1.2.1 push (no-op while PT_PUSH_ENABLED is NO): the binding was
+            // already released when deletion first needed re-auth; now that the
+            // account is gone, drop its deferred unregisters too (F-D2-2).
+            PushRegistrar.shared.accountDeleted(accountID: AccountSession.normalize(deletedUID))
+        }
         if !success {
             errorMessage = "Incorrect password. Your data has been deleted but the login may remain. Contact support if needed."
         }

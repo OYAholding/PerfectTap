@@ -53,7 +53,8 @@ bundle exec fastlane iap_submission_validate
 bundle exec fastlane iap_reconcile                      # dry-run
 ruby fastlane/test/iap_reconciler_test.rb              # בדיקות offline ל-diff
 bundle exec fastlane metadata_pull
-PT_CONFIRM=yes bundle exec fastlane beta          # רק אחרי אישור מפורש
+PT_CONFIRM_IAP_CEILING=yes bundle exec fastlane build configuration:Release-IAP   # הבנייה שמוכרת
+PT_CONFIRM=yes bundle exec fastlane beta skip_build:true   # רק אחרי אישור מפורש; מסרב לבנייה בלי רכישות
 ```
 
 אף lane לא שולח ל-App Review, לא מפיץ לבודקים חיצוניים ולא משחרר גרסה. אלה פעולות ידניות ב-App Store Connect.

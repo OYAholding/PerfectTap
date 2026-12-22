@@ -71,7 +71,7 @@ struct DuelLobbyView: View {
                         if let guestName = d.guestName {
                             let guestEmoji = ShopItem.avatarEmoji(for: d.guestAvatar)
                             HStack(spacing: 8) {
-                                Text(guestEmoji).font(.system(size: 28))
+                                AvatarView.orLegacy(id: d.guestAvatar, size: .m) { Text(guestEmoji).font(.system(size: 28)) }
                                 Text(guestName)
                                     .font(.system(size: 15, weight: .bold))
                                     .foregroundColor(.white)
@@ -188,18 +188,41 @@ struct DuelLobbyView: View {
             createdCode = result.code
             // Start listening for opponent to join
             duelListener = Backend.shared.listenDuel(duelId: result.duelId) { d in
+                let previous = duel
                 duel = d
+                Task { @MainActor in announceLobbyChange(from: previous, to: d, duelId: result.duelId) }
             }
         } catch { errorMsg = error.localizedDescription }
         isLoading = false
     }
 
+    /// Lobby events (plan §10): a banner when the opponent joins or the duel
+    /// disappears. Information only; "TAP TO PLAY" stays an explicit tap.
+    @MainActor
+    private func announceLobbyChange(from old: Duel?, to new: Duel?, duelId: String) {
+        let center = PresentationCenter.shared
+        if let new, new.status == .inProgress, old?.status != .inProgress, let guest = new.guestName {
+            center.enqueue(PresentationRequest(
+                key: "duel-lobby-joined:\(duelId)",
+                content: .banner(BannerModel(title: "\(SocialInbox.displayName(guest)) joined", message: "Tap to play when you're ready.", tone: .success)),
+                stamp: center.currentStamp, priority: .medium, allowWhileBusy: true, feedback: .confirm))
+        } else if new == nil, old != nil {
+            center.enqueue(PresentationRequest(
+                key: "duel-lobby-gone:\(duelId)",
+                content: .banner(BannerModel(title: "This duel is no longer available", tone: .warning)),
+                stamp: center.currentStamp, priority: .medium, allowWhileBusy: true, feedback: .warning))
+        }
+    }
+
     private func joinDuel() async {
         isLoading = true; errorMsg = nil
+        let stamp = AccountSession.shared.stamp
         do {
             let result = try await Backend.shared.joinDuel(code: joinCode, guestName: profile.username, guestAvatar: profile.equippedAvatar)
             // Play the duel's real mode (invite duels can be Rush, Classic, …).
             let mode = await Backend.shared.loadDuel(duelId: result.duelId)?.mode ?? .duel
+            // A late reply must not launch a game for another account.
+            guard AccountSession.shared.isCurrent(stamp) else { isLoading = false; return }
             DuelContext.save(duelId: result.duelId, role: .guest, mode: mode)
             router.push(.game(mode))
         } catch { errorMsg = "Duel not found. Check the code and try again." }

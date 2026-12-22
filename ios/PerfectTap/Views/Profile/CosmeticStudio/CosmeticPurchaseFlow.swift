@@ -67,8 +67,14 @@ final class CosmeticPurchaseFlow: ObservableObject {
     /// Ids granted by the last successful multi-item purchase (offer "Equip now").
     @Published private(set) var lastGranted: [String] = []
     @Published private(set) var isPurchasing = false
+    /// Account stamp taken when the purchase was confirmed, BEFORE the await.
+    /// The Host result ("Equip now") is bound to it (F-W2-6).
+    private(set) var resultStamp: AccountStamp?
 
     private let economy: EconomyManager
+    /// Shows the "collection complete" celebration (tests replace it).
+    var presentCelebration: @MainActor (PresentationRequest) -> Void = { PresentationCenter.shared.enqueue($0) }
+    private var pendingCelebrations: [PresentationRequest] = []
     /// Called after any state change the host should re-read (profile, loadout).
     var onChange: () -> Void = {}
 
@@ -124,9 +130,12 @@ final class CosmeticPurchaseFlow: ObservableObject {
     func confirm(_ request: Request) async {
         pending = nil
         guard !isPurchasing else { return }
+        resultStamp = AccountSession.shared.stamp
         isPurchasing = true
         defer { isPurchasing = false; onChange() }
         lastGranted = []
+        let before = economy.currentProfile()
+        defer { noteCompletedCollections(request, ownedBefore: before) }
 
         switch request {
         case .item(let item, let price):
@@ -154,6 +163,33 @@ final class CosmeticPurchaseFlow: ObservableObject {
         }
     }
 
+    /// Only items the server just granted can complete a collection here, so a
+    /// replay, a restore or an already complete collection shows nothing.
+    private func noteCompletedCollections(_ request: Request, ownedBefore before: PlayerProfile) {
+        guard !lastGranted.isEmpty else { return }
+        var owned = Set(lastGranted)
+        // A granted bundle is complete even if the device did not know that the
+        // server already owned one of its items.
+        if case .bundle(let quote, _) = request,
+           let bundle = CosmeticCatalog.bundles.first(where: { $0.id == quote.bundleID }) {
+            owned.formUnion(bundle.itemIDs)
+        }
+        let now = economy.currentProfile()
+        let stamp = resultStamp ?? AccountSession.shared.stamp
+        pendingCelebrations = CollectionCelebration.completed(
+            isOwnedBefore: { EconomyManager.isCosmeticOwned(id: $0, in: before) },
+            isOwnedNow: { owned.contains($0) || EconomyManager.isCosmeticOwned(id: $0, in: now) })
+            .map { CollectionCelebration.request(for: $0, stamp: stamp) }
+    }
+
+    /// Called once the purchase result is on its way to the screen, so "Equip
+    /// now" comes first and the celebration follows it.
+    func presentPendingCelebrations() {
+        let requests = pendingCelebrations
+        pendingCelebrations = []
+        requests.forEach(presentCelebration)
+    }
+
     /// Equip what the last purchase granted (explicit player action).
     func equipLastGranted() {
         for id in lastGranted {
@@ -164,6 +200,12 @@ final class CosmeticPurchaseFlow: ObservableObject {
     }
 
     func clearGranted() { lastGranted = [] }
+
+    /// Returns and clears the stamp of the last confirmed purchase.
+    func consumeResultStamp() -> AccountStamp? {
+        defer { resultStamp = nil }
+        return resultStamp
+    }
 
     // MARK: Helpers
 
@@ -200,12 +242,87 @@ final class CosmeticPurchaseFlow: ObservableObject {
     }
 }
 
+// MARK: - Collection complete (plan §10: celebration without a reward)
+
+@MainActor
+enum CollectionCelebration {
+
+    /// Purchasable collections that were incomplete before and are complete now.
+    static func completed(isOwnedBefore: (String) -> Bool, isOwnedNow: (String) -> Bool) -> [CosmeticCollection] {
+        CosmeticCatalog.bundles.compactMap { bundle in
+            guard !bundle.itemIDs.allSatisfy(isOwnedBefore), bundle.itemIDs.allSatisfy(isOwnedNow) else { return nil }
+            return CosmeticCatalog.collection(id: bundle.collectionID)
+        }
+    }
+
+    /// `persistent`: at most once per account and collection, also across launches.
+    static func request(for collection: CosmeticCollection, stamp: AccountStamp, persistent: Bool = true) -> PresentationRequest {
+        let key = "collection-complete:\(collection.id)"
+        return PresentationRequest(
+            key: key,
+            content: .celebration(CelebrationModel(
+                eyebrow: "Collection complete",
+                title: "\(collection.name) is all yours!",
+                detail: "You own all \(collection.itemIDs.count) items in this collection.",
+                artImageName: ArtResolver.imageName(.celebrateCollection),   // nil until approved (O3)
+                systemImage: "checkmark.seal.fill",
+                particles: true,
+                dismissOnTap: true)),
+            stamp: stamp, priority: .low, feedback: .achievement, persistentKey: persistent ? key : nil)
+    }
+}
+
 // MARK: - Presentation
 
 extension View {
     /// Confirmation dialog + result alert for a `CosmeticPurchaseFlow`.
-    func cosmeticPurchaseFlow(_ flow: CosmeticPurchaseFlow) -> some View {
-        modifier(CosmeticPurchaseFlowModifier(flow: flow))
+    /// `useHost` (1.2.1, E1): present through PresentationCenter. Only for
+    /// screens that are not inside a sheet (the Host sits under sheets); the
+    /// Preview Studio sheet keeps the native alerts.
+    @ViewBuilder
+    func cosmeticPurchaseFlow(_ flow: CosmeticPurchaseFlow, useHost: Bool = false) -> some View {
+        if useHost {
+            modifier(CosmeticPurchaseFlowHostModifier(flow: flow))
+        } else {
+            modifier(CosmeticPurchaseFlowModifier(flow: flow))
+        }
+    }
+}
+
+/// Same confirm → result sequence as `CosmeticPurchaseFlowModifier`, through
+/// the Host: a confirm modal (nothing is charged before "Unlock"), then a
+/// result modal ("Equip now" / "Later") when items were granted, else a toast.
+private struct CosmeticPurchaseFlowHostModifier: ViewModifier {
+    @ObservedObject var flow: CosmeticPurchaseFlow
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: flow.pending) { request in
+                guard let request else { return }
+                flow.pending = nil
+                PresentationCenter.shared.presentRequestedModal(key: "unlock:\(request.id)", ModalModel(
+                    title: request.title, message: request.detail,
+                    confirm: PresentationButton(title: "Unlock for \(CoinFormat.coins(request.price))") {
+                        Task { await flow.confirm(request) }
+                    }), feedback: .confirm)
+            }
+            .onChange(of: flow.message) { message in
+                guard let message else { return }
+                flow.message = nil
+                // Purchase results carry the stamp taken before the await;
+                // request-time messages (not affordable, closed) use the current one.
+                let stamp = flow.consumeResultStamp() ?? AccountSession.shared.stamp
+                if flow.lastGranted.isEmpty {
+                    PresentationCenter.shared.show(.toast(ToastModel(message: message, tone: .info)), stamp: stamp)
+                } else {
+                    PresentationCenter.shared.show(.modal(ModalModel(
+                        title: message,
+                        confirm: PresentationButton(title: "Equip now") { flow.equipLastGranted() },
+                        cancel: PresentationButton(title: "Later", role: .cancel) { flow.clearGranted() })),
+                        stamp: stamp, feedback: .reward)
+                }
+                flow.presentPendingCelebrations()
+            }
     }
 }
 
@@ -224,6 +341,8 @@ private struct CosmeticPurchaseFlowModifier: ViewModifier {
             } message: { request in
                 Text(request.detail)
             }
+            // Waits in the queue until this sheet closes (`gameplayBusy`).
+            .onChange(of: flow.message) { if $0 != nil { flow.presentPendingCelebrations() } }
             .alert(
                 flow.message ?? "",
                 isPresented: Binding(get: { flow.message != nil && flow.pending == nil },

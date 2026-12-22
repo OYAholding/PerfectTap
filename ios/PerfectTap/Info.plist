@@ -59,6 +59,8 @@
 	<string>$(PT_IAP_SERVER_VERIFICATION_ENABLED)</string>
 	<key>PT_MONETIZATION_PROFILE</key>
 	<string>$(PT_MONETIZATION_PROFILE)</string>
+	<key>PT_PUSH_ENABLED</key>
+	<string>$(PT_PUSH_ENABLED)</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>
@@ -250,5 +252,9 @@
 	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>SUPABASE_URL</key>
 	<string>$(SUPABASE_URL)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

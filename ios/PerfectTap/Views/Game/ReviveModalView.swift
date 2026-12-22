@@ -19,8 +19,7 @@ struct ReviveModalView: View {
             Color.black.opacity(0.7).ignoresSafeArea()
 
             VStack(spacing: 24) {
-                Text("💀")
-                    .font(.system(size: 64))
+                ReviveHeart()
 
                 VStack(spacing: 8) {
                     Text("CONTINUE?")
@@ -138,5 +137,34 @@ struct ReviveModalView: View {
             let lives = mode.initialLives ?? 3
             return "Restore \(lives) lives and keep your score."
         }
+    }
+}
+
+// MARK: - Revive heart (owner approval O4, 2026-12-19)
+
+/// Red heart with a gentle heartbeat, in the place of the old skull emoji. Same
+/// height as the skull, so no button moves. Without the art it is a plain heart.
+struct ReviveHeart: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectsLevel) private var effects
+    @State private var arrived = false
+    @State private var beating = false
+
+    private var animates: Bool { effects.animatesFeedback && !reduceMotion }
+
+    var body: some View {
+        ArtImage(.reviveSecondChance, size: 76, decorative: true) {
+            Image(systemName: "heart.fill").font(.system(size: 60)).foregroundColor(.red).frame(height: 76)
+                .accessibilityHidden(true)
+        }
+            .scaleEffect(beating ? 1.07 : 1)
+            .shadow(color: .red.opacity(effects.showsGlow ? (beating ? 0.6 : 0.25) : 0), radius: beating ? 18 : 10)
+            .scaleEffect(arrived || !animates ? 1 : 0.7)
+            .opacity(arrived || !animates ? 1 : 0)
+            .onAppear {
+                guard animates else { return }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.65)) { arrived = true }
+                withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true).delay(0.5)) { beating = true }
+            }
     }
 }

@@ -314,6 +314,8 @@ final class AdManager: ObservableObject {
             return false
         }
         adLog("Presenting rewarded ad for placement=\(placement.rawValue) fromVC=\(String(describing: type(of: rootVC)))")
+        let fullScreen = GameplaySafety.shared.beginSystemSheet(.fullScreenAd)  // 1.2.1: publish only
+        defer { fullScreen.end() }
 
         // Use a continuation to bridge the callback-based API to async/await.
         // The reward callback fires ONLY if the user watches to completion.
@@ -397,6 +399,8 @@ final class AdManager: ObservableObject {
             return false
         }
         adLog("Presenting interstitial placement=\(placement.rawValue) fromVC=\(String(describing: type(of: rootVC)))")
+        let fullScreen = GameplaySafety.shared.beginSystemSheet(.fullScreenAd)  // 1.2.1: publish only
+        defer { fullScreen.end() }
 
         let didShow: Bool = await withCheckedContinuation { continuation in
             var hasResumed = false

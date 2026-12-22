@@ -89,7 +89,7 @@ struct TimingProgressView: View {
 
     private var emptyState: some View {
         VStack(spacing: 12) {
-            Text("📈").font(.system(size: 40))
+            ArtImage(.glyphTrend, size: 48) { Text("📈").font(.system(size: 40)) }
             Text("No \(duration / 60)-minute Practice Sessions yet")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundColor(.white)

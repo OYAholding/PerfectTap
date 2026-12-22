@@ -1,0 +1,121 @@
+-- 1.2.0-era data, written through the 1.2.0 functions (as the app / Edge / ops
+-- would) BEFORE 20261210100000 exists. Run by avatar_ownership_upgrade.sh.
+-- :viewer = a real Auth user (signed up through the API) with profile viewer_up.
+begin;
+create function pg_temp.as_user(uid uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('role', 'authenticated', true);
+$$;
+create function pg_temp.as_admin() returns void language sql as $$
+  select set_config('role', 'postgres', true);
+  select set_config('request.jwt.claims', '', true);
+$$;
+create function pg_temp.sv(env text) returns bigint language sql as $$
+  select state_version from private.economy_runtime where environment = env
+$$;
+create function pg_temp.activate(env text) returns void language plpgsql as $$
+declare run uuid; n int;
+begin
+  update private.economy_configs set approved_by = coalesce(approved_by, 'upgrade-test'), approved_at = coalesce(approved_at, now())
+  where version = 'balanced-premium-rc1';
+  perform private.economy_transition('activating', pg_temp.sv(env), 'upgrade test activation ' || env, 'balanced-premium-rc1',
+                                     null, null, null, env);
+  select reconcile_run_id into run from private.economy_runtime where environment = env;
+  loop
+    select count(*) into n from private.economy_reconcile_batch(run, 1000);
+    exit when n = 0;
+  end loop;
+  perform private.economy_transition('authoritative', pg_temp.sv(env), 'upgrade test cutover ' || env, null, null, null, null, env);
+end $$;
+
+insert into private.sandbox_identity_allowlist (email, ticket, reason, created_by)
+values ('sbx@upgrade.local', 'T-UP', 'upgrade test sandbox identity', 'upgrade-test');
+insert into auth.users (id, email, aud, role) values
+  ('b4b40000-0000-0000-0000-000000000001', 'legacy_owner@upgrade.local', 'authenticated', 'authenticated'),
+  ('b4b40000-0000-0000-0000-000000000002', 'forger@upgrade.local', 'authenticated', 'authenticated'),
+  ('b4b40000-0000-0000-0000-000000000003', 'groupb@upgrade.local', 'authenticated', 'authenticated'),
+  ('b4b40000-0000-0000-0000-000000000004', 'junk@upgrade.local', 'authenticated', 'authenticated'),
+  ('b4b40000-0000-0000-0000-000000000005', 'buyer@upgrade.local', 'authenticated', 'authenticated'),
+  ('b4b40000-0000-0000-0000-000000000006', 'season@upgrade.local', 'authenticated', 'authenticated'),
+  ('b4b40000-0000-0000-0000-000000000007', 'fbclaim@upgrade.local', 'authenticated', 'authenticated'),
+  ('b4b40000-0000-0000-0000-000000000009', 'sbx@upgrade.local', 'authenticated', 'authenticated');
+
+-- ---------- Production in legacy mode (1.0–1.1 era): client-written owned_items ----------
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000001');
+select save_profile('{"username":"legacy_owner","avatar":"avatar_unicorn","equipped_avatar":"avatar_unicorn",
+  "owned_items":["avatar_unicorn","avatar_knight","xyz_not_an_item","quack_attack.tapButton","theme_neon"]}'::jsonb);
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000002');
+select save_profile('{"username":"legacy_forger","avatar":"avatar_dragon","equipped_avatar":"avatar_dragon",
+  "owned_items":["avatar_cool"]}'::jsonb);
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000003');
+select save_profile('{"username":"groupb_user","avatar":"avatar_ghost","equipped_avatar":"avatar_ghost",
+  "owned_items":["avatar_ghost"]}'::jsonb);
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000004');
+select save_profile('{"username":"junk_user","avatar":"cat","equipped_avatar":"cat"}'::jsonb);
+
+-- ---------- Sandbox stays legacy ----------
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000009');
+select save_profile('{"username":"sbx_legacy","avatar":"avatar_alien","equipped_avatar":"avatar_alien",
+  "owned_items":["avatar_alien","avatar_pirate"]}'::jsonb);
+
+-- ---------- Firebase import snapshot account, unclaimed at deploy ----------
+select pg_temp.as_admin();
+insert into legacy.players (firebase_uid, username, friend_code, data) values
+  ('fb_up_1', 'fb_claimer', null,
+   '{"username":"fb_claimer","owned_items":["avatar_king","avatar_viking","junk"],"avatar":"avatar_king","equipped_avatar":"avatar_king"}'::jsonb);
+insert into private.legacy_snapshot_uids values ('fb_up_1');
+
+-- ---------- Production switches to authoritative (as on 2026-12-05) ----------
+select pg_temp.activate('Production');
+update private.economy_shop_items set enabled = true where config_version = 'balanced-premium-rc1';
+
+-- ledger: coin purchase of an avatar
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000005');
+select save_profile('{"username":"ledger_buyer"}'::jsonb);
+select pg_temp.as_admin();
+update private.economy set legacy_status = 'accepted', confirmed_balance = 5000
+where user_id = 'b4b40000-0000-0000-0000-000000000005';
+update private.profile_data set data = jsonb_set(data, '{coins}', '5000') where id = 'b4b40000-0000-0000-0000-000000000005';
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000005');
+select purchase_economy_item('b4b4eeee-0000-0000-0000-000000000001', 'avatar_ninja');
+select save_profile('{"username":"ledger_buyer","avatar":"avatar_ninja","equipped_avatar":"avatar_ninja"}'::jsonb);
+
+-- grant: season premium avatar (row shape of record_verified_rewarded_claim)
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000006');
+select save_profile('{"username":"season_owner"}'::jsonb);
+select pg_temp.as_admin();
+insert into private.economy_grants (user_id, source, grant_key, server_day, event_key, amount, item_id, metadata)
+values ('b4b40000-0000-0000-0000-000000000006', 'season_tier', 'season_premium:upgrade:20', current_date,
+        'b4b4eeee-0000-0000-0000-000000000002', 0, 'avatar_dragon', '{"tier":20}'::jsonb);
+select private.set_profile_item('b4b40000-0000-0000-0000-000000000006', 'avatar_dragon', true);
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000006');
+select save_profile('{"username":"season_owner","avatar":"avatar_dragon","equipped_avatar":"avatar_dragon"}'::jsonb);
+
+-- ---------- social history ----------
+select pg_temp.as_admin();
+-- Completed duels as 1.2.0 left them (snapshots from profiles at join time).
+insert into public.duels (id, code, mode, status, host_id, host_name, host_avatar, host_score, host_combo, host_verified,
+                          host_submitted_at, guest_id, guest_name, guest_avatar, guest_score, guest_combo, guest_verified,
+                          guest_submitted_at, created_at, joined_at, completed_at) values
+  ('b4b4d000-0000-0000-0000-000000000001', 'UPGR01', 'duel', 'completed', :'viewer', 'viewer_up', 'default', 100, 1, true,
+   now() - interval '1 day', 'b4b40000-0000-0000-0000-000000000002', 'legacy_forger', 'avatar_dragon', 200, 1, true,
+   now() - interval '1 day', now() - interval '1 day 2 minutes', now() - interval '1 day 1 minute', now() - interval '1 day'),
+  ('b4b4d000-0000-0000-0000-000000000002', 'UPGR02', 'duel', 'completed', :'viewer', 'viewer_up', 'default', 300, 1, true,
+   now() - interval '2 days', 'b4b40000-0000-0000-0000-000000000001', 'legacy_owner', 'avatar_unicorn', 250, 1, true,
+   now() - interval '2 days', now() - interval '2 days 2 minutes', now() - interval '2 days 1 minute', now() - interval '2 days');
+-- Pending invitation (rematch) and pending friend request, created by 1.2.0 RPCs.
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000002');
+select send_rematch('b4b4d000-0000-0000-0000-000000000001');
+select pg_temp.as_user('b4b40000-0000-0000-0000-000000000003');
+select send_friend_request_to(:'viewer');
+
+-- ---------- boards ----------
+select pg_temp.as_admin();
+insert into public.leaderboard_scores (mode, user_id, username, score, max_combo, session_id) values
+  ('classic', 'b4b40000-0000-0000-0000-000000000001', 'legacy_owner', 5000, 20, 'b4b4a000-0000-0000-0000-000000000001'),
+  ('classic', 'b4b40000-0000-0000-0000-000000000002', 'legacy_forger', 3000, 15, 'b4b4a000-0000-0000-0000-000000000002');
+insert into private.period_bests (period_type, period_key, mode, user_id, score, session_id)
+select 'week', k.week_key, 'classic', u.id, u.score, gen_random_uuid()
+from private.current_period_keys('b4b40000-0000-0000-0000-000000000001') k,
+     (values ('b4b40000-0000-0000-0000-000000000001'::uuid, 4000), ('b4b40000-0000-0000-0000-000000000002'::uuid, 2000)) u(id, score);
+commit;

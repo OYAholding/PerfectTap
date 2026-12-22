@@ -73,8 +73,9 @@ select lives_ok($$ select save_profile('{"username":"GuestTwo","friend_code":"GU
   'second player saves');
 select is((select (p->>'coins') from get_player_profiles(array['11111111-1111-1111-1111-111111111111'::uuid]) p), null,
   'other players cannot read private coins');
+-- 20261210100000: an unknown avatar id is never published (avatar_ownership.test.sql).
 select is((select (p->>'equipped_avatar') from get_player_profiles(array['11111111-1111-1111-1111-111111111111'::uuid]) p),
-  'cat', 'public cosmetics visible to others');
+  'avatar_default', 'public cosmetics visible to others; an unknown avatar id reads as avatar_default');
 select throws_ok($$ insert into profiles (id, username) values ('22222222-2222-2222-2222-222222222222','x') $$,
   '42501', null, 'no direct inserts into profiles');
 select throws_ok($$ update profiles set level = 999 where id = '11111111-1111-1111-1111-111111111111' $$,

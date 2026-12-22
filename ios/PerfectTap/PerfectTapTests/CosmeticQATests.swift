@@ -150,9 +150,13 @@ final class CosmeticQATests: XCTestCase {
         let item = CosmeticCatalog.item(id: duckButtonID)!
         let flow = CosmeticPurchaseFlow()
         let request = CosmeticPurchaseFlow.Request.item(item, price: 1_000)
-        async let a: Void = flow.confirm(request)
-        async let b: Void = flow.confirm(request)
-        _ = await (a, b)
+        let gate = RequestGate()
+        h.remote.purchaseGate = gate
+        let calls = await startOverlapping(whenHeld: { gate.onArrival = $0 }) { await flow.confirm(request) }
+        XCTAssertEqual(h.remote.purchases.count, 1, "the second confirmation sent nothing")
+        gate.open()
+        await calls.first.value
+        await calls.second.value
         XCTAssertEqual(h.remote.purchases.count, 1, "one server purchase")
         XCTAssertEqual(coins(), 4_700)
         XCTAssertEqual(economy.currentProfile().ownedItems.filter { $0 == duckButtonID }.count, 1)

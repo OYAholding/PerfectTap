@@ -317,6 +317,25 @@ final class CosmeticShopTests: XCTestCase {
         XCTAssertEqual(flow.message, "Not enough coins. You need 690 more.")
     }
 
+    func testBundlePurchaseCelebratesTheCompletedCollectionOnce() async {
+        let h = StudioServerHarness.install()
+        defer { h.cleanUp() }
+        let flow = CosmeticPurchaseFlow()
+        var celebrated: [String] = []
+        flow.presentCelebration = { celebrated.append($0.key) }
+        setOwned([duckButtonID])
+        flow.requestBundle(quack, profile: profile(), spendable: 5_000)
+        guard let request = flow.pending else { return XCTFail("expected bundle confirmation") }
+        await flow.confirm(request)
+        XCTAssertFalse(flow.lastGranted.isEmpty)
+        XCTAssertTrue(celebrated.isEmpty, "the purchase result is shown first")
+        flow.presentPendingCelebrations()
+        XCTAssertEqual(celebrated, ["collection-complete:\(quack.collectionID)"])
+        await flow.confirm(request)   // replay: nothing is granted again
+        flow.presentPendingCelebrations()
+        XCTAssertEqual(celebrated.count, 1)
+    }
+
     // MARK: Equip
 
     func testEquipRefusesUnownedCosmetic() {

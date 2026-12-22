@@ -37,6 +37,9 @@ struct GameResult {
     var leveledUp: Int?           // new level number if leveled up
     var newAchievements: [Achievement]
     var isNewBest: Bool
+    /// Best of this mode before the round (device or server copy, the higher);
+    /// 0 = none yet, or the server copy is not known on this device.
+    var previousBest: Int = 0
     var isDuelSession: Bool = false
     /// Timing statistics for this round (nil if no taps). On-device only.
     var metrics: SessionMetrics? = nil
@@ -724,6 +727,8 @@ final class GameViewModel: ObservableObject {
         var profile = PlayerProfile.load() ?? PlayerProfile()
 
         let isNewBest = scoreRef > profile.bestScore(for: mode) && scoreRef > 0
+        let previousBest = KnownServerBests.bestToBeat(for: mode, local: profile.bestScore(for: mode),
+                                                       uid: Backend.shared.currentUID)
         profile.updateBestScore(scoreRef, for: mode)
         if mode.trackScore { LastPlayedMode.record(mode) }
 
@@ -843,7 +848,7 @@ final class GameViewModel: ObservableObject {
             score: scoreRef, maxCombo: maxComboRef, mode: mode,
             coinsEarned: coinsEarned, xpEarned: xpEarned,
             leveledUp: leveledUp, newAchievements: newAchievements, isNewBest: isNewBest,
-            isDuelSession: isDuelSession, metrics: metrics,
+            previousBest: previousBest, isDuelSession: isDuelSession, metrics: metrics,
             economyEventKey: economy.isAuthoritative ? gameplayEventKey : nil,
             endedByQuit: endedByQuit)
 

@@ -23,9 +23,9 @@ struct ProfileView: View {
                             Circle()
                                 .fill(LinearGradient(colors: [Color(red: 0.59, green: 0.28, blue: 0.98), Color(red: 0.22, green: 0.82, blue: 0.98)], startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: 80, height: 80)
-                                .overlay(Text(avatarEmoji).font(.system(size: 36)))
+                                .overlay(AvatarView.orLegacy(id: profile.equippedAvatar, size: .l, state: .equipped) { Text(avatarEmoji).font(.system(size: 36)) })
                             Text(profile.username).font(.system(size: 22, weight: .black)).foregroundColor(.white)
-                            Text("Lv.\(profile.level)  •  \(profile.coins) 🪙")
+                            Text("Lv.\(profile.level)  •  \(profile.coins) \(ArtText.glyph(.coinSingle, fallback: "🪙", size: 14))")
                                 .font(.system(size: 13)).foregroundColor(.white.opacity(0.5))
                         }
 
@@ -109,7 +109,9 @@ struct ProfileView: View {
 
     private func bestScoreCard(_ icon: String, _ label: String, _ score: Int) -> some View {
         VStack(spacing: 4) {
-            Text(icon).font(.system(size: 20))
+            ArtImage(GameMode.allCases.first { ArtCatalog.normalizedEmoji($0.emoji) == ArtCatalog.normalizedEmoji(icon) }?.artID, size: 24) {
+                Text(icon).font(.system(size: 20))
+            }
             Text("\(score)").font(.system(size: 20, weight: .black, design: .monospaced)).foregroundColor(.white)
             Text(label).font(.system(size: 9)).foregroundColor(.white.opacity(0.4))
         }

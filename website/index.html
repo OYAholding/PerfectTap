@@ -90,7 +90,7 @@
   <div class="wrap">
     <div class="card">
       <h1>Privacy Policy for PerfectTap!</h1>
-      <div class="meta">Last updated: 12.11.2026</div>
+      <div class="meta">Last updated: 22.12.2026</div>
 
       <h2>1. Introduction</h2>
       <p>
@@ -105,9 +105,10 @@
       <ul>
         <li>Name or username</li>
         <li>Email address</li>
-        <li>Device identifiers</li>
+        <li>Device identifiers, including a push notification token if you turn on notifications</li>
         <li>Product interaction data, such as app launches, taps, gameplay activity, feature usage, and in-app behavior</li>
         <li>Advertising data related to ads shown in the app</li>
+        <li>Purchase records: the products you buy, Apple transaction identifiers, and purchase or refund times. We never receive your payment card details</li>
       </ul>
 
       <h2>3. How We Use Information</h2>
@@ -115,6 +116,7 @@
       <ul>
         <li>Provide, operate, and maintain the app</li>
         <li>Support gameplay features, profiles, and account-related functionality</li>
+        <li>Send the game notifications you turn on, such as friend requests and duel invitations. They are off until you enable them, and you can turn them off at any time in the app or in iOS Settings</li>
         <li>Analyze usage, improve performance, and fix technical issues</li>
         <li>Measure app stability and reliability</li>
         <li>Serve, support, and measure advertising</li>
@@ -154,7 +156,7 @@
         <li>Firebase (Google) — Firebase Analytics, and Firebase Authentication for accounts created in earlier
           versions of the app while they move to our new backend</li>
         <li>Google Mobile Ads / AdMob</li>
-        <li>Apple — App Store purchases and restores</li>
+        <li>Apple — App Store purchases and restores, and delivery of push notifications</li>
       </ul>
       <p>
         These providers may collect, process, and store information according to their own privacy policies.
@@ -168,10 +170,24 @@
         comply with legal obligations, resolve disputes, and enforce our agreements.
       </p>
       <p>
-        Game records are cleaned up automatically: completed duels after 180 days, unfinished duels after 7 days,
-        and duel invitations and friend requests after 30 days. When you delete your account in the app
-        (Settings → Delete Account), your account, profile, progress, scores and friendships are deleted from
-        our game backend.
+        Completed duels stay in both players' match history. Duels that were started but not finished are deleted after 7 days,
+        duel invitations after 30 days, and answered friend requests after 30 days. A friend request that was not answered stays
+        until it is answered or one of the two accounts is deleted.
+      </p>
+      <p>
+        If you turn notifications off or sign out, we stop sending to that device. We keep its push notification token for up to
+        180 days after that, to prevent misuse, and then delete it.
+      </p>
+      <p>
+        When you delete your account in the app (Settings → Delete Account), your account, profile, progress, scores and
+        friendships are deleted from our game backend. In the history of players you had duels with, your name is replaced with
+        “Deleted player”. Some limited records remain: App Store transactions without your account identifier, so that purchases and refunds can still be
+        verified; push notification tokens without your account identifier, for up to 180 days; and, to prevent abuse and stop deleted
+        data from being restored, internal identifiers of moderated names and of accounts created in earlier versions of the app.
+      </p>
+      <p>
+        We may keep backup copies of our game backend for a limited time, only to recover from failures. Data of a deleted
+        account can remain in a backup until that backup is deleted.
       </p>
 
       <h2>7. Children’s Privacy</h2>

@@ -50,7 +50,7 @@ for dir in "$FN_DIR"/*/; do
   if [[ ${#tests[@]} -gt 0 ]]; then
     tcfg=(${cfg[@]+"${cfg[@]}"})
     [[ ${#tcfg[@]} -eq 0 ]] && tcfg=(--config "$FN_DIR/verify-purchase/deno.json")
-    step "$name: test" deno test --allow-env --allow-read ${tcfg[@]+"${tcfg[@]}"} "${tests[@]}"
+    step "$name: test" deno test --allow-env --allow-read --allow-net=127.0.0.1 ${tcfg[@]+"${tcfg[@]}"} "${tests[@]}"
   fi
 done
 

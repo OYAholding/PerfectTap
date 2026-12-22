@@ -32,6 +32,8 @@ final class OfflineBackend: GameBackend {
     }
     func isUsernameAvailable(_ username: String) async -> Bool { true }
     func loadProfile() async -> PlayerProfile? { nil }
+    /// A new account: the server answers and knows no best.
+    func loadMyBests() async -> PlayerBests? { PlayerBests() }
     func saveProfile(_ profile: PlayerProfile) async { profile.save() }
     func loadPlayerProfile(uid: String) async -> PlayerProfile? { nil }
     func loadFriendProfiles(uids: [String]) async -> [PlayerProfile] { [] }

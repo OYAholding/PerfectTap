@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PerfectTap 1.2.1 — UX concept sheet (A2, O2 review)</title>
+<style>
+/* Tokens: design/tokens/tokens.json (proposed, O2 pending). Self-contained: no network, no external fonts. */
+:root{
+  --bg:#0A0A0F; --s1:#16161B; --s2:#222227; --scrim:rgba(0,0,0,.6);
+  --gold:#FABA42; --orange:#FF8A1F; --grad:linear-gradient(90deg,#FABA42,#FF8A1F);
+  --t1:#FFFFFF; --t2:rgba(255,255,255,.72); --t3:rgba(255,255,255,.55); --onbrand:#0A0A0F;
+  --b1:rgba(255,255,255,.10); --b2:rgba(255,255,255,.20); --bbrand:rgba(250,186,66,.45);
+  --ok:#4ADB80; --warn:#FABA42; --err:#FF6B6B; --info:#8EC9FF;
+  --xs:4px; --s:8px; --m:12px; --l:16px; --xl:24px; --xxl:32px;
+  --r-s:8px; --r-m:12px; --r-l:16px; --r-xl:24px;
+  --e1:0 2px 8px rgba(0,0,0,.40); --e2:0 6px 16px rgba(0,0,0,.50); --glow:0 0 20px rgba(250,186,66,.35);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  --round:"SF Pro Rounded",ui-rounded,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--font);-webkit-font-smoothing:antialiased}
+header{padding:32px 32px 8px;max-width:1280px;margin:0 auto}
+header h1{font-size:28px;font-weight:800;margin:0 0 6px}
+header p{color:var(--t2);font-size:14px;line-height:1.5;margin:4px 0;max-width:900px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.sw{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);background:var(--s1);border:1px solid var(--b1);border-radius:999px;padding:4px 10px 4px 4px}
+.sw i{width:20px;height:20px;border-radius:50%;display:block;border:1px solid var(--b2)}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:28px;padding:24px 32px 64px;max-width:1280px;margin:0 auto}
+section.concept{display:flex;flex-direction:column}
+.num{font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin-bottom:8px}
+.stage{background:#050508;border:1px solid var(--b1);border-radius:28px;padding:20px;min-height:300px;display:flex;flex-direction:column;justify-content:center;gap:14px;position:relative;overflow:hidden}
+.caption{font-size:12px;line-height:1.55;color:var(--t3);padding:10px 4px 0}
+.caption b{color:var(--t2);font-weight:600}
+.caption code{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--t2)}
+.excluded{max-width:1280px;margin:0 auto 48px;padding:0 32px;color:var(--t3);font-size:13px}
+
+/* Components */
+.card{background:var(--s2);border-radius:var(--r-l);padding:var(--l);box-shadow:var(--e2)}
+.frame{padding:2px;border-radius:calc(var(--r-l) + 2px);background:var(--grad);box-shadow:var(--glow)}
+.frame>.card{box-shadow:none}
+.row{display:flex;align-items:center;gap:var(--m)}
+.col{display:flex;flex-direction:column;gap:var(--xs)}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--gold)}
+.h2{font-size:22px;font-weight:700}
+.h3{font-size:17px;font-weight:600}
+.body{font-size:15px;color:var(--t2);line-height:1.4}
+.foot{font-size:13px;color:var(--t3)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--bbrand);color:var(--gold);background:rgba(250,186,66,.08)}
+.btns{display:flex;gap:var(--s)}
+.btn{flex:1;min-height:44px;border-radius:var(--r-m);font:600 17px var(--font);display:flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer}
+.btn.primary{background:var(--grad);color:var(--onbrand)}
+.btn.secondary{background:transparent;color:var(--t1);border:1px solid var(--b2)}
+.btn.destructive{background:transparent;color:var(--err);border:1px solid rgba(255,107,107,.45)}
+.btn.ghost{background:transparent;color:var(--t2)}
+.num-xl{font-family:var(--round);font-weight:800;font-variant-numeric:tabular-nums}
+.ph{position:relative;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#1b1b21 0 6px,#202027 6px 12px);border:1px dashed rgba(255,255,255,.35);color:var(--t3);overflow:hidden}
+.ph svg{width:62%;height:62%;opacity:.55}
+.ph .tag{position:absolute;left:0;right:0;bottom:0;font-size:6.5px;line-height:1.2;font-weight:700;letter-spacing:0;text-align:center;background:rgba(0,0,0,.75);color:#fff;padding:2px 1px}
+.ph.round{border-radius:50%}
+.ph.round .tag{top:50%;bottom:auto;transform:translateY(-50%);font-size:6.5px;letter-spacing:0}
+.ph.sq{border-radius:var(--r-m)}
+.phnote{font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--warn);text-transform:uppercase}
+.icon{width:20px;height:20px;flex:none}
+.state{display:flex;align-items:center;gap:var(--m);padding:var(--m);border-radius:var(--r-m);background:var(--s1);border:1px solid var(--b1)}
+.state .lbl{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--t3);width:76px;flex:none}
+.spinner{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.2);border-top-color:var(--gold);animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spinner{animation:none;border-top-color:var(--gold);border-right-color:var(--gold)}}
+.toast{display:flex;align-items:center;gap:10px;background:var(--s2);border:1px solid var(--b2);border-radius:999px;padding:10px 16px;box-shadow:var(--e2);font-size:15px}
+.field{background:var(--s1);border:1px solid var(--err);border-radius:var(--r-m);padding:12px 14px;font-size:17px;color:var(--t1)}
+.err{display:flex;gap:6px;align-items:flex-start;color:var(--err);font-size:13px;line-height:1.35}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.dialog{position:relative;background:var(--s2);border-radius:var(--r-xl);padding:var(--xl);box-shadow:var(--e2);text-align:center;display:flex;flex-direction:column;gap:var(--m);margin:0 12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px 8px;border-radius:var(--r-m);background:var(--s1);border:1px solid var(--b1)}
+.tile.sel{border:2px solid var(--gold);box-shadow:var(--glow)}
+.tile .nm{font-size:11px;color:var(--t2)}
+.tile .pr{font-size:11px;color:var(--gold);font-weight:600;display:flex;align-items:center;gap:2px}
+.badge{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center}
+.results{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.res{border-radius:var(--r-l);padding:12px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--b1)}
+.res.win{border:2px solid var(--gold);box-shadow:var(--glow)}
+.res .t{font-size:17px;font-weight:800;letter-spacing:1px}
+.res .sc{font-size:12px;color:var(--t2)}
+.ring{position:relative;width:84px;height:84px;flex:none}
+.ring svg{position:absolute;inset:0}
+.ring .ph{position:absolute;inset:8px}
+.ring .left{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid var(--bbrand);color:var(--gold);font:700 11px var(--round);padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="sil-person" viewBox="0 0 64 64"><circle cx="32" cy="22" r="12" fill="currentColor"/><path d="M10 60c0-13 10-22 22-22s22 9 22 22z" fill="currentColor"/></symbol>
+    <symbol id="sil-trophy" viewBox="0 0 64 64"><path d="M18 8h28v14c0 9-6 16-14 16s-14-7-14-16z" fill="currentColor"/><path d="M18 12H8c0 9 5 14 11 14M46 12h10c0 9-5 14-11 14" stroke="currentColor" stroke-width="4" fill="none"/><rect x="28" y="38" width="8" height="10" fill="currentColor"/><rect x="18" y="48" width="28" height="8" rx="2" fill="currentColor"/></symbol>
+    <symbol id="sil-coin" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="currentColor"/><circle cx="32" cy="32" r="16" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="4"/></symbol>
+    <symbol id="sil-result" viewBox="0 0 64 64"><path d="M32 6l7 16 17 2-13 11 4 17-15-9-15 9 4-17L8 24l17-2z" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.2v.1" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.1" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V8a4 4 0 018 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M19 12a7 7 0 11-2.1-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M19 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <h1>PerfectTap 1.2.1 — UX concept sheet</h1>
+  <p>Wave 1 / A2. Nine concepts from plan V3 §7, rendered with the proposed tokens in <code>design/tokens/tokens.json</code>. For owner visual approval at gate <b>O2</b> (including the orange token, decision D1). Static mock-ups: no app code uses them yet.</p>
+  <p dir="rtl" lang="he" style="text-align:right">גיליון קונספט לאישור חזותי בשער O2 (כולל הכתום, D1). כל איור הוא PLACEHOLDER עד אישור נכסי קבוצה A. אין שינוי במסך המשחק הפעיל.</p>
+  <div class="legend" aria-label="Colour tokens">
+    <span class="sw"><i style="background:#0A0A0F"></i>background.base #0A0A0F</span>
+    <span class="sw"><i style="background:#16161B"></i>surface1 #16161B</span>
+    <span class="sw"><i style="background:#222227"></i>surface2 #222227</span>
+    <span class="sw"><i style="background:#FABA42"></i>brand.gold #FABA42 (11.44:1)</span>
+    <span class="sw"><i style="background:#FF8A1F"></i>brand.orange #FF8A1F proposed (8.38:1)</span>
+    <span class="sw"><i style="background:#4ADB80"></i>success #4ADB80</span>
+    <span class="sw"><i style="background:#FF6B6B"></i>error #FF6B6B</span>
+    <span class="sw"><i style="background:#8EC9FF"></i>info #8EC9FF</span>
+  </div>
+</header>
+
+<main>
+
+<!-- 1 -->
+<section class="concept" aria-labelledby="c1">
+  <div class="num" id="c1">1 · Duel invite card with countdown ring</div>
+  <div class="stage">
+    <div class="frame"><div class="card col" style="gap:14px">
+      <div class="row" style="gap:16px">
+        <div class="ring" role="img" aria-label="Expires in 4 minutes 32 seconds">
+          <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="4"/>
+            <circle cx="42" cy="42" r="39" fill="none" stroke="url(#g1)" stroke-width="4" stroke-linecap="round" stroke-dasharray="245" stroke-dashoffset="70" transform="rotate(-90 42 42)"/>
+            <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#FABA42"/><stop offset="1" stop-color="#FF8A1F"/></linearGradient></defs></svg>
+          <div class="ph round"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div>
+          <span class="left">4:32</span>
+        </div>
+        <div class="col">
+          <span class="eyebrow">Duel invite</span>
+          <span class="h2">maya_taps</span>
+          <span><span class="chip">Classic</span></span>
+        </div>
+      </div>
+      <div class="btns"><button class="btn secondary">Decline</button><button class="btn primary">Accept</button></div>
+    </div></div>
+    <div class="phnote">PLACEHOLDER — art pending (group A): avatar_*</div>
+  </div>
+  <div class="caption"><b>Size:</b> card full width − 2×16pt, padding 16, radius l=16, 2pt gold→orange frame + glowGold. Ring 84pt, stroke 4, avatar 68 (avatar.l=72 inside ring). Buttons min 44pt. <b>Tokens:</b> surface2, brand.goldOrangeGradient, text.onBrand on Accept, border.strong on Decline, type title2 / caption2 / headline. <b>VoiceOver:</b> one element "Duel invite from maya_taps, Classic mode, expires in 4 minutes 32 seconds"; actions "Decline", "Accept". Remaining time announced only on change of minute, never during a round. <b>Reduce Motion:</b> ring updates in 1 s steps, no glow pulse. <b>Haptic:</b> invitation (on appear, only when not protected).</div>
+</section>
+
+<!-- 2 -->
+<section class="concept" aria-labelledby="c2">
+  <div class="num" id="c2">2 · "Opponent accepted, Play Now" (D9)</div>
+  <div class="stage">
+    <div class="card col" style="gap:14px;border:1px solid var(--bbrand)">
+      <div class="row">
+        <div class="ph round" style="width:48px;height:48px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div>
+        <div class="col" style="flex:1">
+          <span class="h3">maya_taps accepted</span>
+          <span class="foot">Classic · Ready to play</span>
+        </div>
+        <svg class="icon" style="color:var(--ok)" aria-hidden="true"><use href="#i-check"/></svg>
+      </div>
+      <div class="btns"><button class="btn ghost">Later</button><button class="btn primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play Now</button></div>
+    </div>
+    <div class="phnote">PLACEHOLDER — art pending (group A): avatar_*</div>
+  </div>
+  <div class="caption"><b>Size:</b> card full width, padding 16, radius l=16, avatar.m 48. <b>Tokens:</b> surface2, border.brand, status.success check (with text, never colour only), primary = gradient + text.onBrand. <b>Behaviour:</b> no auto-navigation; shown only when not in a round and not busy, after re-validating the duel (plan §8.4). <b>VoiceOver:</b> "maya_taps accepted your duel. Classic. Ready to play"; buttons "Play Now", "Later". Announcement (polite) only when not protected. <b>Reduce Motion:</b> crossfade in 0.20 s instead of slide. <b>Haptic:</b> success.</div>
+</section>
+
+<!-- 3 -->
+<section class="concept" aria-labelledby="c3">
+  <div class="num" id="c3">3 · Personal best on Game Over</div>
+  <div class="stage" style="align-items:center;text-align:center">
+    <div class="ph sq" style="width:96px;height:96px"><svg><use href="#sil-trophy"/></svg><span class="tag">PLACEHOLDER — art pending (group A)</span></div>
+    <span class="eyebrow" style="font-size:13px">New personal best</span>
+    <span class="num-xl" style="font-size:56px;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">1,460</span>
+    <span class="body">+120 over your previous best (1,340)</span>
+    <span class="chip">Classic</span>
+  </div>
+  <div class="caption"><b>Size:</b> trophy 96pt (trophy_* asset), score type numeric scaled to 56pt display with monospaced digits; eyebrow caption2. <b>Tokens:</b> brand gradient on the score (decorative fill; the number is also plain text), text.secondary delta, chip border.brand. <b>VoiceOver:</b> "New personal best, 1,460 points in Classic, 120 more than your previous best". <b>Reduce Motion:</b> no count-up or scale bounce; static number with 0.20 s fade. <b>Haptic:</b> achievement (after the round has ended; never during play).</div>
+</section>
+
+<!-- 4 -->
+<section class="concept" aria-labelledby="c4">
+  <div class="num" id="c4">4 · Reward card: four states (plan §9.3)</div>
+  <div class="stage" style="gap:10px">
+    <div class="state" role="group" aria-label="Confirmed">
+      <span class="lbl">Confirmed</span>
+      <div class="ph round" style="width:32px;height:32px"><svg><use href="#sil-coin"/></svg></div>
+      <div class="col" style="flex:1"><span class="h3" style="color:var(--t1)">+50 coins</span><span class="foot">Added to your balance</span></div>
+      <svg class="icon" style="color:var(--ok)" aria-hidden="true"><use href="#i-check"/></svg>
+    </div>
+    <div class="state" role="group" aria-label="Pending">
+      <span class="lbl">Pending</span>
+      <div class="ph round" style="width:32px;height:32px"><svg><use href="#sil-coin"/></svg></div>
+      <div class="col" style="flex:1"><span class="h3">Verifying reward…</span><span class="foot">You can keep playing</span></div>
+      <span class="spinner" aria-hidden="true"></span>
+    </div>
+    <div class="state" role="group" aria-label="Rejected">
+      <span class="lbl">Rejected</span>
+      <svg class="icon" style="color:var(--t2)" aria-hidden="true"><use href="#i-minus"/></svg>
+      <div class="col" style="flex:1"><span class="h3">Daily reward limit reached</span><span class="foot">Come back tomorrow</span></div>
+    </div>
+    <div class="state" role="group" aria-label="Unavailable">
+      <span class="lbl">Unavailable</span>
+      <svg class="icon" style="color:var(--info)" aria-hidden="true"><use href="#i-info"/></svg>
+      <div class="col" style="flex:1"><span class="body" style="font-size:14px">Reward is still being verified. It will appear in your balance once confirmed.</span></div>
+    </div>
+    <div class="phnote">PLACEHOLDER — art pending (group A): coin_single</div>
+  </div>
+  <div class="caption"><b>Size:</b> row min 56pt, padding 12, radius m=12, coin 32pt. <b>Tokens:</b> surface1, border.subtle; confirmed = status.success icon; pending = gold spinner; rejected = neutral text.secondary (not error red); unavailable = status.info, shown once as a toast and then the pending row disappears (no permanent pending). <b>VoiceOver:</b> "Reward confirmed, 50 coins added" / "Verifying reward" (status, not repeated) / "Daily reward limit reached" / "Reward is still being verified. It will appear in your balance once confirmed". <b>Reduce Motion:</b> spinner becomes a static arc. <b>Haptic:</b> reward on confirmed only (duplicate = silent).</div>
+</section>
+
+<!-- 5 -->
+<section class="concept" aria-labelledby="c5">
+  <div class="num" id="c5">5 · Avatar picker</div>
+  <div class="stage">
+    <div class="row" style="justify-content:space-between"><span class="h3">Choose avatar</span><span class="foot">4 of 10 owned</span></div>
+    <div class="grid4">
+      <div class="tile sel"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="nm">Default</span><span class="badge"><svg style="width:12px;height:12px;color:var(--onbrand)"><use href="#i-check"/></svg></span></div>
+      <div class="tile"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="nm">Cool</span></div>
+      <div class="tile"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="nm">Ninja</span></div>
+      <div class="tile"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="nm">Robot</span></div>
+      <div class="tile" style="opacity:.75"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="pr"><svg style="width:11px;height:11px"><use href="#i-lock"/></svg>300</span></div>
+      <div class="tile" style="opacity:.75"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="pr"><svg style="width:11px;height:11px"><use href="#i-lock"/></svg>300</span></div>
+      <div class="tile" style="opacity:.75"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="pr"><svg style="width:11px;height:11px"><use href="#i-lock"/></svg>500</span></div>
+      <div class="tile" style="opacity:.75"><div class="ph round" style="width:56px;height:56px"><svg><use href="#sil-person"/></svg><span class="tag">PLACEHOLDER</span></div><span class="pr"><svg style="width:11px;height:11px"><use href="#i-lock"/></svg>500</span></div>
+    </div>
+    <button class="btn primary" style="flex:none">Equip</button>
+    <div class="phnote">PLACEHOLDER — art pending (group A): avatar_default + avatar_* (10 active)</div>
+  </div>
+  <div class="caption"><b>Size:</b> 4-column grid (3 at AX sizes), tile ≥ 72×88pt, avatar 56pt; selected = 2pt gold border + glowGold + check badge (selection never by colour only). iPad: content max width 420pt. <b>Tokens:</b> surface1, border.subtle, brand.gold, text.secondary names, price in gold with lock glyph. Locked tiles at 75% opacity keep price text ≥ 4.5:1. <b>VoiceOver:</b> "Default avatar, selected" / "Ninja avatar, owned" / "Locked avatar, 300 coins"; Equip disabled until a change. <b>Reduce Motion:</b> no scale on select. <b>Haptic:</b> selection on change, confirm on Equip. Ownership is server-checked (plan §5).</div>
+</section>
+
+<!-- 6 -->
+<section class="concept" aria-labelledby="c6">
+  <div class="num" id="c6">6 · Toast</div>
+  <div class="stage" style="align-items:center">
+    <div class="toast" role="status"><svg class="icon" style="color:var(--ok)" aria-hidden="true"><use href="#i-check"/></svg>Friend request sent</div>
+    <div class="toast" role="status"><svg class="icon" style="color:var(--info)" aria-hidden="true"><use href="#i-info"/></svg>maya_taps declined the duel</div>
+    <div class="toast" role="status" style="border-color:rgba(250,186,66,.45)"><svg class="icon" style="color:var(--warn)" aria-hidden="true"><use href="#i-alert"/></svg>Not enough coins</div>
+  </div>
+  <div class="caption"><b>Size:</b> capsule, height ≥ 44pt, padding 10×16, icon 20pt, max width 420pt, top safe area + 8pt. One at a time, queued. <b>Tokens:</b> surface2, border.strong (warning: border.brand), status colour on the icon only; text is text.primary body/subheadline. <b>Dwell:</b> 3.0 s (4.0 s with VoiceOver). <b>VoiceOver:</b> posted as a polite announcement with the same text; never while a round is protected (queued or dropped per plan §10). <b>Reduce Motion:</b> fade only, no slide. <b>Haptic:</b> success / cancel / warning by type.</div>
+</section>
+
+<!-- 7 -->
+<section class="concept" aria-labelledby="c7">
+  <div class="num" id="c7">7 · Inline error (in context)</div>
+  <div class="stage">
+    <div class="col" style="gap:6px">
+      <label class="foot" for="u">Username</label>
+      <div class="field" id="u">ab</div>
+      <div class="err"><svg class="icon" style="width:16px;height:16px" aria-hidden="true"><use href="#i-alert"/></svg><span>Use 3–16 letters, numbers or underscores.</span></div>
+    </div>
+    <div class="card col" style="gap:10px;align-items:flex-start;background:var(--s1);box-shadow:none;border:1px solid var(--b1)">
+      <div class="row"><svg class="icon" style="color:var(--err)" aria-hidden="true"><use href="#i-alert"/></svg><span class="h3">Couldn't load the leaderboard</span></div>
+      <span class="body">Check your connection and try again.</span>
+      <button class="btn secondary" style="flex:none;padding:0 16px"><svg class="icon" aria-hidden="true"><use href="#i-retry"/></svg>Retry</button>
+    </div>
+  </div>
+  <div class="caption"><b>Size:</b> field 17pt body, 1pt status.error border; message footnote 13pt with 16pt alert glyph directly under the field. List-level error: card padding 16, Retry ≥ 44pt. <b>Tokens:</b> status.error #FF6B6B (7.12:1 on base; gameplay MISS red is not used for UI text), surface1. Distinguishes "failed" from "empty" (audit: leaderboard failure looks empty). <b>VoiceOver:</b> field value + "Error: Use 3–16 letters, numbers or underscores"; card "Couldn't load the leaderboard. Check your connection and try again", button "Retry". <b>Reduce Motion:</b> no shake. <b>Haptic:</b> error on submit failure only.</div>
+</section>
+
+<!-- 8 -->
+<section class="concept" aria-labelledby="c8">
+  <div class="num" id="c8">8 · Confirm dialog</div>
+  <div class="stage">
+    <div class="scrim"></div>
+    <div class="dialog" role="alertdialog" aria-labelledby="d8t" aria-describedby="d8d">
+      <span class="h2" id="d8t">Remove maya_taps?</span>
+      <span class="body" id="d8d">You will stop seeing each other's scores. You can add them again later.</span>
+      <div class="btns" style="margin-top:6px"><button class="btn secondary">Cancel</button><button class="btn destructive">Remove</button></div>
+    </div>
+  </div>
+  <div class="caption"><b>Size:</b> dialog width min(100% − 24pt, 360pt), padding 24, radius xl=24, buttons ≥ 44pt; scrim black 60%. <b>Tokens:</b> surface2, title2, body text.secondary, destructive = status.error text + border (no white text on a coloured fill). Cancel is the default/escape action. <b>VoiceOver:</b> modal; focus starts on the title; "Remove maya_taps? You will stop seeing each other's scores…"; buttons "Cancel", "Remove". System-owned confirmations (delete account, StoreKit, SIWA) stay native (plan §10). <b>Reduce Motion:</b> fade, no scale. <b>Haptic:</b> confirm on Remove, cancel on Cancel.</div>
+</section>
+
+<!-- 9 -->
+<section class="concept" aria-labelledby="c9">
+  <div class="num" id="c9">9 · Victory / Defeat / Draw (duel result)</div>
+  <div class="stage">
+    <div class="results">
+      <div class="res win"><div class="ph sq" style="width:64px;height:64px"><svg><use href="#sil-result"/></svg><span class="tag">PLACEHOLDER</span></div><span class="t" style="color:var(--gold)">VICTORY</span><span class="sc num-xl">1,460 – 1,210</span></div>
+      <div class="res"><div class="ph sq" style="width:64px;height:64px"><svg><use href="#sil-result"/></svg><span class="tag">PLACEHOLDER</span></div><span class="t" style="color:var(--t1)">DEFEAT</span><span class="sc num-xl">980 – 1,210</span></div>
+      <div class="res" style="border-color:rgba(142,201,255,.45)"><div class="ph sq" style="width:64px;height:64px"><svg><use href="#sil-result"/></svg><span class="tag">PLACEHOLDER</span></div><span class="t" style="color:var(--info)">DRAW</span><span class="sc num-xl">1,210 – 1,210</span></div>
+    </div>
+    <div class="row" style="justify-content:center"><span class="foot">Head-to-head: 3 – 2</span></div>
+    <div class="btns"><button class="btn secondary">Home</button><button class="btn primary">Rematch</button></div>
+    <div class="phnote">PLACEHOLDER — art pending (group A): result_*</div>
+  </div>
+  <div class="caption"><b>Size:</b> result art 64pt here (full screen: 120pt), title display/title2 weight black, score numeric with monospaced digits. <b>Tokens:</b> Victory = brand.gold text + 2pt gold border + glowGold; Defeat = text.primary on surface2 (no red: losing is not an error); Draw = status.info. The word is always shown, never colour alone; replaces the current trophy, sad-face and handshake emoji (DuelResultsView.swift:123-131). <b>VoiceOver:</b> "Victory. You 1,460, maya_taps 1,210. Head-to-head 3 to 2". <b>Reduce Motion:</b> no confetti, static art with fade. <b>Haptic:</b> achievement (victory), cancel (defeat), selection (draw).</div>
+</section>
+
+</main>
+<p class="excluded"><b>Out of scope for this sheet:</b> any change to the active game screen, including the Revive modal (plan §7, O4), needs a separate visual gate. Gameplay colours (judgement zones, AppTheme bars, red life dots), HUD, TAP button and timing bar are unchanged. All silhouettes on this page are placeholders, not art.</p>
+</body>
+</html>

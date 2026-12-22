@@ -23,14 +23,23 @@ struct GameOverView: View {
     @State private var profile: PlayerProfile = PlayerProfile.load() ?? PlayerProfile()
 
     @Environment(\.effectsLevel) private var effects
+    /// 1.2.1 (§14): Reduce Motion → no XP-bar ease, fades instead of scale/move.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 1.2.1 (E1, §9.3): double-coins verification (authoritative economy only).
+    @ObservedObject private var rewardTracker = RewardVerificationTracker.shared
+    @State private var doubleCoinsEventKey: UUID? = nil
     /// Cosmetics with a themed Game Over effect (nil = default / none: nothing mounted).
     @State private var gameOverCosmetics: ResolvedCosmetics? = nil
     @State private var gameOverTrigger: CosmeticEffectTrigger? = nil
+    /// Opens the personal-best celebration shortly after this screen settles.
+    @State private var personalBestTask: Task<Void, Never>? = nil
+    @State private var personalBestShown = false
 
     @MainActor
     private func navigateWithPostGameInterstitial(_ navigation: @escaping () -> Void) {
         guard !isNavigating else { return }
         isNavigating = true
+        withdrawPersonalBest()
         gameOverAdFlowLog(
             "navigateWithPostGameInterstitial called: mode=\(result.mode.rawValue), isDuelSession=\(result.isDuelSession)"
         )
@@ -72,6 +81,9 @@ struct GameOverView: View {
                         achievementsSection
                     }
 
+                    // Quests, challenge, season (read-only, loaded after appearance)
+                    GameOverProgressSection(resultID: result.id.uuidString)
+
                     // Buttons
                     actionButtons
 
@@ -95,11 +107,47 @@ struct GameOverView: View {
         .onAppear {
             PerfRoundEnd.complete()
             prepareGameOverEffect()
+            schedulePersonalBest()
             if Perf.probeEnabled { FrameMonitor.shared.context = "gameOver" }
-            withAnimation(.easeOut(duration: 0.8).delay(0.4)) {
-                xpBarProgress = profile.xp > 0 ? Double(profile.xp) / Double(GameConfig.xpForLevel(profile.level)) : 0
+            let target = profile.xp > 0 ? Double(profile.xp) / Double(GameConfig.xpForLevel(profile.level)) : 0
+            if reduceMotion {
+                xpBarProgress = target
+            } else {
+                withAnimation(.easeOut(duration: 0.8).delay(0.4)) { xpBarProgress = target }
             }
         }
+        .onDisappear { withdrawPersonalBest() }
+    }
+
+    /// One celebration per finished round, only for a real record. The short
+    /// wait lets the transition finish and the last gameplay taps land first.
+    private func schedulePersonalBest() {
+        guard personalBestTask == nil, !personalBestShown, !isNavigating,
+              var request = PersonalBestPresentation.request(
+                for: result, storedBest: profile.bestScore(for: result.mode),
+                stamp: AccountSession.shared.stamp) else { return }
+        // Runs right before display: a "Play Now" tap on a card shown first may be
+        // leaving this screen, and then the pending request is withdrawn unseen.
+        request.revalidate = {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            return !Task.isCancelled
+        }
+        personalBestTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            // A rewarded ad is starting: wait, or the ad would cut the celebration.
+            while isWatchingAd, !Task.isCancelled { try? await Task.sleep(nanoseconds: 300_000_000) }
+            guard !Task.isCancelled else { return }
+            personalBestShown = true
+            PresentationCenter.shared.enqueue(request)
+            ConnectivityMonitor.shared.yieldToCelebration()
+        }
+    }
+
+    private func withdrawPersonalBest() {
+        guard let personalBestTask else { return }
+        personalBestTask.cancel()
+        self.personalBestTask = nil   // onAppear may schedule it again if it was never shown
+        PresentationCenter.shared.withdraw(key: PersonalBestPresentation.key(resultID: result.id))
     }
 
     /// Arms the equipped Game Over effect once. The default item (style
@@ -126,21 +174,32 @@ struct GameOverView: View {
                 .tracking(4)
                 .foregroundColor(.white.opacity(0.4))
 
-            if result.isNewBest {
+            let storedBest = profile.bestScore(for: result.mode)
+            if PersonalBestPresentation.shouldShow(isNewBest: result.isNewBest && result.score > result.previousBest, mode: result.mode, storedBest: storedBest) {
                 HStack(spacing: 6) {
-                    Image(systemName: "trophy.fill")
-                        .foregroundColor(.yellow)
-                        .font(.system(size: 12))
-                    Text("NEW BEST!")
+                    ArtImage(.crownBest, size: 16) {
+                        Image(systemName: "trophy.fill")
+                            .foregroundColor(.yellow)
+                            .font(.system(size: 12))
+                    }
+                    Text(PersonalBestPresentation.badgeTitle(mode: result.mode))
                         .font(.system(size: 11, weight: .black))
                         .tracking(2)
                         .foregroundColor(.yellow)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(PersonalBestPresentation.valueText(storedBest))
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .foregroundColor(.white)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Color.yellow.opacity(0.1))
                 .overlay(Capsule().stroke(Color.yellow.opacity(0.3)))
                 .clipShape(Capsule())
-                .transition(.scale.combined(with: .opacity))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(PersonalBestPresentation.accessibilityLabel(mode: result.mode, storedBest: storedBest))
+                .accessibilityIdentifier("gameOver.personalBest")
+                .transition(reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
             }
         }
     }
@@ -164,12 +223,14 @@ struct GameOverView: View {
                                 startPoint: .leading, endPoint: .trailing
                             )
                         )
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? AnyTransition.opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
 
                 // Stats grid
                 HStack(spacing: 12) {
-                    statCard(icon: "trophy.fill", label: "BEST", value: "\(profile.bestScore(for: result.mode))", color: .yellow)
+                    if result.mode != .duel {   // duels keep no best score: it would always read 0
+                        statCard(icon: "trophy.fill", label: "BEST", value: profile.bestScore(for: result.mode).formatted(), color: .yellow)
+                    }
                     statCard(icon: "bolt.fill",  label: "COMBO", value: "×\(result.maxCombo)",                   color: Color(red: 0.22, green: 0.82, blue: 0.98))
                     if result.coinsEarned > 0 {
                         statCard(icon: "dollarsign.circle.fill", label: result.economyEventKey == nil ? "EARNED" : "PENDING", value: "+\(result.coinsEarned)", color: Color(red: 0.98, green: 0.73, blue: 0.26))
@@ -283,16 +344,16 @@ struct GameOverView: View {
                             startPoint: .leading, endPoint: .trailing
                         ))
                         .frame(width: geo.size.width * xpBarProgress, height: 8)
-                        .animation(.easeOut(duration: 0.8).delay(0.4), value: xpBarProgress)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.8).delay(0.4), value: xpBarProgress)
                 }
             }
             .frame(height: 8)
 
             if let newLevel = result.leveledUp {
-                Text("🎉 LEVEL UP! Level \(newLevel)!")
+                Text("\(ArtText.glyph(.celebrateLevelUp, fallback: "🎉", size: 16)) LEVEL UP! Level \(newLevel)!")
                     .font(.system(size: 13, weight: .black))
                     .foregroundColor(.yellow)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
             }
         }
         .padding(16)
@@ -318,12 +379,12 @@ struct GameOverView: View {
 
             ForEach(result.newAchievements) { ach in
                 HStack(spacing: 8) {
-                    Text(ach.icon).font(.system(size: 18))
+                    ArtImage(ach.artID, size: 22) { Text(ach.icon).font(.system(size: 18)) }
                     Text(ach.title)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white.opacity(0.8))
                     Spacer()
-                    Text("+\(ach.reward) 🪙")
+                    Text("+\(ach.reward) \(ArtText.glyph(.coinSingle, fallback: "🪙", size: 14))")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
                 }
@@ -359,6 +420,8 @@ struct GameOverView: View {
                         // SSV grant = the referenced gameplay grant, once (contract).
                         let ssv = economy.rewardedVerification(
                             for: .doubleCoins, claimIndex: claimIndex, referenceEventKey: result.economyEventKey)
+                        let stamp = AccountSession.shared.stamp
+                        if let ssv { rewardTracker.beginIntent(eventKey: ssv.eventKey, stamp: stamp) }
                         let watched = await AdManager.shared.showRewardedAd(placement: .doubleCoins,
                                                                             verification: ssv)
                         isWatchingAd = false
@@ -366,6 +429,13 @@ struct GameOverView: View {
                             didDoubleCoins = true
                             economy.rewardedAdCompleted(.doubleCoins, legacyCoins: result.coinsEarned)
                             profile = PlayerProfile.load() ?? PlayerProfile()
+                            if let ssv {
+                                // Authoritative: "Verifying reward…" instead of an optimistic "COINS DOUBLED".
+                                doubleCoinsEventKey = ssv.eventKey
+                                rewardTracker.track(eventKey: ssv.eventKey, stamp: stamp)
+                            }
+                        } else if let ssv {
+                            rewardTracker.cancelIntent(eventKey: ssv.eventKey)
                         }
                     }
                 } label: {
@@ -393,7 +463,10 @@ struct GameOverView: View {
                     .shadow(color: Color(red: 0.98, green: 0.55, blue: 0.0).opacity(0.3), radius: 12)
                 }
                 .disabled(isWatchingAd)
-            } else if didDoubleCoins {
+            } else if didDoubleCoins && rewardTracker.isPending(doubleCoinsEventKey) {
+                PTPendingInline()
+            } else if didDoubleCoins && doubleCoinsEventKey == nil {
+                // Legacy economy: doubled locally just now.
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 16))

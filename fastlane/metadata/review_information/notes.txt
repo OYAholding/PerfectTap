@@ -1,8 +1,9 @@
-WHAT'S NEW IN 1.2.0 (for review)
-1. In-app purchases (first submission): 4 consumable coin packs (com.perfecttap.coins.500/1200/3000/8000) and 5 non-consumables (com.perfecttap.removeads and skins com.perfecttap.skin.neonpulse/liquidchrome/glitchmode/cosmicgold). All 9 are attached to this version. Purchases are enabled in the Sandbox environment used by App Review; please use the demo account below.
-2. Cosmetic Studio: SHOP > Studio tab. Three collections (Quack Attack, Purrfect Tap, Boom Mode) with items for the tap button, sounds, life icons, effects and haptics, bought with coins. Cosmetics never change timing, scoring, lives or speed.
-3. Preview Studio: Studio tab > Open Preview Studio. Free try-on of every item and collection; it never charges coins or money.
-4. Practice Session (PRACTICE on the mode screen) and progress/stats screens.
+WHAT'S NEW IN 1.2.1 (for review)
+1. New artwork across the app (avatars, coins, trophies, icons). Gameplay, scoring and timing are unchanged.
+2. Optional push notifications for friend requests, duel invitations, accepted invitations and rematches. They are OFF by default. To test: Settings (gear icon) > NOTIFICATIONS > Push Notifications; the iOS permission prompt appears only then. The first time it is turned on, the four game categories turn on together; each can be turned off separately and the choices are kept. There are no marketing notifications. The app works fully without them.
+3. The "remote-notification" background mode is used only for a silent message that confirms the device before notifications are sent to it.
+4. In-app cards for duel invitations, friend requests and personal bests. They never appear during a round.
+In-app purchase products and prices are unchanged from 1.2.0. Purchases are enabled in the Sandbox environment used by App Review; please use the demo account below.
 
 HOW TO TEST PURCHASES — PLEASE SIGN IN TO THE DEMO ACCOUNT FIRST
 Purchases made in the Sandbox environment are credited only to Sandbox test accounts, so that test purchases never mix with real players' data. Before buying anything:

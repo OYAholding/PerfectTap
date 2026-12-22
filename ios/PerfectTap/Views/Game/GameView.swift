@@ -134,6 +134,8 @@ struct GameView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
             emitCosmeticEffects()
         }
+        // 1.2.1: publish the phase to GameplaySafety (observation only, no timing change).
+        .onReceive(vm.$phase) { GameplaySafety.shared.reportGamePhase($0) }
         // Revive refills lives: re-baseline so the refill isn't seen as a change.
         .onChange(of: vm.lives) { newLives in
             if newLives > trackedLives { trackedLives = newLives }

@@ -166,10 +166,10 @@ final class PurchaseAndCosmeticsTests: XCTestCase {
         XCTAssertFalse(FeatureFlags.serverPurchaseVerification)
         XCTAssertFalse(FeatureFlags.realMoneyPurchasesEnabled)
         // Recoverable server answers must not finish (and lose) a paid transaction.
-        XCTAssertFalse(SupabaseService.definitiveRejections.contains("account_mismatch"))
-        XCTAssertFalse(SupabaseService.definitiveRejections.contains("unknown_product"))
-        XCTAssertTrue(SupabaseService.definitiveRejections.contains("invalid_signature"))
-        XCTAssertTrue(SupabaseService.definitiveRejections.contains("missing_account_token"))
+        XCTAssertFalse(SupabaseService.serverDisputes.contains("account_mismatch"))
+        XCTAssertFalse(SupabaseService.serverDisputes.contains("unknown_product"))
+        XCTAssertTrue(SupabaseService.serverDisputes.contains("invalid_signature"))
+        XCTAssertTrue(SupabaseService.serverDisputes.contains("missing_account_token"))
     }
 
     func testAnonymousPlayerCanBuyRestorableNonConsumablesButNotCoins() {

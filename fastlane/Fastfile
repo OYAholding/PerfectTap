@@ -21,6 +21,7 @@
 require "json"
 require "net/http"
 require "time"
+require "tmpdir"
 
 PT_APP_ID      = "6760975737"
 PT_BUNDLE_ID   = "com.perfecttap.app"
@@ -415,6 +416,21 @@ platform :ios do
     want_economy = configuration == "Release-IAP" ? "YES" : "NO"
     UI.user_error!("IPA PT_AUTHORITATIVE_ECONOMY_ENABLED=#{built['PT_AUTHORITATIVE_ECONOMY_ENABLED'].inspect}, expected #{want_economy}") unless built["PT_AUTHORITATIVE_ECONOMY_ENABLED"] == want_economy
     UI.user_error!("IPA has Cosmetic Studio disabled") unless built["PT_COSMETIC_STUDIO_ENABLED"] == "YES"
+    # 1.2.1 push ships ON (docs/push/PUSH_1.2.1.md): the flag, the silent-challenge background
+    # mode and the PRODUCTION aps-environment in the exported, distribution-signed app. The
+    # source entitlements say development (automatic signing; archive is development-signed);
+    # the app-store export rewrites it from the distribution profile, verified here (the
+    # simulator guard scripts/qa/assert-built-flags.sh can only check the source entitlements).
+    UI.user_error!("IPA PT_PUSH_ENABLED=#{built['PT_PUSH_ENABLED'].inspect}, expected YES") unless built["PT_PUSH_ENABLED"] == "YES"
+    UI.user_error!("IPA lacks the remote-notification background mode") unless Array(built["UIBackgroundModes"]).include?("remote-notification")
+    Dir.mktmpdir("pt-ipa") do |dir|
+      sh("unzip -q #{ipa.shellescape} 'Payload/*' -d #{dir.shellescape}", log: false)
+      app_path = Dir[File.join(dir, "Payload", "*.app")].first
+      UI.user_error!("IPA has no Payload/*.app") unless app_path
+      ents = sh("codesign -d --entitlements :- #{app_path.shellescape} 2>/dev/null | plutil -convert json -o - -", log: false)
+      aps = JSON.parse(ents)["aps-environment"]
+      UI.user_error!("IPA aps-environment=#{aps.inspect}, expected \"production\"") unless aps == "production"
+    end
     UI.user_error!("IPA backend #{built['SUPABASE_URL'].inspect} is not the https production project") unless built["SUPABASE_URL"].to_s.match?(%r{\Ahttps://[a-z0-9]+\.supabase\.co\z})
     UI.success("IPA #{expected} (#{build_number}) — #{built['CFBundleIdentifier']} — monetization ceiling #{profile}")
   end
@@ -465,6 +481,9 @@ platform :ios do
                .select { |g| g.dig("attributes", "isInternalGroup") }.map { |g| g.dig("attributes", "name") }
     ipa = File.join(PT_OUTPUT_DIR, "PerfectTap.ipa")
     built = JSON.parse(sh("unzip -p #{ipa.shellescape} 'Payload/*.app/Info.plist' | plutil -convert json -o - -", log: false))
+    # The live app sells: a build without purchases would remove them for every player.
+    profile = built["PT_MONETIZATION_PROFILE"]
+    UI.user_error!("IPA monetization profile is #{profile.inspect}, expected \"AppStoreIAP\": build with configuration:Release-IAP") unless profile == "AppStoreIAP"
     # Upload + wait for processing only. fastlane's distribute step (skipped by
     # skip_submission) is what would set compliance/groups, so those are done below
     # via the API — internal group only, never Beta App Review or external testers.

@@ -19,7 +19,7 @@ struct TutorialView: View {
         ("🪙", "Earn Coins",
          "Classic and Duel earn coins, and quests, challenges and daily rewards add more. Spend them in the Shop on themes, particle effects, and avatars to customize your game."),
         ("🎮", "14 Game Modes",
-         "Classic, Endless, Timed, Sudden Death, Combo Frenzy, Zen, Precision, Chaos, Mirror, Invisible Zone, Rush, Hardcore Combo, Tiny Window, and Focus. Each has unique mechanics!"),
+         "Classic, Endless, Timed, Sudden Death, Combo Frenzy, Zen, Precision, Chaos, Mirror, Invisible Zone, Rush, Hardcore Combo, Tiny Window, and Minimal. Each has unique mechanics!"),
     ]
 
     var body: some View {
@@ -42,7 +42,7 @@ struct TutorialView: View {
                 TabView(selection: $currentPage) {
                     ForEach(0..<pages.count, id: \.self) { i in
                         VStack(spacing: 24) {
-                            Text(pages[i].icon).font(.system(size: 64))
+                            ArtImage(ArtCatalog.tutorialArtID(page: i), size: 120) { Text(pages[i].icon).font(.system(size: 64)) }
                             Text(pages[i].title)
                                 .font(.system(size: 24, weight: .black))
                                 .foregroundColor(.white)
@@ -57,7 +57,7 @@ struct TutorialView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .always))
-                .frame(height: 340)
+                .frame(height: 370)   // the longest page must clear the dots on iPhone SE
 
                 if currentPage == pages.count - 1 {
                     starterPicker
@@ -120,7 +120,11 @@ struct TutorialView: View {
                             starterItemID = id
                         } label: {
                             VStack(spacing: 5) {
-                                Text(item.icon).font(.system(size: 24))
+                                if item.category == .avatars {
+                                    AvatarView.orLegacy(id: item.id, size: .s) { Text(item.icon).font(.system(size: 24)) }
+                                } else {
+                                    ShopItemIcon(item: item, size: 24)
+                                }
                                 Text(item.name)
                                     .font(.system(size: 10, weight: .bold))
                             }

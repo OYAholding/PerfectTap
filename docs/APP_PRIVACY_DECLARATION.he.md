@@ -48,6 +48,10 @@ App Store Connect → PerfectTap → **App Privacy** → Edit. השאלון הו
   מזהה מוצר, סביבת Apple, זמני רכישה/ביטול ומזהה החשבון לצורך אימות, שחזור והחזרים.
   השינוי ב־App Store Connect נשאר פעולה ידנית; פרסום השאלון לא בוצע מהקוד.
 
+**להוסיף עבור 1.2.1 לפני הגשה (טרם פורסם ב-App Store Connect):**
+- **Device ID → App Functionality**, ‏Linked: מי שמדליק התראות שולח לשרת את טוקן ההתראות של המכשיר, והוא נשמר עם החשבון.
+  הסוג כבר מוצהר; מתווספת רק מטרה. התיעוד של Apple לא מזכיר טוקן התראות במפורש, ולכן נבחרה ההצהרה המחמירה.
+
 **לא לסמן:**
 - **Precise Location**, ‏**Health**, ‏**Financial**, ‏**Contacts**, ‏**Photos**, ‏**Audio**, ‏**Browsing / Search History**, ‏**Sensitive Info**: לא נאספים.
 - **Push / Messaging:** ‏FirebaseMessaging הוסר ב-1.1.0. ב-1.0 הוא היה מקושר בלי הרשאת push, ולא מצאתי בו איסוף מידע שדורש הצהרה נפרדת.
@@ -75,3 +79,8 @@ Apple מאחדת את כל ה-privacy manifests שבתוך ה-build. ה-manifest
   - Settings → Privacy מציג Ad Tracking: Not allowed ו-**Privacy Choices**, שפותח את הטופס מחדש (ביטול הסכמה).
 - **אומת שוב ב-14.11.2026:** סטטוס "פורסמה", המתג פעיל, הודעה אחת פעילה (2 הצגות, שתיהן מבדיקות הסימולטור).
 - 🧪 לא נבדק במכשיר אמיתי באזור EEA.
+
+## בדיקה ב-20.12.2026 (דף ה-App Store הציבורי, us, גרסה 1.2.0)
+נקראה התווית המלאה, כולל מטרות. היא זהה לטבלה למעלה, ובנוסף **Purchase History → App Functionality, ‏Linked** כבר מוצג.
+‏Tracking: ‏Device ID בלבד. **Device ID → App Functionality עוד לא מופיע**; זה השינוי היחיד שנדרש ל-1.2.1.
+ה-API של Apple לא חושף את השאלון עצמו, ולכן המקור הוא הדף הציבורי.

@@ -158,7 +158,11 @@ final class ConsentManager: ObservableObject {
         if isPresentationBlocked() { return }
         if updated {
             // Presenting a form waits for the user, so it is not time-boxed.
-            do { try await env.presentConsentFormIfRequired() } catch {
+            do {
+                try await GameplaySafety.shared.whileSystemSheet(.consentForm) {  // 1.2.1: publish only
+                    try await env.presentConsentFormIfRequired()
+                }
+            } catch {
                 #if DEBUG
                 print("[Consent] UMP form error: \(error.localizedDescription)")
                 #endif
@@ -170,7 +174,9 @@ final class ConsentManager: ObservableObject {
         var tracking = environment.trackingStatus
         if tracking == .notDetermined, isPresentationBlocked() { return }
         if tracking == .notDetermined {
-            tracking = await environment.requestTrackingAuthorization()
+            tracking = await GameplaySafety.shared.whileSystemSheet(.trackingAuthorization) {  // 1.2.1: publish only
+                await env.requestTrackingAuthorization()
+            }
         }
         trackingStatus = tracking
 
@@ -190,7 +196,10 @@ final class ConsentManager: ObservableObject {
 
     /// Settings → Privacy Choices. Re-applies the decision afterwards so a withdrawal takes effect.
     func presentPrivacyOptions() async {
-        await environment.presentPrivacyOptionsForm()
+        let env = environment
+        await GameplaySafety.shared.whileSystemSheet(.consentForm) {  // 1.2.1: publish only
+            await env.presentPrivacyOptionsForm()
+        }
         let result = AdPrivacyDecision.make(
             canRequestAds: environment.canRequestAds,
             consentRequiredRegion: environment.consentRequiredRegion,
@@ -266,12 +275,10 @@ final class LiveConsentEnvironment: ConsentEnvironment {
     }
 
     var canRequestAds: Bool { info.canRequestAds }
-    var consentRequiredRegion: Bool {
-        switch info.consentStatus {
-        case .required, .obtained: return true
-        default: return false
-        }
-    }
+    var consentRequiredRegion: Bool { Self.consentRequired(info.consentStatus) }
+    /// Only Google's explicit "not required" counts as outside a regulated region. While the
+    /// status is unknown (first launch with no answer from Google) analytics stay off.
+    nonisolated static func consentRequired(_ status: UserMessagingPlatform.ConsentStatus) -> Bool { status != .notRequired }
     var privacyOptionsRequired: Bool { info.privacyOptionsRequirementStatus == .required }
     /// IAB TCF v2 string written by UMP: position 1 = Purpose 1 (store/access info on device).
     var storageConsent: Bool {

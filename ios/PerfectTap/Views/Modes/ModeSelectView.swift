@@ -74,8 +74,10 @@ private struct ModeCardView: View {
         }) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(mode.emoji)
-                        .font(.system(size: 26))
+                    ArtImage(mode.artID, size: 32) {
+                        Text(mode.emoji)
+                            .font(.system(size: 26))
+                    }
                     Spacer()
                     // NEW badge for unplayed modes
                     if !hasPlayed && mode.trackScore {
@@ -126,8 +128,10 @@ private struct ModeCardView: View {
                 // Coins badge for Classic mode
                 if mode.earnCoins && mode != .duel {
                     HStack(spacing: 4) {
-                        Image(systemName: "dollarsign.circle.fill")
-                            .font(.system(size: 8))
+                        ArtImage(.coinSingle, size: 12) {
+                            Image(systemName: "dollarsign.circle.fill")
+                                .font(.system(size: 8))
+                        }
                         Text("EARNS COINS")
                             .font(.system(size: 9, weight: .bold))
                     }
@@ -137,8 +141,10 @@ private struct ModeCardView: View {
                 // Best score
                 if bestScore > 0 && mode.trackScore {
                     HStack(spacing: 4) {
-                        Image(systemName: "trophy.fill")
-                            .font(.system(size: 8))
+                        ArtImage(.crownBest, size: 12) {
+                            Image(systemName: "trophy.fill")
+                                .font(.system(size: 8))
+                        }
                         Text("\(bestScore)")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                     }
@@ -197,7 +203,7 @@ private struct PracticeLengthPicker: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("📈 PRACTICE LENGTH")
+            Text("\(ArtText.glyph(.glyphTrend, fallback: "📈", size: 12)) PRACTICE LENGTH")
                 .font(.system(size: 10, weight: .black))
                 .tracking(1.5)
                 .foregroundColor(.white.opacity(0.5))

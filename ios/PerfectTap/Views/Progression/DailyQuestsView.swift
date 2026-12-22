@@ -48,7 +48,7 @@ private struct QuestCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(quest.icon).font(.system(size: 22))
+                ArtImage(quest.artID, size: 26) { Text(quest.icon).font(.system(size: 22)) }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(quest.title)
                         .font(.system(size: 14, weight: .bold))
@@ -63,7 +63,7 @@ private struct QuestCard: View {
                         .font(.system(size: 9, weight: .black))
                         .tracking(1)
                         .foregroundColor(diffColor)
-                    Text("+\(quest.reward) 🪙")
+                    Text("+\(quest.reward) \(ArtText.glyph(.coinSingle, fallback: "🪙", size: 14))")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(Color(red: 0.98, green: 0.73, blue: 0.26))
                 }
@@ -82,7 +82,7 @@ private struct QuestCard: View {
             .frame(height: 6)
 
             HStack {
-                Text(quest.completed ? "✓ Complete!" : "\(quest.progress) / \(quest.goal)")
+                Text(quest.completed ? "\(Image(systemName: "checkmark")) Complete!" : "\(quest.progress) / \(quest.goal)")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(quest.completed ? Color(red: 0.22, green: 0.82, blue: 0.49) : .white.opacity(0.4))
                 Spacer()

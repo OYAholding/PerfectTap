@@ -1,0 +1,34 @@
+-- Pre-migration snapshot: md5 of every row (ordered row JSON) of each table the
+-- migration could touch, plus the v1 board JSON as the viewer sees it.
+create schema upgrade_check;
+revoke all on schema upgrade_check from public, anon, authenticated, service_role;
+create function upgrade_check.table_hash(rel regclass) returns text language plpgsql as $$
+declare h text;
+begin
+  execute format('select md5(coalesce(string_agg(to_jsonb(t)::text, %L order by to_jsonb(t)::text), %L)) || %L || count(*) from %s t',
+                 E'\n', '', ':', rel) into h;
+  return h;
+end $$;
+create table upgrade_check.tables (rel text primary key);
+insert into upgrade_check.tables values
+  ('public.profiles'), ('private.profile_data'), ('public.duels'), ('public.duel_invitations'), ('public.friend_requests'),
+  ('public.friendships'), ('public.blocks'), ('public.leaderboard_scores'), ('private.period_bests'),
+  ('private.economy'), ('private.economy_events'), ('private.economy_grants'), ('private.economy_reward_claims'),
+  ('private.purchase_ledger'), ('private.legacy_claims'), ('private.legacy_economy_reviews'),
+  ('private.legacy_economy_snapshots'), ('private.account_environment'), ('private.economy_runtime'),
+  ('private.economy_configs'), ('private.economy_shop_items'), ('legacy.players'), ('private.legacy_snapshot_uids'),
+  ('auth.users');
+create table upgrade_check.pre_hash as
+  select rel, upgrade_check.table_hash(rel::regclass) as hash from upgrade_check.tables;
+create table upgrade_check.pre_board (name text primary key, body text);
+
+begin;
+select set_config('request.jwt.claims', json_build_object('sub', :'viewer', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select (select json_agg(t)::text from public.get_leaderboard('classic', 20) t) as v1_board,
+       (select json_agg(t)::text from public.get_period_leaderboard('week', 'classic', 20) t) as v1_period \gset
+reset role;
+insert into upgrade_check.pre_board values ('v1_board', :'v1_board'), ('v1_period', :'v1_period');
+commit;
+select rel, hash from upgrade_check.pre_hash order by rel;
+select name, body from upgrade_check.pre_board order by name;

@@ -1,4 +1,5 @@
 import XCTest
+import UserMessagingPlatform
 #if canImport(PerfectTap)
 @testable import PerfectTap
 #endif
@@ -52,6 +53,13 @@ final class ConsentFlowTests: XCTestCase {
         XCTAssertEqual(env.applied.last?.analyticsStorage, false)
         XCTAssertEqual(env.applied.last?.analyticsAdSignals, false)
         XCTAssertEqual(env.applied.last?.personalizedAds, true, "AdMob applies the TCF choice itself")
+    }
+
+    func testUnknownConsentStatusIsTreatedAsRegulated() {
+        XCTAssertTrue(LiveConsentEnvironment.consentRequired(.unknown), "no answer from Google must not turn analytics on")
+        XCTAssertTrue(LiveConsentEnvironment.consentRequired(.required))
+        XCTAssertTrue(LiveConsentEnvironment.consentRequired(.obtained))
+        XCTAssertFalse(LiveConsentEnvironment.consentRequired(.notRequired))
     }
 
     func testUMPTimeoutStillReachesATT() async {

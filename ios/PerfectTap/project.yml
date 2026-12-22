@@ -88,8 +88,8 @@ targets:
         PRODUCT_NAME: PerfectTap
         DEVELOPMENT_TEAM: K88C7DPG4C
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.arcade-games"
-        MARKETING_VERSION: "1.2.0"
-        CURRENT_PROJECT_VERSION: "6"
+        MARKETING_VERSION: "1.2.1"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
@@ -101,6 +101,12 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_EMIT_LOC_STRINGS: YES
         CODE_SIGN_STYLE: Automatic
+        # Push (1.2.1): ONE entitlements file for every configuration, with
+        # aps-environment = development (standard automatic-signing pattern): builds and
+        # archives are development-signed; the App Store export re-signs with the
+        # distribution profile, which rewrites it to production (fastlane build asserts
+        # production in the exported IPA). Needs the Push Notifications capability on
+        # App ID com.perfecttap.app (owner, docs/push/OWNER_PUSH_ENABLE_1.2.1.he.md).
         CODE_SIGN_ENTITLEMENTS: PerfectTap.entitlements
         # Public client config only (publishable key is safe to ship).
         # NEVER put a secret / service_role key in the app.
@@ -119,28 +125,41 @@ targets:
         # require YES (a binary with the Studio accidentally off must not ship). Coin
         # purchases inside the Studio are server-authoritative and fail closed at runtime
         # (get_client_policy); compiling the Studio in does not open any purchase.
+        # PT_PUSH_ENABLED: 1.2.1 APNs push (docs/push/PUSH_1.2.1.md). Owner decision: push
+        # ships ON in 1.2.1, so Release and Release-IAP are YES (with the aps-environment
+        # entitlement and the remote-notification background mode; the release guards
+        # assert they agree, and production in the exported IPA). Debug / Debug-StoreKit stay NO: unit and
+        # UI tests stay prompt-free and offline, and a development build never registers
+        # sandbox tokens with the production backend by accident. Local / Stage 2 device QA
+        # turns it on with the DEBUG-only launch argument -PTPushEnabled (FeatureFlags).
+        # Release-IAP-Staging stays NO (local Supabase, no dispatcher).
         # PT_IAP_* / PT_AUTHORITATIVE_ECONOMY_ENABLED come ONLY from Config/Monetization.*.xcconfig
         # (configFiles below). Never set them here: target settings override xcconfig values.
         Debug:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
         Debug-StoreKit:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
         Release:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "YES"
         Release-IAP:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "YES"
         Release-IAP-Staging:
           PT_BACKEND: supabase
           PT_EMAIL_OTP_ENABLED: "NO"
           PT_COSMETIC_STUDIO_ENABLED: "YES"
+          PT_PUSH_ENABLED: "NO"
           # Local Supabase (values from Config/Monetization.AppStoreIAPStaging.xcconfig and
           # the git-ignored Config/Staging.local.xcconfig written by
           # scripts/qa/write-staging-xcconfig.sh). Never the production project.
@@ -164,6 +183,11 @@ targets:
         # unaffected (the production project URL is https).
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # 1.2.1 push: the silent proof-of-possession challenge (content-available) needs the
+        # remote-notification background mode. Info.plist is shared by every configuration;
+        # while PT_PUSH_ENABLED is NO (Debug, Staging) no token is ever requested, so the mode
+        # is inert there.
+        UIBackgroundModes: [remote-notification]
         # Export compliance: only standard HTTPS/TLS (exempt). Same answer as builds 1.0.x.
         ITSAppUsesNonExemptEncryption: false
         # Apple App Tracking Transparency prompt (ConsentManager.swift).
@@ -178,6 +202,7 @@ targets:
         PT_BACKEND: $(PT_BACKEND)
         PT_EMAIL_OTP_ENABLED: $(PT_EMAIL_OTP_ENABLED)
         PT_COSMETIC_STUDIO_ENABLED: $(PT_COSMETIC_STUDIO_ENABLED)
+        PT_PUSH_ENABLED: $(PT_PUSH_ENABLED)
         PT_IAP_CATALOG_ENABLED: $(PT_IAP_CATALOG_ENABLED)
         PT_IAP_SERVER_VERIFICATION_ENABLED: $(PT_IAP_SERVER_VERIFICATION_ENABLED)
         PT_IAP_COIN_PACKS_ENABLED: $(PT_IAP_COIN_PACKS_ENABLED)

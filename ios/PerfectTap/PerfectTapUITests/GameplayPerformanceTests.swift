@@ -111,16 +111,16 @@ final class GameplayPerformanceTests: XCTestCase {
                 if app.staticTexts["CONTINUE?"].exists {
                     app.buttons["Give Up"].tap()
                 }
-                if app.buttons["HOME"].exists { break }
+                if app.buttons["HOME"].exists || app.buttons["celebration.dismiss"].exists { break }
             }
         }
-        if !app.buttons["HOME"].waitForExistence(timeout: 70) {
+        if !app.waitForGameOver(timeout: 70) {
             // Self-paced modes can outlast the budget: quit cleanly.
             if app.buttons["QUIT"].exists {
                 app.buttons["QUIT"].tap()
                 app.alerts.buttons["Quit"].tap()
             }
-            XCTAssertTrue(app.buttons["HOME"].waitForExistence(timeout: 10), "Game over not reached")
+            XCTAssertTrue(app.waitForGameOver(timeout: 10), "Game over not reached")
         }
         tapPoint = nil
     }

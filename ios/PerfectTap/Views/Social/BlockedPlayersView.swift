@@ -30,6 +30,7 @@ struct BlockedPlayersView: View {
                         if !isLoaded {
                             ProgressView().tint(.white).padding(.top, 24)
                         } else if players.isEmpty {
+                            ArtImage(.emptyBlocked, size: 96, decorative: true) { EmptyView() }
                             Text("No blocked players")
                                 .font(.system(size: 13)).foregroundColor(.white.opacity(0.3))
                                 .padding(.top, 24)

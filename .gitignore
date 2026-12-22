@@ -72,3 +72,9 @@ fastlane/metadata/review_information/
 
 # QA-only local staging backend values (scripts/qa/write-staging-xcconfig.sh)
 ios/PerfectTap/Config/Staging.local.xcconfig
+
+# Player backups (scripts/release) never belong in git
+*.dump.enc
+*.dump.enc.*
+*.dump
+PerfectTap-backups/

@@ -69,7 +69,7 @@ struct SetUsernameView: View {
                         }
 
                         if isValid {
-                            Text("✓ Looks good!")
+                            Text("\(Image(systemName: "checkmark")) Looks good!")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundColor(Color(red: 0.22, green: 0.82, blue: 0.49).opacity(0.7))
                         }

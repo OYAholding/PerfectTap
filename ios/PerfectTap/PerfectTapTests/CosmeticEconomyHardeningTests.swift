@@ -147,9 +147,13 @@ final class CosmeticEconomyHardeningTests: XCTestCase {
                                                  itemIDs: quack.itemIDs, charged: quote.completionPrice))
         let flow = CosmeticPurchaseFlow()
         let request = CosmeticPurchaseFlow.Request.bundle(quote, name: "Quack Attack")
-        async let a: Void = flow.confirm(request)
-        async let b: Void = flow.confirm(request)
-        _ = await (a, b)
+        let gate = RequestGate()
+        h.remote.purchaseGate = gate
+        let calls = await startOverlapping(whenHeld: { gate.onArrival = $0 }) { await flow.confirm(request) }
+        XCTAssertEqual(h.remote.bundlePurchases.count, 1, "the second confirmation sent nothing")
+        gate.open()
+        await calls.first.value
+        await calls.second.value
         XCTAssertEqual(h.remote.bundlePurchases.count, 1, "one server purchase")
         XCTAssertEqual(coins(), 5_000 - quote.completionPrice)
         for id in quack.itemIDs {
