@@ -313,8 +313,8 @@ Deno.test({
     );
     assertEquals(
       await psql(
-        `select count(*) from private.push_deliveries where status in ('queued', 'failed_retry') and attempts = 0
-                            and outbox_id in (select id from private.push_outbox where created_at > now() - interval '1 minute')`,
+        // Everything older was set to 'skipped' above, so these are the two seeded here.
+        `select count(*) from private.push_deliveries where status in ('queued', 'failed_retry') and attempts = 0`,
       ),
       "2",
     );

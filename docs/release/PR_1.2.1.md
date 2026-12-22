@@ -28,8 +28,19 @@ The new edge function `push-dispatch` is not deployed. The migrations go to prod
 - Policy: push token, its use, delivery through Apple, and (already true in 1.2.0) purchase records and their retention after account deletion.
 - `PrivacyInfo.xcprivacy`: Device ID also for App Functionality. App Store Connect needs the same change, by hand, before submission.
 
+## Final review, 2026-12-22
+Three independent reviews (server, iOS, then the fixes themselves) found no blockers. Fixed from them:
+- **Alert flooding:** cancelling and re-sending a friend request or invitation rang the recipient's phone every time. Extra alerts are now dropped (`private.push_flooded`); the request itself still arrives in the app.
+- **Shop Buy:** with a duel card on screen, Buy did nothing visible and repeated taps stacked confirmations. The confirmation now opens at once, once, and the card comes back after it.
+- **Accepted duel lost:** starting a round while an accept was still in flight left the guest with no way to the duel. It is now offered after the round, from the card and from Friends, and survives a lost connection.
+- **Unstable tests:** overlap tests relied on `async let` timing. They now hold the first request at a gate, so the overlap is certain.
+
+Known and not changed: an "accepted" alert expires with the invitation (10 minutes), and a lost confirmation reply followed by an offline sign-out leaves the server binding until it expires.
+
+`scripts/release/upgrade-1.2.1.sh` (backup, snapshot, migrations, data check) and `scripts/release/push-secrets.sh` were added for the operator. The upgrade tool accepts only the reviewed SQL, resumes after a partial failure, and was tested locally with a forced failure in the fourth migration and a full restore of its backup (20/20). Neither has run against production.
+
 ## Local results
-App code as tested at `77c2d37`; later commits change tests, SQL operator scripts and documents only.
+UI, StoreKit and performance as tested at `77c2d37`. The review fixes above are covered by the unit, database and CI runs that follow them.
 
 | Check | Result |
 |---|---|

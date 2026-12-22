@@ -7,7 +7,7 @@
 
 | ✔ | # | מה עושים | איפה | מה אמורים לראות | פירוט |
 |---|---|---|---|---|---|
-| ☐ | 1 | מדליקים **Push Notifications** לאפליקציה | אתר Apple Developer | ה-V ליד Push Notifications נשאר אחרי רענון הדף | §2.1 |
+| ✅ | 1 | מדליקים **Push Notifications** לאפליקציה. **פעיל, אומת מול Apple 2026-12-22** | אתר Apple Developer | ה-V ליד Push Notifications נשאר אחרי רענון הדף | §2.1 |
 | ☐ | 2 | יוצרים מפתח APNs ומורידים קובץ `.p8` **פעם אחת** | אתר Apple Developer | קובץ `AuthKey_XXXXXXXXXX.p8` שמור במנהל הסיסמאות | §2.2 |
 | ✅ | 3 | בדיקת שרת זמנית (לא צריך מפתח). **עברה 2026-12-21**, ראו `docs/release/APPROVALS_1.2.1.he.md` | טרמינל | תשובות `403` עם `apns-id` (כאן `403` = הצלחה) | §1 |
 | ☐ | 4 | מאשרים שהקוד עבר סקירה ודחיפה | GitHub | ל-PR של `g/integration` יש CI ירוק. המיזוג ל-main בא אחרי בדיקת השרת (`docs/release/RELEASE_AND_DEVICE_PLAN_1.2.1.he.md` שלב 8) | §6 |
@@ -69,7 +69,7 @@ delete from vault.secrets where name = 'perfecttap_push_dispatch_url';
 | cron | `perfecttap-push-dispatch` (`* * * * *`), `perfecttap-push-sweep` (`41 4 * * *`) — נרשמים במיגרציה | אותה מיגרציה |
 | **פרופילים מקומיים** | 3 פרופילים ב-`~/Library/Developer/Xcode/UserData/Provisioning Profiles` (2 של `com.perfecttap.app`: פיתוח ו-App Store, נוצרו 2026-12-04; ו-wildcard). **באף אחד אין `aps-environment`** → ה-capability של Push **לא** היה מופעל על ה-App ID כשנוצרו. אין תיקייה `~/Library/MobileDevice/Provisioning Profiles`. | בדיקה read-only ב-`security cms -D -i` |
 
-מסקנה: ה-App ID עוד לא מוכן ל-Push (לפי הראיות המקומיות). §2.1 הוא תנאי למיזוג, ו-§2.1 שלב 6 מאמת אותו.
+עדכון 2026-12-22: ה-capability של Push **פעיל** ב-App ID (נקרא ב-App Store Connect API). הפרופילים המקומיים קודמים להפעלה ומתחדשים בבנייה החתומה.
 
 ## 1. בדיקת שרת זמנית (Stage 1, לא צריך מפתח Apple)
 
@@ -159,13 +159,14 @@ show log_statement;   -- חייב להיות none או ddl, לא all (אחרת �
 
 ### 3.2 מיגרציות
 ```sh
-supabase link --project-ref <PROJECT_REF>
-supabase db push --linked --dry-run     # רק מציג, לא משנה
-supabase db push --linked
+scripts/release/upgrade-1.2.1.sh preflight    # קריאה בלבד
+scripts/release/upgrade-1.2.1.sh backup       # גיבוי מוצפן; קריאה בלבד בשרת
+PT_CONFIRM_PRODUCTION=yes scripts/release/upgrade-1.2.1.sh apply
 ```
-ב-dry-run מותר שיופיעו **רק** קבצים מהרשימה הזו (המיגרציות של 1.2.1), ושלושת האחרונים חייבים להופיע:
+הכלי מסרב להמשיך אם זה לא פרויקט PerfectTap, אם אין גיבוי מהשעתיים האחרונות, אם ממתינה מיגרציה שאינה אחת מהחמש, אם תוכן הקבצים שונה ממה שנסקר, או אם כבר יש רשומות Push ב-Vault. אם הוא נעצר באמצע: `ROLLBACK_1.2.1.he.md`. `apply` מצלם את מצב השחקנים, מריץ את המיגרציות ובודק את הנתונים.
+הרשימה המלאה, ורק היא:
 `20261210100000_avatar_ownership` · `20261211100000_economy_event_status` · `20261212100000_push_notifications` · `20261213100000_push_wake_pg_net` · `20261220100000_push_first_enable`.
-השניים הראשונים לא קשורים ל-push; אם הם מופיעים, הם יותקנו יחד — לוודא שגם הם אושרו. כל שם אחר → לעצור.
+השתיים הראשונות לא קשורות ל-push ומותקנות יחד עם השאר.
 לא להשתמש כאן ב-`scripts/deploy-supabase.sh --apply`: הוא מעדכן גם פונקציות והגדרות התחברות.
 
 אחרי זה: טבלאות ה-push קיימות, `pg_net` מופעל, שתי משימות מתוזמנות רשומות — **ועדיין אין שום קריאת רשת**, כי אין רשומות Vault. המשימה היומית רצה כבר עכשיו על טבלאות ריקות; זה תקין.
@@ -173,14 +174,12 @@ supabase db push --linked
 ### 3.3 סודות הפונקציה
 יוצרים סוד dispatch חדש (64 תווי hex) ושומרים אותו במנהל הסיסמאות:
 ```sh
-openssl rand -hex 32        # להעתיק למנהל הסיסמאות; זה <PUSH_DISPATCH_SECRET>
+openssl rand -hex 32 | tr -d "\n" | pbcopy   # לא מוצג; מדביקים מיד במנהל הסיסמאות. זה <PUSH_DISPATCH_SECRET>
 ```
-מגדירים (הערכים לא מוצגים על המסך ולא נשמרים בהיסטוריה):
+מזינים את חמשת הסודות. הכלי לא מציג אותם, לא כותב אותם לדיסק ולא מעביר אותם בשורת הפקודה:
 ```sh
-supabase secrets set --project-ref <PROJECT_REF> APNS_KEY_ID=<KEY_ID> APNS_TEAM_ID=<TEAM_ID> APNS_TOPIC=com.perfecttap.app
-supabase secrets set --project-ref <PROJECT_REF> APNS_KEY_P8="$(cat '<נתיב מחוץ לריפו>/AuthKey_<KEY_ID>.p8')"
-read -rs PDS && supabase secrets set --project-ref <PROJECT_REF> PUSH_DISPATCH_SECRET="$PDS"; unset PDS
-supabase secrets list --project-ref <PROJECT_REF>    # מציג שמות ו-digest בלבד
+scripts/release/push-secrets.sh '<נתיב מחוץ לריפו>/AuthKey_<KEY_ID>.p8'                             # בדיקת הקובץ בלבד, לא שולח כלום
+PT_CONFIRM_PRODUCTION=yes scripts/release/push-secrets.sh '<נתיב מחוץ לריפו>/AuthKey_<KEY_ID>.p8'   # מבקש את סוד ה-dispatch ושולח
 ```
 אימות: ברשימה חייבים להופיע **כל** חמשת השמות, באיות הזה בדיוק: `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `PUSH_DISPATCH_SECRET` (בנוסף לסודות שכבר קיימים ולסודות `SUPABASE_*` של הפלטפורמה). שם שגוי (למשל `APNS_KEY` במקום `APNS_KEY_P8`) = הפונקציה עונה `503 apns_not_configured` ב-§3.7.
 `APNS_TOPIC` הוא ה-bundle id בדיוק: `com.perfecttap.app`.
@@ -240,7 +239,8 @@ select id, status_code, error_msg, left(content::text, 300) from net._http_respo
 פירוש `status_code`:
 | תשובה | משמעות |
 |---|---|
-| `200` + JSON סיכום (למשל `claimed: 0`) | הכול מחובר |
+| `200` + JSON סיכום (למשל `claimed: 0`) | החיבור מבסיס הנתונים לפונקציה תקין. **זה עוד לא מוכיח שהמפתח של Apple נכון:** בלי התראה בתור הפונקציה לא פונה ל-Apple. ההוכחה היא התראה אמיתית בסעיף 4 |
+| `500` + `dispatch_failed` | בדרך כלל `.p8` פגום. מזינים שוב את הסודות (§3.3) |
 | `401` + `Invalid JWT` / `Missing authorization header` | ה-gateway: חסר / לא תקין `perfecttap_push_dispatch_bearer` |
 | `401` + `not_authorized` | הסוד ב-Vault לא זהה ל-`PUSH_DISPATCH_SECRET` |
 | `503` + `server_not_configured` | `PUSH_DISPATCH_SECRET` חסר או קצר מ-32 תווים |
