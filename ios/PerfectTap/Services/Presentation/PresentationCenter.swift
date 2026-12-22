@@ -155,6 +155,40 @@ final class PresentationCenter: ObservableObject {
         return current?.id == request.id ? .presented : .queued
     }
 
+    /// A modal the player just asked for (a Buy tap). It opens at once: a toast,
+    /// banner or card on screen gives way, and the card comes back afterwards.
+    /// While a round is protected, a busy sheet is up or another modal is open it
+    /// waits like any request. A stable `key` makes repeated taps one modal; the
+    /// player may ask again later.
+    @discardableResult
+    func presentRequestedModal(key: String, _ model: ModalModel, feedback: FeedbackEvent? = nil) -> PresentationEnqueueResult {
+        if !isActive(key: key) { forgetPresented(key: key) }
+        let request = PresentationRequest(key: key, content: .modal(model), stamp: session.stamp, feedback: feedback)
+        let blockedByModal = current.map { $0.request.kind == .modal || $0.request.kind == .celebration } ?? false
+        guard !safety.isProtected, !safety.isBusy, !blockedByModal else { return enqueue(request) }
+        queue.removeAll { $0.request.key == key }
+        if let pending = revalidating {
+            cancelRevalidation()
+            queue.append(pending)
+        }
+        if let active = current {
+            timerTask?.cancel()
+            timerTask = nil
+            current = nil
+            if active.request.kind == .actionCard { requeueInterrupted(active.request) }
+        }
+        sequence += 1
+        show(Entry(request: request, sequence: sequence))
+        return .presented
+    }
+
+    /// Puts a request that was already showing back at the front of its priority.
+    private func requeueInterrupted(_ request: PresentationRequest) {
+        presentedKeys.remove(request.key)
+        interrupted.insert(request.id)
+        queue.append(Entry(request: request, sequence: (queue.map(\.sequence).min() ?? sequence) - 1))
+    }
+
     /// Convenience: builds a request stamped with the CURRENT account/epoch.
     /// Prefer passing the stamp captured when the event arose.
     @discardableResult
@@ -379,10 +413,7 @@ final class PresentationCenter: ObservableObject {
             } else if request.isExpired(at: now()) {
                 onDrop?(request, .expired)
             } else {
-                presentedKeys.remove(request.key)
-                interrupted.insert(request.id)
-                // Front of its priority: it was already showing.
-                queue.append(Entry(request: request, sequence: (queue.map(\.sequence).min() ?? sequence) - 1))
+                requeueInterrupted(request)
             }
         }
     }

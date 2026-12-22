@@ -44,6 +44,8 @@ final class SocialInbox {
     enum Keys {
         static func duelInvite(_ id: String) -> String { "duel-invite:\(id)" }
         static func duelAccepted(_ id: String) -> String { "duel-accepted:\(id)" }
+        /// Guest: accepted, not played yet.
+        static func duelReady(_ id: String) -> String { "duel-ready:\(id)" }
         static func duelDeclined(_ id: String) -> String { "duel-declined:\(id)" }
         static func duelExpired(_ id: String) -> String { "duel-expired:\(id)" }
         static func friendRequest(_ id: String) -> String { "friend-request:\(id)" }
@@ -226,6 +228,11 @@ final class SocialInbox {
         do {
             let outcome = try await launcher.acceptIncoming(invite, router: router)
             if outcome == .ignored { requeueAfterIgnoredTap(incomingInviteRequest(invite, stamp: stamp)) }
+            // Accepted on the server while a round started here: the invite is no
+            // longer pending (Friends does not list it), so offer the duel after it.
+            if outcome == .acceptedNotLaunched, session.isCurrent(stamp) {
+                center.enqueue(guestPlayNowRequest(invite, stamp: stamp))
+            }
         } catch {
             guard session.isCurrent(stamp) else { return }
             center.enqueue(PresentationRequest(
@@ -233,6 +240,40 @@ final class SocialInbox {
                 content: .toast(ToastModel(message: error.localizedDescription, tone: .error)),
                 stamp: stamp, allowWhileBusy: true, feedback: .error))
         }
+    }
+
+    private func guestPlayNowRequest(_ invite: DuelInvitation, stamp: AccountStamp) -> PresentationRequest {
+        let name = Self.displayName(invite.fromUsername)
+        let backend = self.backend
+        let launcher = self.launcher
+        let session = self.session
+        let card = ActionCardModel(
+            eyebrow: "Duel ready",
+            title: "Your duel with \(name)",
+            subtitle: "\(invite.mode.displayName) duel",
+            avatarID: invite.fromAvatar,
+            tone: .success,
+            primary: PresentationButton(title: "Play Now", accessibilityLabel: "Play duel with \(name) now") { [weak self] in
+                Task { await self?.playAccepted(invite, stamp: stamp) }
+            },
+            secondary: PresentationButton(title: "Later", role: .secondary),
+            accessibilitySummary: "Your duel with \(name) is ready. Play Now.")
+        return PresentationRequest(
+            key: Keys.duelReady(invite.id), content: .actionCard(card), stamp: stamp,
+            priority: .high, whileProtected: .queue, feedback: .success,
+            revalidate: {
+                let duel = await backend.loadDuel(duelId: invite.duelId)
+                guard session.isCurrent(stamp),
+                      AccountSession.normalize(backend.currentUID) == stamp.accountID else { return false }
+                return DuelContext.load() == nil && launcher.isReadyForGuest(duel)
+            })
+    }
+
+    private func playAccepted(_ invite: DuelInvitation, stamp: AccountStamp) async {
+        guard session.isCurrent(stamp), let router = routerProvider() else { return }
+        let outcome = await launcher.launchAccepted(invite, router: router)
+        if outcome == .ignored { return requeueAfterIgnoredTap(guestPlayNowRequest(invite, stamp: stamp)) }
+        if outcome == .notPlayable { showNotPlayable(invite, stamp: stamp) }
     }
 
     // MARK: Outgoing duel invites: accepted ("Play Now"), declined, expired
@@ -306,7 +347,11 @@ final class SocialInbox {
         guard session.isCurrent(stamp), let router = routerProvider() else { return }
         let outcome = await launcher.launchOutgoing(invite, router: router)
         if outcome == .ignored { return requeueAfterIgnoredTap(playNowRequest(invite, stamp: stamp)) }
-        guard outcome == .notPlayable, session.isCurrent(stamp) else { return }
+        if outcome == .notPlayable { showNotPlayable(invite, stamp: stamp) }
+    }
+
+    private func showNotPlayable(_ invite: DuelInvitation, stamp: AccountStamp) {
+        guard session.isCurrent(stamp) else { return }
         center.enqueue(PresentationRequest(
             key: "duel-not-playable:\(invite.id):\(UUID().uuidString)",
             content: .toast(ToastModel(message: "This duel is no longer playable.", tone: .info)),

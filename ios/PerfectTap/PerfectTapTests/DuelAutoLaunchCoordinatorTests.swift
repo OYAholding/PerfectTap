@@ -181,12 +181,12 @@ final class DuelAutoLaunchCoordinatorTests: SocialTestCase {
         let i = accepted()
         backend.duels[i.duelId] = readyDuel(for: i)
         backend.gateLoadDuel = true
-        async let first = launcher.launchOutgoing(i, router: router)
-        async let second = launcher.launchOutgoing(i, router: router)
-        for _ in 0..<10 { await Task.yield() }
+        let calls = await startOverlapping(whenHeld: { backend.onGated = $0 }) { [launcher, router] in
+            await launcher!.launchOutgoing(i, router: router!)
+        }
         XCTAssertEqual(backend.pendingLoadCount, 1)
         backend.releaseLoads()
-        let outcomes = await [first, second]
+        let outcomes = [await calls.first.value, await calls.second.value]
         XCTAssertEqual(outcomes.filter { $0 == .launched }.count, 1)
         XCTAssertEqual(router.path, [.game(.classic)])
 
@@ -258,14 +258,54 @@ final class DuelAutoLaunchCoordinatorTests: SocialTestCase {
         XCTAssertEqual(router.path, [.game(.classic)])
     }
 
+    /// The accept reaches the server while a round starts here: the invite is no
+    /// longer pending anywhere, so the duel must be offered again after the round.
+    func testAcceptThatLandsDuringARoundOffersTheDuelAgain() async {
+        let i = invite("i1")
+        backend.invitationRows["i1"] = i
+        backend.duels[i.duelId] = readyDuel(for: i, host: i.fromUID)
+        backend.gateAccept = true
+        backend.deliver(.incomingInvites, invites: [i])
+        await drain()
+        XCTAssertEqual(currentKey, "duel-invite:i1")
+        let held = expectation(description: "accept RPC in flight")
+        backend.onGated = { held.fulfill() }
+        await tapPrimary()
+        await fulfillment(of: [held], timeout: 30)
+
+        router.path = [.game(.classic)]
+        backend.releaseLoads()
+        await drain()
+        XCTAssertEqual(backend.acceptedInvites, ["i1"])
+        XCTAssertNil(DuelContext.load(), "the round being played is not the duel")
+        XCTAssertEqual(currentKey, "duel-ready:i1")
+
+        router.path = []
+        await tapPrimary()
+        XCTAssertEqual(DuelContext.load()?.role, .guest)
+        XCTAssertEqual(router.path, [.game(i.mode)])
+        XCTAssertEqual(backend.acceptedInvites, ["i1"], "accepted once")
+    }
+
+    func testLaunchAcceptedRefusesADuelThatIsNotOurs() async {
+        let i = invite("i1")
+        backend.duels[i.duelId] = readyDuel(for: i, host: "user-a")   // we are the host here
+        let outcome = await launcher.launchAccepted(i, router: router)
+        XCTAssertEqual(outcome, .notPlayable)
+        XCTAssertEqual(router.path, [])
+        XCTAssertNil(DuelContext.load())
+    }
+
     // MARK: C-13 account switch
 
     func testSwitchDuringRevalidationLoadDuelShowsNothingForOldAccount() async {
         let i = accepted()
         backend.duels[i.duelId] = readyDuel(for: i)
         backend.gateLoadDuel = true
+        let held = expectation(description: "loadDuel in flight")
+        backend.onGated = { held.fulfill() }
         backend.deliver(.outgoingInvites, invites: [i])
-        for _ in 0..<10 { await Task.yield() }
+        await fulfillment(of: [held], timeout: 30)
         XCTAssertEqual(backend.pendingLoadCount, 1, "revalidation in flight")
 
         switchAccount(to: "user-b")
@@ -282,13 +322,15 @@ final class DuelAutoLaunchCoordinatorTests: SocialTestCase {
         let i = accepted()
         backend.duels[i.duelId] = readyDuel(for: i)
         backend.gateLoadDuel = true
-        async let outcome = launcher.launchOutgoing(i, router: router)
-        for _ in 0..<10 { await Task.yield() }
+        let held = expectation(description: "loadDuel in flight")
+        backend.onGated = { held.fulfill() }
+        let outcome = Task { await launcher.launchOutgoing(i, router: router) }
+        await fulfillment(of: [held], timeout: 30)
         XCTAssertEqual(backend.pendingLoadCount, 1)
         switchAccount(to: "user-b")
         backend.releaseLoads()
 
-        let result = await outcome
+        let result = await outcome.value
         XCTAssertEqual(result, .staleAccount)
         XCTAssertEqual(router.path, [])
         XCTAssertNil(DuelContext.load())
@@ -299,13 +341,15 @@ final class DuelAutoLaunchCoordinatorTests: SocialTestCase {
     func testSwitchDuringAcceptIncomingDoesNotLaunch() async throws {
         let i = invite("i1")
         backend.gateAccept = true
-        async let outcome = launcher.acceptIncoming(i, router: router)
-        for _ in 0..<10 { await Task.yield() }
+        let held = expectation(description: "accept RPC in flight")
+        backend.onGated = { held.fulfill() }
+        let outcome = Task { try await launcher.acceptIncoming(i, router: router) }
+        await fulfillment(of: [held], timeout: 30)
         XCTAssertEqual(backend.pendingLoadCount, 1, "accept RPC in flight")
         switchAccount(to: "user-b")
         backend.releaseLoads()
 
-        let result = try await outcome
+        let result = try await outcome.value
         XCTAssertEqual(result, .staleAccount)
         XCTAssertEqual(router.path, [])
         XCTAssertNil(DuelContext.load())

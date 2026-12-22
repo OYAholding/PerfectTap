@@ -337,11 +337,11 @@ struct ShopView: View {
 
     /// Host confirm (was a confirmationDialog). Nothing is charged until "Buy".
     private func presentBuyConfirmation(_ item: ShopItem) {
-        PresentationCenter.shared.show(.modal(ModalModel(
+        PresentationCenter.shared.presentRequestedModal(key: "buy:\(item.id)", ModalModel(
             title: "Buy \(item.name) for \(item.price) coins?",
             confirm: PresentationButton(title: "Buy for \(item.price) coins") {
                 Task { await buyWithCoins(item) }
-            })), feedback: .confirm)
+            }), feedback: .confirm)
     }
 
     private func buyWithCoins(_ item: ShopItem) async {

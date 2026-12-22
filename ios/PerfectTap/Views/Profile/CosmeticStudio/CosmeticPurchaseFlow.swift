@@ -300,11 +300,11 @@ private struct CosmeticPurchaseFlowHostModifier: ViewModifier {
             .onChange(of: flow.pending) { request in
                 guard let request else { return }
                 flow.pending = nil
-                PresentationCenter.shared.show(.modal(ModalModel(
+                PresentationCenter.shared.presentRequestedModal(key: "unlock:\(request.id)", ModalModel(
                     title: request.title, message: request.detail,
                     confirm: PresentationButton(title: "Unlock for \(CoinFormat.coins(request.price))") {
                         Task { await flow.confirm(request) }
-                    })), feedback: .confirm)
+                    }), feedback: .confirm)
             }
             .onChange(of: flow.message) { message in
                 guard let message else { return }

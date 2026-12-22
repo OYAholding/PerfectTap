@@ -80,6 +80,43 @@ final class PresentationCenterTests: XCTestCase {
         XCTAssertEqual(announcer.texts, [], file: file, line: line)
     }
 
+    // MARK: Modals the player asked for (Buy)
+
+    private func buy() -> PresentationEnqueueResult {
+        center.presentRequestedModal(key: "buy:x", ModalModel(title: "Buy?", confirm: PresentationButton(title: "Buy")))
+    }
+
+    func testRequestedModalOpensOverACardOnceAndTheCardComesBack() async {
+        center.enqueue(card("invite"))
+        XCTAssertEqual(center.current?.request.key, "invite")
+        XCTAssertEqual(buy(), .presented)
+        XCTAssertEqual(center.current?.request.key, "buy:x")
+        XCTAssertEqual(buy(), .duplicate, "a second tap does not stack a second confirmation")
+        XCTAssertEqual(center.queuedKeys, ["invite"])
+        center.dismissCurrent()
+        await center.settle()
+        XCTAssertEqual(center.current?.request.key, "invite", "the displaced card is not lost")
+        center.dismissCurrent()
+        XCTAssertEqual(buy(), .presented, "the player may ask again")
+    }
+
+    func testRequestedModalReplacesAToast() {
+        center.enqueue(toast("t"))
+        XCTAssertEqual(buy(), .presented)
+        XCTAssertEqual(center.queuedKeys, [], "a toast is not shown again")
+    }
+
+    func testRequestedModalNeverInterruptsARoundOrAnotherModal() {
+        startRound()
+        XCTAssertEqual(buy(), .queued)
+        XCTAssertEqual(buy(), .duplicate)
+        assertSilent()
+        endRound()
+        XCTAssertEqual(center.current?.request.key, "buy:x")
+        XCTAssertEqual(center.presentRequestedModal(key: "buy:y", ModalModel(title: "Other?", confirm: PresentationButton(title: "Buy"))), .queued)
+        XCTAssertEqual(center.current?.request.key, "buy:x")
+    }
+
     // MARK: Criterion 5: nothing during countdown / playing / revive
 
     func testEventsDuringCountdownPlayingReviveProduceNothingThenShowAfter() async {

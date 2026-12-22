@@ -91,8 +91,16 @@ final class FakeSocialBackend: SocialInboxBackend {
 
     func loadDuel(duelId: String) async -> Duel? {
         loadDuelCalls += 1
-        if gateLoadDuel { await withCheckedContinuation { gatedLoads.append($0) } }
+        if gateLoadDuel { await holdAtGate() }
         return duels[duelId]
+    }
+    /// Runs once a gated call is suspended.
+    var onGated: (() -> Void)?
+    private func holdAtGate() async {
+        await withCheckedContinuation {
+            gatedLoads.append($0)
+            onGated?()
+        }
     }
     func releaseLoads() {
         let pending = gatedLoads
@@ -108,7 +116,7 @@ final class FakeSocialBackend: SocialInboxBackend {
     func loadIncomingFriendRequests() async -> [FriendRequest] { incomingRequestRows }
     func loadFriendUIDs() async -> [String] { friendUIDs }
     func acceptDuelInvitation(_ invitation: DuelInvitation) async throws {
-        if gateAccept { await withCheckedContinuation { gatedLoads.append($0) } }
+        if gateAccept { await holdAtGate() }
         if let acceptError { throw acceptError }
         acceptedInvites.append(invitation.id)
     }

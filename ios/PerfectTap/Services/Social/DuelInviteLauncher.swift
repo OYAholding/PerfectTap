@@ -80,6 +80,9 @@ enum DuelLaunchOutcome: Equatable {
     case staleAccount
     /// Another launch is in flight, or a round is already on the stack.
     case ignored
+    /// Guest only: the server accepted, but a round started while waiting for it.
+    /// The duel is still to be played (`launchAccepted`).
+    case acceptedNotLaunched
 }
 
 @MainActor
@@ -133,11 +136,34 @@ final class DuelInviteLauncher {
         let stamp = session.stamp
         try await backend.acceptDuelInvitation(invite)
         guard isCurrent(stamp) else { return .staleAccount }
+        guard !router.isGameOnStack else { return .acceptedNotLaunched }
+        startAsGuest(invite, router: router)
+        return .launched
+    }
+
+    /// Guest side, after `.acceptedNotLaunched`: the server already has our accept.
+    func launchAccepted(_ invite: DuelInvitation, router: AppRouter) async -> DuelLaunchOutcome {
+        guard !router.isGameOnStack, inFlight.insert(invite.id).inserted else { return .ignored }
+        defer { inFlight.remove(invite.id) }
+        let stamp = session.stamp
+        let duel = await backend.loadDuel(duelId: invite.duelId)
+        guard isCurrent(stamp) else { return .staleAccount }
         guard !router.isGameOnStack else { return .ignored }
-        // Save DuelContext and route directly to game (skip the lobby).
+        guard isReadyForGuest(duel) else { return .notPlayable }
+        startAsGuest(invite, router: router)
+        return .launched
+    }
+
+    /// The signed-in player is the guest of `duel` and has not played it yet.
+    func isReadyForGuest(_ duel: Duel?) -> Bool {
+        guard let uid = backend.currentUID, let duel else { return false }
+        return duel.participantRole(forUID: uid) == .guest && duel.isActionableForPlay(forUID: uid)
+    }
+
+    /// Save DuelContext and route directly to game (skip the lobby).
+    private func startAsGuest(_ invite: DuelInvitation, router: AppRouter) {
         DuelContext.save(duelId: invite.duelId, role: .guest, mode: invite.mode)
         router.push(.game(invite.mode))
-        return .launched
     }
 
     /// Same account and epoch as when the tap started, and the backend still
