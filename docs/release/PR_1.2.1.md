@@ -40,16 +40,17 @@ Known and not changed: an "accepted" alert expires with the invitation (10 minut
 `scripts/release/upgrade-1.2.1.sh` (backup, snapshot, migrations, data check) and `scripts/release/push-secrets.sh` were added for the operator. The upgrade tool accepts only the reviewed SQL, resumes after a partial failure, and was tested locally with a forced failure in the fourth migration and a full restore of its backup (20/20). Neither has run against production.
 
 ## Local results
-UI, StoreKit and performance as tested at `77c2d37`. The review fixes above are covered by the unit, database and CI runs that follow them.
+UI, StoreKit and performance as tested at `77c2d37`. Unit, database, upgrade and rollback were run again on `a7f6745`, after the review fixes, with 6 UI tests of the shop, cards and Friends (6/6).
 
 | Check | Result |
 |---|---|
-| Unit | 690 run, 0 failed, 3 skipped (run separately, 3/3) |
+| Unit | 697 run, 0 failed, 3 skipped (run separately earlier, 3/3) |
+| Overlap and duel tests, 50 times each | 1400/1400 |
 | UI, iPhone 17 Pro | 90 run, 0 failed, 1 skipped |
 | UI, Pro Max / SE / iPad | 53/53, 52/53, 52/53 (below) |
 | StoreKit, iOS 26.2 and 18.5 | 28/28 each |
 | Release and Release-IAP builds, flag guards | pass |
-| pgTAP / push integration | 1232/1232, 7/7 |
+| pgTAP / push integration | 1244/1244, 7/7 |
 | Upgrade 1.2.0 to 1.2.1 | 52/52 and 17/17 |
 | Rollback, data check and restore | 100/100, with 36 calls of 1.2.0 answering the same before, after and after the rollback |
 | Perf gate (simulator) | pass 2/2; round end to Game Over 67 and 76 ms on average, 50 ms baseline, 150 ms limit |
