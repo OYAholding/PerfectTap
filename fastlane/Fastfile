@@ -604,6 +604,14 @@ platform :ios do
       force: true,                      # skip the HTML preview; nothing is submitted
       precheck_include_in_app_purchases: false
     )
+    # deliver turns "sign-in required" off when no demo account file exists; the review notes need it on.
+    draft = pt_get("/v1/apps/#{PT_APP_ID}/appStoreVersions?limit=5")["data"].find { |v| v.dig("attributes", "appStoreState") == "PREPARE_FOR_SUBMISSION" }
+    detail = draft && pt_get("/v1/appStoreVersions/#{draft['id']}/appStoreReviewDetail")["data"]
+    if detail && !detail.dig("attributes", "demoAccountName").to_s.empty? && !detail.dig("attributes", "demoAccountRequired")
+      pt_write(:patch, "/v1/appStoreReviewDetails/#{detail['id']}",
+               { data: { type: "appStoreReviewDetails", id: detail["id"], attributes: { demoAccountRequired: true } } })
+      UI.message("Review information: demo account kept as required")
+    end
   end
 end
 
