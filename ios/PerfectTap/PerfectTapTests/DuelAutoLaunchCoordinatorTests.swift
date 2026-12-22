@@ -287,6 +287,50 @@ final class DuelAutoLaunchCoordinatorTests: SocialTestCase {
         XCTAssertEqual(backend.acceptedInvites, ["i1"], "accepted once")
     }
 
+    /// Accepts the way Friends does (straight through the launcher) with a round starting meanwhile.
+    private func acceptFromFriendsDuringARound(_ i: DuelInvitation) async throws {
+        backend.gateAccept = true
+        let held = expectation(description: "accept RPC in flight")
+        backend.onGated = { held.fulfill() }
+        let (launcher, router) = (launcher!, router!)
+        let accept = Task { @MainActor in try await launcher.acceptIncoming(i, router: router) }
+        await fulfillment(of: [held], timeout: 30)
+        router.path = [.game(.classic)]
+        backend.releaseLoads()
+        let outcome = try await accept.value
+        XCTAssertEqual(outcome, .acceptedNotLaunched)
+        await drain()
+    }
+
+    func testAcceptFromFriendsDuringARoundIsOfferedEvenAfterAnotherDuel() async throws {
+        let i = invite("i1")
+        backend.duels[i.duelId] = readyDuel(for: i, host: i.fromUID)
+        // The round in progress is another duel; its context stays after it.
+        DuelContext.save(duelId: "other-duel", role: .host, mode: .classic)
+        try await acceptFromFriendsDuringARound(i)
+        XCTAssertEqual(currentKey, "duel-ready:i1")
+        router.path = []
+        await tapPrimary()
+        XCTAssertEqual(DuelContext.load()?.duelId, i.duelId)
+        XCTAssertEqual(router.path, [.game(i.mode)])
+    }
+
+    func testAcceptedDuelIsKeptWhileOffline() async throws {
+        let i = invite("i1")
+        try await acceptFromFriendsDuringARound(i)   // loadDuel returns nil
+        XCTAssertEqual(currentKey, "duel-ready:i1", "a failed check does not lose the duel")
+        router.path = []
+        await tapPrimary()
+        XCTAssertEqual(router.path, [])
+        XCTAssertNil(DuelContext.load())
+        backend.duels[i.duelId] = readyDuel(for: i, host: i.fromUID)
+        center.dismissCurrent()   // the "couldn't load" toast, if it is still up
+        await drain()
+        XCTAssertEqual(currentKey, "duel-ready:i1")
+        await tapPrimary()
+        XCTAssertEqual(router.path, [.game(i.mode)])
+    }
+
     func testLaunchAcceptedRefusesADuelThatIsNotOurs() async {
         let i = invite("i1")
         backend.duels[i.duelId] = readyDuel(for: i, host: "user-a")   // we are the host here

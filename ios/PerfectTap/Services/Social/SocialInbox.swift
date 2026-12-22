@@ -97,6 +97,7 @@ final class SocialInbox {
         self.center = center
         self.launcher = launcher
         self.routerProvider = router
+        launcher.onAcceptedNotLaunched = { [weak self] in self?.offerAcceptedDuel($0, stamp: $1) }
     }
 
     // MARK: Lifecycle
@@ -228,11 +229,6 @@ final class SocialInbox {
         do {
             let outcome = try await launcher.acceptIncoming(invite, router: router)
             if outcome == .ignored { requeueAfterIgnoredTap(incomingInviteRequest(invite, stamp: stamp)) }
-            // Accepted on the server while a round started here: the invite is no
-            // longer pending (Friends does not list it), so offer the duel after it.
-            if outcome == .acceptedNotLaunched, session.isCurrent(stamp) {
-                center.enqueue(guestPlayNowRequest(invite, stamp: stamp))
-            }
         } catch {
             guard session.isCurrent(stamp) else { return }
             center.enqueue(PresentationRequest(
@@ -240,6 +236,13 @@ final class SocialInbox {
                 content: .toast(ToastModel(message: error.localizedDescription, tone: .error)),
                 stamp: stamp, allowWhileBusy: true, feedback: .error))
         }
+    }
+
+    /// Accepted on the server while a round started here: the invite is no longer
+    /// pending (Friends does not list it), so the duel is offered after the round.
+    private func offerAcceptedDuel(_ invite: DuelInvitation, stamp: AccountStamp) {
+        guard session.isCurrent(stamp) else { return }
+        center.enqueue(guestPlayNowRequest(invite, stamp: stamp))
     }
 
     private func guestPlayNowRequest(_ invite: DuelInvitation, stamp: AccountStamp) -> PresentationRequest {
@@ -265,7 +268,12 @@ final class SocialInbox {
                 let duel = await backend.loadDuel(duelId: invite.duelId)
                 guard session.isCurrent(stamp),
                       AccountSession.normalize(backend.currentUID) == stamp.accountID else { return false }
-                return DuelContext.load() == nil && launcher.isReadyForGuest(duel)
+                // Already opened (its context is saved). A context left by another,
+                // finished duel does not matter.
+                if DuelContext.load()?.duelId == invite.duelId { return false }
+                // Not reachable right now: keep the offer; the tap checks again.
+                guard let duel else { return true }
+                return launcher.isReadyForGuest(duel)
             })
     }
 
@@ -274,6 +282,13 @@ final class SocialInbox {
         let outcome = await launcher.launchAccepted(invite, router: router)
         if outcome == .ignored { return requeueAfterIgnoredTap(guestPlayNowRequest(invite, stamp: stamp)) }
         if outcome == .notPlayable { showNotPlayable(invite, stamp: stamp) }
+        if outcome == .unreachable, session.isCurrent(stamp) {
+            center.enqueue(PresentationRequest(
+                key: "duel-unreachable:\(invite.id):\(UUID().uuidString)",
+                content: .toast(ToastModel(message: "Couldn't load the duel. Check your connection and try again.", tone: .error)),
+                stamp: stamp, priority: .high, whileProtected: .queue, feedback: .error))
+            requeueAfterIgnoredTap(guestPlayNowRequest(invite, stamp: stamp))
+        }
     }
 
     // MARK: Outgoing duel invites: accepted ("Play Now"), declined, expired

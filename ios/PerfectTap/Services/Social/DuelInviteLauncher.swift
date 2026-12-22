@@ -83,11 +83,16 @@ enum DuelLaunchOutcome: Equatable {
     /// Guest only: the server accepted, but a round started while waiting for it.
     /// The duel is still to be played (`launchAccepted`).
     case acceptedNotLaunched
+    /// `launchAccepted` only: the duel could not be loaded (offline).
+    case unreachable
 }
 
 @MainActor
 final class DuelInviteLauncher {
     static let shared = DuelInviteLauncher()
+
+    /// Set by `SocialInbox`: offers the duel after the round, whichever screen accepted it.
+    var onAcceptedNotLaunched: ((DuelInvitation, AccountStamp) -> Void)?
 
     private let backendProvider: @MainActor () -> SocialInboxBackend
     private let sessionProvider: @MainActor () -> AccountSession
@@ -136,7 +141,10 @@ final class DuelInviteLauncher {
         let stamp = session.stamp
         try await backend.acceptDuelInvitation(invite)
         guard isCurrent(stamp) else { return .staleAccount }
-        guard !router.isGameOnStack else { return .acceptedNotLaunched }
+        guard !router.isGameOnStack else {
+            onAcceptedNotLaunched?(invite, stamp)
+            return .acceptedNotLaunched
+        }
         startAsGuest(invite, router: router)
         return .launched
     }
@@ -149,6 +157,7 @@ final class DuelInviteLauncher {
         let duel = await backend.loadDuel(duelId: invite.duelId)
         guard isCurrent(stamp) else { return .staleAccount }
         guard !router.isGameOnStack else { return .ignored }
+        guard let duel else { return .unreachable }
         guard isReadyForGuest(duel) else { return .notPlayable }
         startAsGuest(invite, router: router)
         return .launched
