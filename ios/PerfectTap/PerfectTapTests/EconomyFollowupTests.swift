@@ -166,9 +166,11 @@ final class FakePolicyProvider: ClientPolicyProviding {
     var answers: [ClientPolicy?] = [makePolicy()]
     var calls = 0
     var onFetch: (() -> Void)?
+    var gate: RequestGate?
     func fetchClientPolicy() async -> ClientPolicy? {
         calls += 1
         onFetch?()
+        await gate?.pass()
         return answers.count > 1 ? answers.removeFirst() : answers[0]
     }
 }
@@ -554,10 +556,20 @@ final class EconomyRuntimeTests: XCTestCase {
 
     func testConcurrentRefreshesShareOneRequest() async {
         let runtime = makeRuntime()
-        async let a = runtime.refresh()
-        async let b = runtime.refresh()
-        _ = await (a, b)
+        let gate = RequestGate()
+        provider.gate = gate
+        let calls = await startOverlapping(whenHeld: { gate.onArrival = $0 }) { await runtime.refresh() }
+        XCTAssertEqual(provider.calls, 1, "the second caller joined the request in flight")
+        gate.open()
+        let first = await calls.first.value
+        let second = await calls.second.value
         XCTAssertEqual(provider.calls, 1)
+        XCTAssertEqual(first?.uid, policyUserA)
+        XCTAssertEqual(second, first, "both callers get the shared answer")
+
+        // Sharing ends with the request: a later refresh asks the server again.
+        await runtime.refresh()
+        XCTAssertEqual(provider.calls, 2)
     }
 }
 

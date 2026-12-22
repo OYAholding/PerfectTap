@@ -5,8 +5,61 @@ import XCTest
 
 // MARK: - Test doubles
 
+/// Holds a fake request "in flight" until the test opens the gate, so a test of
+/// overlapping calls controls the overlap instead of hoping for it. (`async let`
+/// starts its children on the global executor: on a busy machine the first call
+/// can finish before the second one starts.)
+@MainActor
+final class RequestGate {
+    private var held: [CheckedContinuation<Void, Never>] = []
+    private var isOpen = false
+    /// Runs once a request is suspended at the gate.
+    var onArrival: (() -> Void)?
+
+    func pass() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation {
+            held.append($0)
+            onArrival?()
+        }
+    }
+
+    /// Releases the held requests; later ones pass straight through.
+    func open() {
+        isOpen = true
+        let pending = held
+        held = []
+        pending.forEach { $0.resume() }
+    }
+}
+
+extension XCTestCase {
+    /// Starts `first`, waits until its request is held at the gate, starts
+    /// `second` and returns once `second` has run up to its first suspension
+    /// (or finished). Both run on the main actor, so the overlap is certain.
+    @MainActor
+    func startOverlapping<T: Sendable>(
+        whenHeld setOnArrival: (@escaping @MainActor () -> Void) -> Void,
+        _ operation: @escaping @MainActor () async -> T
+    ) async -> (first: Task<T, Never>, second: Task<T, Never>) {
+        let held = expectation(description: "first request in flight")
+        held.assertForOverFulfill = false   // a second request is the test's own assertion
+        setOnArrival { held.fulfill() }
+        let first = Task { @MainActor in await operation() }
+        await fulfillment(of: [held], timeout: 30)
+        let started = expectation(description: "second call started")
+        let second = Task { @MainActor in
+            started.fulfill()
+            return await operation()
+        }
+        await fulfillment(of: [started], timeout: 30)
+        return (first, second)
+    }
+}
+
 @MainActor
 final class FakeEconomyRemote: EconomyRemote {
+    var purchaseGate: RequestGate?
     var submitted: [EconomyEvent] = []
     var purchases: [(itemID: String, eventKey: UUID)] = []
     var bundlePurchases: [(bundleID: String, eventKey: UUID)] = []
@@ -43,6 +96,7 @@ final class FakeEconomyRemote: EconomyRemote {
         }
         purchases.append((itemID, eventKey))
         onPurchase?()
+        await purchaseGate?.pass()
         return purchaseResponse
     }
 
@@ -53,6 +107,7 @@ final class FakeEconomyRemote: EconomyRemote {
         }
         bundlePurchases.append((bundleID, eventKey))
         onPurchase?()
+        await purchaseGate?.pass()
         return bundleResponse
     }
 
