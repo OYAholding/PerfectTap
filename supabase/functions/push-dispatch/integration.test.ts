@@ -74,9 +74,14 @@ async function seed(n: number, offset: number) {
     insert into auth.users (id, email, aud, role)
     select ('d3000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'it-sender-' || g || '@push.local', 'authenticated', 'authenticated'
     from generate_series(${offset + 1}, ${offset + n}) g;
-    insert into public.friend_requests (from_uid, to_uid, from_username)
-    select ('d3000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, '${RECIPIENT}', 'it' || g
-    from generate_series(${offset + 1}, ${offset + n}) g;`);
+    do $$ begin
+      for g in ${offset + 1}..${offset + n} loop
+        -- Spread over time: the flood guard allows 10 friend-request alerts an hour.
+        update private.push_outbox set created_at = created_at - interval '1 hour' where recipient = '${RECIPIENT}';
+        insert into public.friend_requests (from_uid, to_uid, from_username)
+        values (('d3000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, '${RECIPIENT}', 'it' || g);
+      end loop;
+    end $$;`);
 }
 
 Deno.test({

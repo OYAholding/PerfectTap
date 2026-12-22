@@ -120,6 +120,8 @@ create function pg_temp.invite(from_uid uuid, to_uid uuid, expires interval defa
 language plpgsql as $$
 declare did uuid; iid uuid;
 begin
+  -- Earlier invitations lie in the past: the flood guard has its own test (push_flood).
+  update private.push_outbox set created_at = created_at - interval '1 hour' where kind in ('invite', 'rematch');
   update public.duel_invitations set status = 'expired'
    where status = 'pending' and least(duel_invitations.from_uid, duel_invitations.to_uid) = least(invite.from_uid, invite.to_uid)
      and greatest(duel_invitations.from_uid, duel_invitations.to_uid) = greatest(invite.from_uid, invite.to_uid);
@@ -203,7 +205,7 @@ select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.p
                       where n.nspname = 'private' and p.proname in
                         ('push_ct_equal', 'push_log', 'push_check_rate', 'push_verify_installation', 'push_lock_token',
                          'push_wake', 'push_category_enabled', 'push_same_env', 'push_binding_eligible',
-                         'push_enforce_device_cap', 'push_issue_challenge', 'push_enqueue', 'push_skip',
+                         'push_enforce_device_cap', 'push_issue_challenge', 'push_enqueue', 'push_flooded', 'push_skip',
                          'push_token_hash_prefix', 'push_on_duel_invitation', 'push_on_friend_request',
                          'push_challenge_scrub_nonce', 'push_on_challenge_delivery_end')
                         and has_function_privilege(r.role, p.oid, 'EXECUTE')),

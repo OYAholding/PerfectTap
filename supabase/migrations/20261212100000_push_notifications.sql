@@ -141,6 +141,7 @@ create table private.push_outbox (
   unique (kind, source_id, recipient)
 );
 create index push_outbox_created_idx on private.push_outbox (created_at);
+create index push_outbox_recipient_idx on private.push_outbox (recipient, kind, created_at);
 
 create table private.push_deliveries (
   id              bigint generated always as identity primary key,
@@ -715,6 +716,31 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- D. Outbox triggers (V3 §11.4) and rematch marker
 -- ---------------------------------------------------------------------------
+-- Alert flood guard. A cancelled and re-sent request or invitation has a new id, so
+-- neither the outbox key nor the APNs collapse id merges the alerts. Only alerts that
+-- were really queued count. The social action itself always goes through and is shown
+-- in the app; only the extra push is dropped.
+--   friend_request: 1 an hour from one sender, 10 an hour for one recipient (strangers
+--                   can send these, from many accounts);
+--   invite/rematch: 5 in 10 minutes from one sender (friends only);
+--   invite_accepted: not limited (answers the recipient's own invitation).
+create or replace function private.push_flooded(p_id bigint, p_kind text, p_recipient uuid, p_sender uuid)
+returns boolean language sql stable set search_path = '' as $$
+  with recent as (
+    select o.sender, o.created_at from private.push_outbox o
+     where o.recipient = p_recipient and o.id <> p_id and o.created_at > now() - interval '1 hour'
+       and case when p_kind = 'friend_request' then o.kind = 'friend_request' else o.kind in ('invite', 'rematch') end
+       and exists (select 1 from private.push_deliveries d where d.outbox_id = o.id)
+  )
+  select case
+    when p_kind = 'friend_request' then
+      count(*) filter (where sender = p_sender) >= 1 or count(*) >= 10
+    when p_kind in ('invite', 'rematch') then
+      count(*) filter (where sender = p_sender and created_at > now() - interval '10 minutes') >= 5
+    else false end
+  from recent;
+$$;
+
 -- Inserts one outbox row (ON CONFLICT DO NOTHING) and fans it out to the
 -- recipient's ACTIVE eligible bindings with the category on. Never sends.
 create or replace function private.push_enqueue(p_kind text, p_source uuid, p_recipient uuid, p_sender uuid, p_expires timestamptz)
@@ -727,6 +753,7 @@ begin
   returning id into v_id;
   if v_id is null then return null; end if;
   if not private.push_category_enabled(p_recipient, p_kind) then return v_id; end if;
+  if private.push_flooded(v_id, p_kind, p_recipient, p_sender) then return v_id; end if;
   insert into private.push_deliveries (purpose, outbox_id, binding_id)
   select 'alert', v_id, b.binding_id from private.push_bindings b
    where b.user_id = p_recipient and b.state = 'active'
@@ -1267,7 +1294,7 @@ begin
     'push_wake()', 'push_kind_category(text)', 'push_category_enabled(uuid,text)', 'push_same_env(uuid,uuid)',
     'push_binding_eligible(uuid,uuid)', 'push_enforce_device_cap(uuid,uuid)',
     'push_issue_challenge(text,text,uuid,uuid,uuid)', 'push_challenge_scrub_nonce()',
-    'push_on_challenge_delivery_end()', 'push_enqueue(text,uuid,uuid,uuid,timestamp with time zone)',
+    'push_on_challenge_delivery_end()', 'push_enqueue(text,uuid,uuid,uuid,timestamp with time zone)', 'push_flooded(bigint,text,uuid,uuid)',
     'push_on_duel_invitation()', 'push_on_friend_request()', 'push_skip(bigint,bigint,text)'] loop
     execute format('revoke all on function private.%s from public, anon, authenticated, service_role', f);
   end loop;
